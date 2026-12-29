@@ -5,6 +5,9 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     globals: true,
+    // Let workers write directly to stdout/stderr. A reactor can still log
+    // during shutdown, after Vitest closes its console RPC channel.
+    disableConsoleIntercept: true,
     // Reuse transformed modules on local reruns. CI always starts fresh.
     fsModuleCache: !process.env.CI,
     // Vetra Code sources kept as reference for packages/plan-anchors.

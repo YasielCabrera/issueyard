@@ -1,8 +1,7 @@
 // @ts-check
 // The desktop backup's copy (15 "Desktop backup"): what the bootstrap plugin
-// does at the start after a request. Real PGlite stores, closed as the
-// shell's restart leaves them.
-import { PGlite } from "@electric-sql/pglite";
+// does at the start after a request. backup-restore.test.ts exercises
+// these paths with real stores and a running desktop.
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -18,21 +17,19 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   BACKUP_ITEMS,
-  backupName,
   backupSources,
   destinationProblem,
   fileDigest,
   runRequestedBackup,
 } from "../../hosts/desktop/plugins/backup.js";
 import { bootstrap } from "../../hosts/desktop/plugins/bootstrap.js";
-import { claimInstall } from "../../subgraphs/issueyard/bootstrap-claim.ts";
 import {
   BACKUP_ITEMS as ROUTE_ITEMS,
   backupState,
   requestBackup,
 } from "../../subgraphs/issueyard/desktop-backup.ts";
+import { fakePhDir, OWNER } from "./backup-fixture.ts";
 
-const OWNER = "0x00000000000000000000000000000000000000aa";
 const posix = process.platform !== "win32";
 
 /** @type {string} */ let root;
@@ -51,54 +48,22 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-/**
- * A store with one table and `rows`, closed.
- * @param {string} name
- * @param {[number, string][]} rows
- */
-async function store(name, rows) {
-  const db = new PGlite(path.join(phDir, name));
-  await db.exec("create table kept (id int primary key, body text)");
-  for (const [id, body] of rows)
-    await db.query("insert into kept values ($1, $2)", [id, body]);
-  await db.close();
-}
-
-/** @param {string} dataDir */
-async function rowsOf(dataDir) {
-  const db = new PGlite(dataDir);
-  const { rows } = await db.query("select id, body from kept order by id");
-  await db.close();
-  return rows;
-}
-
-/** The sha256 of every file the backup reads. */
-function fingerprint() {
+/** @param {string} folder */
+function fingerprint(folder) {
   const sums = new Map();
-  for (const file of backupSources(phDir).files.keys())
+  for (const file of backupSources(folder).files.keys())
     sums.set(
       file,
       createHash("sha256")
-        .update(readFileSync(path.join(phDir, file)))
+        .update(readFileSync(path.join(folder, file)))
         .digest("hex"),
     );
   return sums;
 }
 
 /** A data folder as a desktop leaves it: stores, identity, records, copies. */
-async function desktopData() {
-  await store("reactor-storage", [[1, "the workspace"]]);
-  await store("read-storage", [[7, "a notification"]]);
-  mkdirSync(path.join(phDir, "attachments", "5b"), { recursive: true });
-  writeFileSync(path.join(phDir, "attachments", "5b", "5bc0ffee"), "bytes");
-  writeFileSync(path.join(phDir, ".keypair.json"), '{"key":"k"}');
-  writeFileSync(path.join(phDir, ".renown.json"), '{"credential":"c"}');
-  claimInstall(dir, OWNER, new Date("2026-12-09T10:00:00Z"));
-  writeFileSync(
-    path.join(dir, "version.json"),
-    JSON.stringify({ version: "1.0.0", lastGoodVersion: "1.0.0" }),
-  );
-  writeFileSync(path.join(dir, "kept-credentials.json"), "{}");
+function desktopData() {
+  fakePhDir(phDir, { label: "original" });
   writeFileSync(path.join(dir, "secrets.json"), '{"issueyard/token-key":"s"}');
   mkdirSync(path.join(dir, "previous", "0.9.0"), { recursive: true });
   writeFileSync(path.join(dir, "previous", "0.9.0", "old"), "old stores");
@@ -158,17 +123,11 @@ describe("the desktop backup", () => {
     expect(ROUTE_ITEMS).toEqual(BACKUP_ITEMS);
   });
 
-  it("names a backup by the UTC time", () => {
-    expect(backupName(new Date("2026-12-09T14:03:07.123Z"))).toBe(
-      "issueyard-backup-20261209-140307",
-    );
-  });
-
   // AC 15-20
-  it("copies the stores, attachments, identity and install record at the next start, and leaves out the secrets and copies", async () => {
-    await desktopData();
+  it("copies the stores, attachments, identity and install record at the next start, and leaves out the secrets and copies", () => {
+    desktopData();
     ask();
-    const before = fingerprint();
+    const before = fingerprint(phDir);
     const log = logger();
     const now = new Date("2026-12-09T11:00:05Z");
 
@@ -181,7 +140,7 @@ describe("the desktop backup", () => {
 
     expect(outcome).toMatchObject({ ok: true, version: "1.0.0" });
     expect(log.lines.join("\n")).toContain('"event":"backup_made"');
-    expect(fingerprint()).toEqual(before);
+    expect(fingerprint(phDir)).toEqual(before);
     expect(existsSync(path.join(dir, "backup-request.json"))).toBe(false);
 
     const made = path.join(destination, "issueyard-backup-20261209-110005");
@@ -201,12 +160,7 @@ describe("the desktop backup", () => {
           file.endsWith(".lock"),
       ),
     ).toEqual([]);
-    expect(await rowsOf(path.join(made, ".ph", "reactor-storage"))).toEqual([
-      { id: 1, body: "the workspace" },
-    ]);
-    expect(await rowsOf(path.join(made, ".ph", "read-storage"))).toEqual([
-      { id: 7, body: "a notification" },
-    ]);
+    expect(fingerprint(path.join(made, ".ph"))).toEqual(before);
     expect(
       JSON.parse(readFileSync(path.join(made, "backup.json"), "utf8")),
     ).toMatchObject({
@@ -229,11 +183,11 @@ describe("the desktop backup", () => {
     expect(state.last).toMatchObject({ ok: true, path: made });
     expect(state.pending).toBeNull();
     expect(state.dataDir).toBe(path.dirname(phDir));
-  }, 30_000);
+  });
 
   // AC 15-20
-  it("makes the backup in the bootstrap, before the pre-update copy", async () => {
-    await desktopData();
+  it("makes the backup in the bootstrap, before the pre-update copy", () => {
+    desktopData();
     writeFileSync(
       path.join(dir, "version.json"),
       JSON.stringify({ version: "0.9.0", lastGoodVersion: "0.9.0" }),
@@ -261,11 +215,11 @@ describe("the desktop backup", () => {
       JSON.parse(readFileSync(path.join(made, "backup.json"), "utf8"))
         .storesVersion,
     ).toBe("0.9.0");
-  }, 30_000);
+  });
 
   // AC 15-21
-  it("records a failed backup, leaves no finished folder, and the start goes on", async () => {
-    await desktopData();
+  it("records a failed backup, leaves no finished folder, and the start goes on", () => {
+    desktopData();
     const gone = path.join(root, "unplugged");
     mkdirSync(gone);
     ask(gone);
@@ -296,11 +250,11 @@ describe("the desktop backup", () => {
       destination: gone,
       reason: "The folder doesn't exist.",
     });
-  }, 30_000);
+  });
 
   // AC 15-21
-  it("refuses a disk without room and a folder inside the data folder", async () => {
-    await desktopData();
+  it("refuses a disk without room and a folder inside the data folder", () => {
+    desktopData();
     expect(
       destinationProblem(destination, phDir, Number.MAX_SAFE_INTEGER),
     ).toBe("The folder's disk doesn't have room for the backup.");
@@ -308,7 +262,7 @@ describe("the desktop backup", () => {
       /inside the app's data folder/,
     );
     expect(destinationProblem(destination, phDir, 1)).toBeNull();
-  }, 30_000);
+  });
 
   it("does nothing at a start without a request", () => {
     const log = logger();

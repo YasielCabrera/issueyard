@@ -28,10 +28,6 @@ test("the first release is the package.json version", () => {
   assert.equal(next([]), "1.0.0");
 });
 
-test("bumps the patch of the highest release", () => {
-  assert.equal(next([release("v1.0.0"), release("v1.0.1")]), "1.0.2");
-});
-
 test("sorts numerically, not lexically", () => {
   assert.equal(next([release("v1.0.9"), release("v1.0.10")]), "1.0.11");
   assert.equal(

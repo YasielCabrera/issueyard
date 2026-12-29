@@ -3,21 +3,27 @@
 // Switchboard does for a store it opens: an exclusive lock, and a shutdown that
 // drains the API before the reactor and its database close.
 import type { HostPlugin } from "@powerhousedao/host-core";
-import { afterEach, describe, expect, it } from "vitest";
-import {
-  startDevice,
-  startOwner,
-  type Device,
-} from "../harness/device/index.js";
+import { rmSync } from "node:fs";
+import { beforeEach, describe, expect, it } from "vitest";
+import { startDevice, type Device } from "../harness/device/index.js";
 import { freshDataDir } from "../harness/switchboard/index.js";
-import type { Tracker } from "../harness/tracker/index.js";
+import { RenownDouble } from "../harness/renown/index.js";
 
-let owner: Tracker;
+let renown: RenownDouble;
 const devices: Device[] = [];
 
-afterEach(async () => {
-  for (const device of devices.splice(0)) await device.stop();
-  await owner?.stop();
+beforeEach(async () => {
+  renown = await RenownDouble.start();
+  return async () => {
+    try {
+      for (const device of devices.splice(0)) {
+        await device.stop();
+        rmSync(device.dataDir, { recursive: true, force: true });
+      }
+    } finally {
+      await renown.stop();
+    }
+  };
 });
 
 type Closable = { shutdown: () => Promise<void> };
@@ -76,28 +82,26 @@ const answers = (port: number) =>
 
 describe("the replica plugin's reactor store", () => {
   it("refuses a second Switchboard on a data folder before it touches the store, and lets one in once the first has stopped", async () => {
-    owner = await startOwner();
     const dataDir = freshDataDir("device-lock");
-    const first = await startDevice(owner.renown, "alice", { dataDir });
+    const first = await startDevice(renown, "alice", { dataDir });
     devices.push(first);
 
-    await expect(
-      startDevice(owner.renown, "alice", { dataDir }),
-    ).rejects.toThrow(/PGlite store .* is in use/);
+    await expect(startDevice(renown, "alice", { dataDir })).rejects.toThrow(
+      /PGlite store .* is in use/,
+    );
     expect(await answers(first.port)).toBe(true);
 
     await first.stop();
     devices.pop();
-    const again = await startDevice(owner.renown, "alice", { dataDir });
+    const again = await startDevice(renown, "alice", { dataDir });
     devices.push(again);
     expect(await answers(again.port)).toBe(true);
   }, 120_000);
 
   it("drains the API before the reactor closes when the Switchboard shuts down", async () => {
-    owner = await startOwner();
     const events: string[] = [];
     let port = 0;
-    const device = await startDevice(owner.renown, "alice", {
+    const device = await startDevice(renown, "alice", {
       wrap: watch(events, () => port),
     });
     devices.push(device);
@@ -105,19 +109,14 @@ describe("the replica plugin's reactor store", () => {
 
     await device.stop();
 
-    expect(events.indexOf("api-closed")).toBeGreaterThanOrEqual(0);
-    expect(events.indexOf("api-closed")).toBeLessThan(
-      events.indexOf("reactor-closed"),
-    );
-    expect(events).not.toContain("http-up-at-reactor-start");
+    expect(events).toEqual(["api-closed", "reactor-closed"]);
   }, 120_000);
 
   it("drains the API before the reactor's database closes when a signal shuts only the reactor down", async () => {
-    owner = await startOwner();
     const events: string[] = [];
     let port = 0;
     const captured: Parameters<typeof watch>[2] = {};
-    const device = await startDevice(owner.renown, "alice", {
+    const device = await startDevice(renown, "alice", {
       wrap: watch(events, () => port, captured),
     });
     devices.push(device);
@@ -125,9 +124,7 @@ describe("the replica plugin's reactor store", () => {
 
     await captured.reactorModule!.shutdown();
 
-    expect(events.indexOf("api-closed")).toBeLessThan(
-      events.indexOf("reactor-closed"),
-    );
+    expect(events.slice(-2)).toEqual(["api-closed", "reactor-closed"]);
     expect(await answers(port)).toBe(false);
   }, 120_000);
 });

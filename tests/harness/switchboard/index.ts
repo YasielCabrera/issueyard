@@ -120,7 +120,7 @@ function writeTestPackage(dir: string, pkg: TestPackage): string {
 }
 
 /**
- * Starts a Switchboard in this process: PGlite stores in a fresh directory,
+ * Starts a Switchboard in this process: disposable PGlite stores by default,
  * an OS-picked port on 127.0.0.1, the project's enforcement flags unless the
  * test overrides them, and the test's own package of models, processors and
  * subgraphs, loaded by Switchboard's own package loader.
@@ -150,6 +150,8 @@ export async function startTestSwitchboard(
     server: { port: options.port ?? 0, host: "127.0.0.1" },
     storage: {
       userDataDir: dataDir,
+      // Only callers that keep or reopen a store need durable PGlite.
+      inMemory: !options.dataDir && !options.keepData && !options.postgres,
       pglite: { workers: false },
       ...(options.postgres && {
         reactor: { url: options.postgres.reactor },

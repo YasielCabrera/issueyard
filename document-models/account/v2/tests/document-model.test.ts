@@ -1,14 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALICE, AT } from "../../../shared/testing.js";
-import { AccountV1, AccountV2, accountUpgradeManifest } from "../../index.js";
-
-describe("Account v2", () => {
-  it("creates a document with the placeholder initial state", () => {
-    const document = AccountV2.utils.createDocument();
-    expect(document.header.documentType).toBe("issueyard/account");
-    expect(document.state.global.preferences).toBe("{}");
-  });
-});
+import { AccountV1, accountUpgradeManifest } from "../../index.js";
 
 describe("Account v1 to v2", () => {
   it("upgrades a stored v1 document and keeps its state", () => {

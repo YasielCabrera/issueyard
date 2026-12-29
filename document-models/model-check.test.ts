@@ -23,13 +23,6 @@ const MODELS = [
   "issueyard/workspace",
 ];
 
-/**
- * Shared enums whose models arrive later. Each leaves this list when its
- * model is declared. PlanStatus and ReviewStatus left with the plan model,
- * InitiativeStatus with the initiative model.
- */
-const LATER_ENUMS: Record<string, string> = {};
-
 type Diagnostic = { code: string; message: string };
 type Specification = {
   scalars: { name: string; implementation: string }[];
@@ -121,13 +114,6 @@ describe("ph model check", () => {
     const shared = sharedEnums();
     expect(shared.size).toBeGreaterThan(20);
     for (const [name, values] of shared) {
-      if (name in LATER_ENUMS) {
-        expect(
-          declared.has(name),
-          `${name} waits for ${LATER_ENUMS[name]}`,
-        ).toBe(false);
-        continue;
-      }
       expect(declared.get(name), name).toEqual(values);
     }
   });

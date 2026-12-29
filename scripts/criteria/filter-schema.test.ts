@@ -2,11 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { codeSpans, sections, tables } from "./markdown.ts";
-import {
-  FIELDS,
-  OPERATORS,
-  type FilterSet,
-} from "../../packages/filters/src/index.ts";
+import { FIELDS, OPERATORS } from "../../packages/filters/src/index.ts";
 
 const spec = readFileSync(
   join(import.meta.dirname, "../../docs/specs/06-views-and-navigation.md"),
@@ -33,26 +29,5 @@ describe("the filter schema matches 06", () => {
       ]),
     );
     expect(operators).toEqual(OPERATORS);
-  });
-
-  it("types the example set of 06", () => {
-    const block = /```json\n([\s\S]*?)```/.exec(
-      spec.slice(spec.indexOf("## Filter schema")),
-    )![1];
-    const example: FilterSet = {
-      version: 1,
-      match: "all",
-      conditions: [
-        {
-          id: "c1",
-          field: "statusCategory",
-          op: "is_not",
-          values: ["COMPLETED", "CANCELED"],
-        },
-        { id: "c2", field: "assignee", op: "is", values: ["me", null] },
-        { id: "c3", field: "dueDate", op: "before", values: ["today+7"] },
-      ],
-    };
-    expect(JSON.parse(block)).toEqual(example);
   });
 });

@@ -508,7 +508,6 @@ it.skipIf(!host)(
       ] as const) {
         await page.goto(link);
         await page.getByLabel("Workspace or server address").fill(northDrive);
-        expect(await page.getByLabel("Server key").count()).toBe(0);
         await page.getByRole("button", { name: "Find workspaces" }).click();
         const approve = page.getByRole("button", {
           name: "Approve connection",

@@ -36,11 +36,6 @@ type Catalog = { errors: { code: string }[] };
 const readCatalog = (root: string) =>
   JSON.parse(readFileSync(join(root, ERRORS_JSON), "utf8")) as Catalog;
 
-const catalogFailures = (root: string) =>
-  runCriteriaJob(root, { checklist: join(root, "checklist.md") }).checks.find(
-    (check) => check.name === "Error catalog",
-  )!.failures;
-
 describe("errors.json against the specs", () => {
   // AC 17-5
   it("holds every error of the operation tables of 03, 05, 07 and 09 and every code of 18", () => {
@@ -68,7 +63,7 @@ describe("errors.json against the specs", () => {
   // AC 17-5
   it("fails the criteria job when an error is removed from errors.json", () => {
     const root = copy();
-    expect(catalogFailures(root)).toEqual([]);
+    expect(checkErrorCatalog(root, 2).failures).toEqual([]);
     const catalog = readCatalog(root);
     catalog.errors = catalog.errors.filter(
       (entry) => entry.code !== "REASSIGN_CATEGORY_MISMATCH",
@@ -83,7 +78,9 @@ describe("errors.json against the specs", () => {
         line.startsWith("Error catalog: 1 failure(s)"),
       ),
     ).toBe(true);
-    expect(catalogFailures(root)).toEqual([
+    expect(
+      result.checks.find((check) => check.name === "Error catalog")?.failures,
+    ).toEqual([
       expect.stringContaining(
         "REASSIGN_CATEGORY_MISMATCH is in a spec table and not in",
       ),
@@ -108,7 +105,9 @@ describe("errors.json against the specs", () => {
         line.startsWith("Error catalog: 1 failure(s)"),
       ),
     ).toBe(true);
-    expect(catalogFailures(root)).toEqual([
+    expect(
+      result.checks.find((check) => check.name === "Error catalog")?.failures,
+    ).toEqual([
       expect.stringContaining(
         "REASSIGN_CATEGORY_MISMATCH is in the catalog and no spec table names it",
       ),

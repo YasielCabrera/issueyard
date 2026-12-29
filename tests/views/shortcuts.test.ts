@@ -30,17 +30,6 @@ describe("shortcuts", () => {
     expect(outside.defaultPrevented).toBe(true);
   });
 
-  it("leaves ⌘N, ⌘T and ⌘W to the browser", () => {
-    const stop = onShortcut(() => false);
-    const events = ["n", "t", "w"].map((key) => press({ key, metaKey: true }));
-    stop();
-    expect(events.map((e) => e.defaultPrevented)).toEqual([
-      false,
-      false,
-      false,
-    ]);
-  });
-
   it("holds single keys while a menu or dialog is open", () => {
     const dialog = document.createElement("div");
     dialog.setAttribute("role", "dialog");

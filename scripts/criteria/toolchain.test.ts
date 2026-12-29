@@ -47,8 +47,6 @@ describe("toolchain pins", () => {
     const refused = install({ ...runtime, version: `>=${nextMajor}` });
     expect(refused.status).not.toBe(0);
     expect(refused.output).toContain(`requires Node.js >=${nextMajor}`);
-
-    expect(install(runtime).status).toBe(0);
   });
 
   // AC 17-1

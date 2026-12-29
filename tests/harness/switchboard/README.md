@@ -2,7 +2,7 @@
 
 `startTestSwitchboard()` starts a real Switchboard (`startSwitchboard` from `@powerhousedao/switchboard/server`) inside the test process:
 
-- PGlite stores in a fresh directory under `tests/.data/`, removed on `stop()`.
+- PGlite stores run in memory by default. Pass `dataDir` or `keepData` to use disk for persistence or restart tests. The temporary package and configuration under `tests/.data/` are removed on `stop()` unless retained.
 - An OS-picked port on `127.0.0.1`. Nothing uses the project's ports.
 - The four enforcement flags from `connect.reactor.featureFlags` in `powerhouse.config.json` (all on), unless the test overrides one.
 - `auth.enabled: false` unless the test passes `auth`.

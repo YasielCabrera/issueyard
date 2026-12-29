@@ -187,8 +187,6 @@ describe("issueyard-mcp pair", () => {
         (name) => name !== "iy_commit" && name !== "iy_attachment_upload",
       );
     expect(names).toEqual(expected);
-    expect(names).not.toContain("iy_commit");
-    expect(names).not.toContain("iy_attachment_upload");
   });
 });
 

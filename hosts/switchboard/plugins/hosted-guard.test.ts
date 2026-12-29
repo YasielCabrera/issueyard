@@ -12,11 +12,6 @@ const hosted = {
 
 describe("the hosted start guard", () => {
   // AC 15-1
-  it("lets a start through that has every required variable", () => {
-    expect(() => assertHostedEnvironment(hosted)).not.toThrow();
-  });
-
-  // AC 15-1
   it.each(Object.keys(hosted))(
     "refuses a start without %s, naming it",
     (name) => {

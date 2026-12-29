@@ -23,7 +23,6 @@ import { t } from "../../strings/index.js";
 import { renderInRouter } from "../testing/render.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { DashboardsApiProvider } from "./api.js";
-import { readWidgetConfig } from "./config.js";
 import { pulseLevels } from "./widgets/pulse.js";
 import { axisLabels } from "./widgets/throughput.js";
 import { WidgetBody } from "./widgets/index.js";
@@ -374,13 +373,6 @@ describe("github_sync_health", () => {
   it("says no repositories are bound when there are none", async () => {
     show(new FakeDashboardsApi(), "github_sync_health");
     expect(await screen.findByText(t("dashboards.github.empty"))).toBeTruthy();
-  });
-});
-
-describe("a config read for the widgets", () => {
-  it("falls back to the defaults for a burnup with a bad source", () => {
-    const read = readWidgetConfig("burnup", JSON.stringify({ source: "NOPE" }));
-    expect(read.kind === "ok" && read.values.source).toBe("CYCLE");
   });
 });
 

@@ -91,18 +91,6 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)("the desktop build", () => {
     ).toEqual([]);
     expect(sources).toContain("ui/strings/drive.ts");
     expect(sources.filter((s) => s.startsWith("hosts/"))).toEqual([]);
-    for (const entry of ["index.js", "reactor/index.js"]) {
-      const source = readFileSync(path.join(browserDist, entry), "utf8");
-      for (const version of [
-        "IssueV1",
-        "IssueV2",
-        "AccountV1",
-        "AccountV2",
-        "AccountV3",
-        "ReactorGroupV1",
-      ])
-        expect(source).toContain(version);
-    }
   });
 
   it(

@@ -1,9 +1,7 @@
 // @ts-check
 // The desktop restore (15 "Desktop backup"): what the bootstrap plugin does
-// at the start after a request. The first test uses real PGlite stores and
-// the plugin as the runner loads it; the others use small stand-in files,
-// because the swap only moves paths.
-import { PGlite } from "@electric-sql/pglite";
+// at the start after a request. The swap moves files. The desktop stack
+// opens the restored stores in backup-restore.test.ts.
 import { createHash } from "node:crypto";
 import {
   cpSync,
@@ -17,6 +15,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeBackup } from "../../hosts/desktop/plugins/backup.js";
@@ -26,7 +25,6 @@ import {
   REQUIRED_ITEMS,
   runRequestedRestore,
 } from "../../hosts/desktop/plugins/restore.js";
-import { claimInstall } from "../../subgraphs/issueyard/bootstrap-claim.ts";
 import {
   checkBackup as routeCheck,
   REQUIRED_ITEMS as ROUTE_REQUIRED,
@@ -50,8 +48,7 @@ const BEFORE = "issueyard-before-restore-20261209-120000";
 /** @type {string} */ let source;
 
 beforeEach(() => {
-  mkdirSync(path.join(process.cwd(), ".ph"), { recursive: true });
-  root = mkdtempSync(path.join(process.cwd(), ".ph", "restore-test-"));
+  root = mkdtempSync(path.join(tmpdir(), "issueyard-restore-test-"));
   dataDir = path.join(root, "data");
   phDir = path.join(dataDir, ".ph");
   dir = path.join(phDir, "issueyard");
@@ -97,28 +94,6 @@ function fingerprint(folder) {
   };
   if (existsSync(folder)) visit("");
   return sums;
-}
-
-/**
- * @param {string} store
- * @param {[number, string][]} rows
- */
-async function insert(store, rows) {
-  const db = new PGlite(store);
-  await db.exec(
-    "create table if not exists kept (id int primary key, body text)",
-  );
-  for (const [id, body] of rows)
-    await db.query("insert into kept values ($1, $2)", [id, body]);
-  await db.close();
-}
-
-/** @param {string} store */
-async function rowsOf(store) {
-  const db = new PGlite(store);
-  const { rows } = await db.query("select id, body from kept order by id");
-  await db.close();
-  return rows;
 }
 
 /** A live data folder of stand-ins, with the records a start leaves. */
@@ -185,23 +160,8 @@ describe("the desktop restore", () => {
   });
 
   // AC 15-26
-  it("puts the backup's items in place at the next start and moves the replaced ones into the pre-restore folder", async () => {
-    mkdirSync(dir, { recursive: true });
-    await insert(path.join(phDir, "reactor-storage"), [[1, "in the backup"]]);
-    await insert(path.join(phDir, "read-storage"), [[7, "a notification"]]);
-    mkdirSync(path.join(phDir, "attachments", "5b"), { recursive: true });
-    writeFileSync(path.join(phDir, "attachments", "5b", "5bc0ffee"), "bytes");
-    writeFileSync(
-      path.join(phDir, ".keypair.json"),
-      JSON.stringify({ keyPair: { publicKey: { x: "k", y: "k" } } }),
-    );
-    writeFileSync(path.join(phDir, ".renown.json"), '{"credential":"c"}');
-    claimInstall(dir, OWNER, new Date("2026-12-09T09:00:00Z"));
-    writeFileSync(
-      path.join(dir, "version.json"),
-      JSON.stringify({ version: "1.0.0", lastGoodVersion: "1.0.0" }),
-    );
-    writeFileSync(path.join(dir, "kept-credentials.json"), "{}");
+  it("puts the backup's items in place at the next start and moves the replaced ones into the pre-restore folder", () => {
+    fakePhDir(phDir, { label: "backup" });
     mkdirSync(path.join(root, "backups"), { recursive: true });
     const made = makeBackup({
       phDir,
@@ -212,8 +172,8 @@ describe("the desktop restore", () => {
     });
 
     // Made after the backup.
-    await insert(path.join(phDir, "reactor-storage"), [[2, "made after it"]]);
-    writeFileSync(path.join(phDir, "attachments", "5b", "5bd00d"), "later");
+    fakePhDir(phDir, { label: "later" });
+    writeFileSync(path.join(phDir, "attachments", "later"), "later");
     mkdirSync(path.join(dir, "previous", "0.9.0"), { recursive: true });
     writeFileSync(path.join(dir, "previous", "0.9.0", "old"), "old stores");
     for (const [file, body] of [
@@ -244,23 +204,22 @@ describe("the desktop restore", () => {
     }
     expect(events).toEqual(["restore_made"]);
 
-    expect(await rowsOf(path.join(phDir, "reactor-storage"))).toEqual([
-      { id: 1, body: "in the backup" },
-    ]);
-    expect(await rowsOf(path.join(phDir, "read-storage"))).toEqual([
-      { id: 7, body: "a notification" },
-    ]);
-    expect(existsSync(path.join(phDir, "attachments", "5b", "5bd00d"))).toBe(
-      false,
-    );
+    expect(labelled()).toEqual({
+      reactor: "reactor backup",
+      read: "read backup",
+      attachment: "bytes backup",
+      renown: JSON.stringify({ label: "backup" }),
+    });
+    expect(existsSync(path.join(phDir, "attachments", "later"))).toBe(false);
     expect(existsSync(path.join(dir, "previous"))).toBe(false);
+    const restored = fingerprint(phDir);
     for (const file of [
       "run/desktop.json",
       "logs/issueyard.log",
       "issueyard/last-backup.json",
       "issueyard/secrets.json",
     ])
-      expect(fingerprint(phDir)[file], file).toBe(replaced[file]);
+      expect(restored[file], file).toBe(replaced[file]);
 
     const befores = readdirSync(dataDir).filter((name) =>
       name.startsWith("issueyard-before-restore-"),
@@ -272,15 +231,6 @@ describe("the desktop restore", () => {
       const moved = !/^(run|logs)\/|last-backup|secrets/.test(file);
       expect(kept[file], file).toBe(moved ? sum : undefined);
     }
-    // Opening a PGlite store writes a checkpoint, even for a read.
-    const inspection = path.join(root, "inspection");
-    cpSync(path.join(before, ".ph", "reactor-storage"), inspection, {
-      recursive: true,
-    });
-    expect(await rowsOf(inspection)).toEqual([
-      { id: 1, body: "in the backup" },
-      { id: 2, body: "made after it" },
-    ]);
     expect(
       checkBackup({ source: before, phDir, running: "1.0.0", owner: OWNER }),
     ).toMatchObject({ ok: true, backup: { sameKey: true } });
@@ -293,7 +243,7 @@ describe("the desktop restore", () => {
       sameKey: true,
     });
     expectSettled();
-  }, 30_000);
+  });
 
   it("rejects same-size corruption before touching live data, while reading old format-one backups", () => {
     fakePhDir(phDir, { label: "safe" });
@@ -326,8 +276,7 @@ describe("the desktop restore", () => {
   });
 
   // AC 15-27
-  // The two matrices copy the data folder about 50 times. Alone they take
-  // under a second; on a loaded runner the disk makes them take up to 20 s.
+  // The crash and undo matrices exercise real filesystem renames.
   const MATRIX_TIMEOUT = 60_000;
 
   it(
@@ -413,10 +362,14 @@ describe("the desktop restore", () => {
         },
       });
 
+      rmSync(dataDir, { recursive: true, force: true });
+      fakeLive();
       for (let failAt = 1; failAt <= renames; failAt++) {
+        // First run an uninterrupted undo. Only inject a second failure
+        // at renames this rollback actually reaches.
+        let undoRenames = 0;
         for (const undoKilledAt of [0, 1, 2, 5]) {
-          rmSync(dataDir, { recursive: true, force: true });
-          fakeLive();
+          if (undoKilledAt > undoRenames) break;
           ask();
           let calls = 0;
           const log = logger();
@@ -447,6 +400,7 @@ describe("the desktop restore", () => {
               logger: log,
             });
           }
+          if (undoKilledAt === 0) undoRenames = calls - failAt;
           const where = `failed at rename ${failAt}, undo killed at ${undoKilledAt}`;
           expect(outcome, where).toMatchObject({
             ok: false,
@@ -459,6 +413,8 @@ describe("the desktop restore", () => {
           });
           expect(existsSync(path.join(dataDir, BEFORE)), where).toBe(false);
           expectSettled();
+          // The fingerprint above verifies the original fixture is intact.
+          rmSync(path.join(dir, "last-restore.json"));
         }
       }
     },

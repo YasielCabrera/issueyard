@@ -35,6 +35,7 @@ describe("the one-tab election", () => {
     const first = await tab();
     const second = await tab();
     const leaveFirst = join(first);
+    expect(first.isLeader()).toBe(true);
     const leaveSecond = join(second);
     await settle();
     const leaders = [first, second].filter((desktop) => desktop.isLeader());
@@ -44,12 +45,5 @@ describe("the one-tab election", () => {
     leaving();
     await settle();
     expect(stays.isLeader()).toBe(true);
-  });
-
-  it("makes a lone tab the leader", async () => {
-    const only = await tab();
-    join(only);
-    await settle();
-    expect(only.isLeader()).toBe(true);
   });
 });

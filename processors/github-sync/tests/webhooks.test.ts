@@ -450,7 +450,7 @@ describe("routes", () => {
           body: { workspaceId: WORKSPACE_ID, key },
         },
       );
-      expect([key, answer.status]).toEqual([key, 404]);
+      expect(answer.status, key).toBe(404);
     }
     const member = await world.route("POST", "github/webhooks/rotate", BOB, {
       body: { workspaceId: WORKSPACE_ID, key: "app" },

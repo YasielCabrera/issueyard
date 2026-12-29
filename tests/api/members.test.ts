@@ -666,16 +666,25 @@ describe("membership changes that overlap, repeat or leave invitations behind", 
     const mill = await tracker.createWorkspace(alice, "mill");
     expectOk(await setRole(alice, mill, bob, "MEMBER"));
     const read = tracker.switchboard.client.read;
+    // Background sweeps also read edges. Fail this drive throughout the
+    // first removal so an unrelated read cannot consume the fault.
+    const outgoing = read.getOutgoingRelationshipEdges.bind(read);
     const failing = vi
       .spyOn(read, "getOutgoingRelationshipEdges")
-      .mockRejectedValueOnce(new Error("injected failure"));
-    const first = await tracker.call(
-      REMOVE,
-      { workspaceId: mill.workspaceId, address: bob.address },
-      alice,
-    );
-    failing.mockRestore();
-    expect(first.errors).not.toEqual([]);
+      .mockImplementation((...args) => {
+        if (args[0] === mill.driveId) throw new Error("injected failure");
+        return outgoing(...args);
+      });
+    try {
+      const first = await tracker.call(
+        REMOVE,
+        { workspaceId: mill.workspaceId, address: bob.address },
+        alice,
+      );
+      expect(first.errors).not.toEqual([]);
+    } finally {
+      failing.mockRestore();
+    }
     expect(await rosterOf(mill.rosters.members)).not.toContain(lower(bob));
     expect(
       (await workspaceState(mill.workspaceId)).members.map((m) => m.address),

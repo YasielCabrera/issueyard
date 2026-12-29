@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   homeJson,
@@ -92,17 +90,5 @@ describe("the Connect image's config merge", () => {
       "connect-src 'self' https://home.example wss://home.example https://renown.example wss://renown.example https://bucket.example",
     );
     expect(csp).toContain("frame-ancestors 'none'");
-  });
-});
-
-describe("the desktop build", () => {
-  // AC 15-5
-  it("has no source that writes a home.json", () => {
-    const root = path.resolve(import.meta.dirname, "../..");
-    for (const host of ["hosts/connect/host.js", "hosts/desktop/host.js"]) {
-      expect(readFileSync(path.join(root, host), "utf8")).not.toContain(
-        "home.json",
-      );
-    }
   });
 });

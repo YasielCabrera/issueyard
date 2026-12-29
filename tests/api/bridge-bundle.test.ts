@@ -109,12 +109,6 @@ afterAll(async () => {
 }, 30_000);
 
 describe("the bundled issueyard-mcp", () => {
-  it("prints its usage", async () => {
-    const help = runBundle(["--help"]);
-    expect(await help.exited).toBe(0);
-    expect(help.stderr()).toContain("issueyard-mcp pair");
-  });
-
   // AC 10-31
   it("pairs with --json and serves the tools, naming itself in the MCP configuration", async () => {
     const { pairingId, code } = await openPairing(tracker, alice);

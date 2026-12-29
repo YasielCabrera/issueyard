@@ -8,7 +8,9 @@ import { main, matchedRoutes, openShell, sidebar, WORKSPACE } from "./shell.js";
 const notFound = t("notFound.signIn.title");
 
 test("check 1: /d/<slug> reaches our drive override", async ({ page }) => {
+  // Check 7 shares this navigation with the drive override.
   await openShell(page, "/d/powerhouse");
+  await expect(page.locator("[data-slot=sidebar-wrapper]")).toBeVisible();
   await expect(main(page).getByText(notFound)).toBeVisible();
   expect(await matchedRoutes(page)).toContain("/_app/d/$driveSlug:success");
 });
@@ -63,14 +65,6 @@ test("check 5: static segments match case-insensitively", async ({ page }) => {
     new RegExp(`${WORKSPACE}/settings/general$`, "i"),
   );
   await expect(main(page).getByText(t("settings.general"))).toBeVisible();
-});
-
-test("check 7: the shell and the overrides come from ui/routes", async ({
-  page,
-}) => {
-  await openShell(page);
-  await expect(sidebar(page)).toBeVisible();
-  await expect(page.locator("[data-slot=sidebar-wrapper]")).toBeVisible();
 });
 
 test("/ leads to onboarding in M0, a full page without the shell", async ({

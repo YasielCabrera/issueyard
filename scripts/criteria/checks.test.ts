@@ -235,12 +235,6 @@ describe("error catalog", () => {
     ]);
   });
 
-  it("passes when the spec tables and errors.json name the same errors", () => {
-    expect(
-      checkErrorCatalog(repo({ ...specs, ...catalog(complete) }), 0).failures,
-    ).toEqual([]);
-  });
-
   it("fails on an error in a spec table and not in errors.json, and the reverse", () => {
     const root = repo({
       ...specs,

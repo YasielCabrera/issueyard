@@ -135,15 +135,7 @@ function valueOf(
 
 describe("client version gate", () => {
   // AC 15-9
-  it("refuses a mutation without the header or below the minimum, and serves one at the minimum", async () => {
-    for (const version of [undefined, "1.9.9"]) {
-      const answer = await graphql(MUTATION, version);
-      expect(answer.errors?.[0]?.extensions).toMatchObject({
-        code: "CLIENT_TOO_OLD",
-        minimumClientVersion: MINIMUM,
-      });
-      expect(answer.data?.createAccount ?? null).toBeNull();
-    }
+  it("serves a mutation at the minimum version", async () => {
     const current = await graphql(MUTATION, MINIMUM);
     expect(current.errors).toBeUndefined();
     expect(current.data?.createAccount).toBeTruthy();
@@ -160,7 +152,6 @@ describe("client version gate", () => {
     ).data.__schema;
     const fields = schema.mutationType.fields;
     expect(fields.length).toBeGreaterThan(30);
-    const accepted: string[] = [];
     for (const field of fields) {
       const declared = field.args
         .map((arg) => `$${arg.name}: ${typeText(arg.type)}`)
@@ -178,11 +169,14 @@ describe("client version gate", () => {
             body: { query, variables },
           })
         ).json()) as Answer;
-        if (answer.errors?.[0]?.extensions?.code !== "CLIENT_TOO_OLD")
-          accepted.push(`${field.name} (${version ?? "no header"})`);
+        const label = `${field.name} (${version ?? "no header"})`;
+        expect(answer.errors?.[0]?.extensions, label).toMatchObject({
+          code: "CLIENT_TOO_OLD",
+          minimumClientVersion: MINIMUM,
+        });
+        expect(answer.data?.[field.name] ?? null, label).toBeNull();
       }
     }
-    expect(accepted).toEqual([]);
   });
 
   // AC 15-9

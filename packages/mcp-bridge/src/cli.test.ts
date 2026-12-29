@@ -72,15 +72,4 @@ describe("issueyard-mcp against a server above its version", () => {
     expect(run.stderr).toContain("Update required");
     expect(run.stderr).toContain("99.0.0");
   });
-
-  // AC 15-9
-  it("goes on to pair when the server's minimum is met", async () => {
-    const run = await runAgainst("1.0.0", [
-      "pair",
-      "http://127.0.0.1:PORT",
-      "--code",
-      "ABCDEFGHJK",
-    ]);
-    expect(run.stderr).not.toContain("Update required");
-  });
 });

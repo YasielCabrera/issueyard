@@ -13,7 +13,8 @@ import { expectPanel, expectSettings } from "./parity.js";
 import { executeInConnect, seedWorld, type World } from "./world.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "issue-screens" } });
-test.describe.configure({ mode: "serial" });
+// The worker seeds a fresh workspace on restart. A screenshot failure
+// must not skip the remaining editor and settings journeys.
 
 let world: World;
 let page: Page;

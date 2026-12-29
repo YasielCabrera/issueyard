@@ -101,14 +101,7 @@ describe("widget config", () => {
       return read.kind === "ok" ? read.values[key] : undefined;
     };
     expect(valueOf("breakdown", { by: "PROJECT" }, true, "by")).toBe("STATUS");
-    expect(
-      valueOf(
-        "burnup",
-        { source: "CYCLE", cycleId: "active" },
-        false,
-        "source",
-      ),
-    ).toBe("ALL");
+    expect(valueOf("burnup", { source: "NOPE" }, true, "source")).toBe("CYCLE");
     expect(valueOf("burnup", {}, false, "source")).toBe("ALL");
     expect(valueOf("burnup", {}, true, "source")).toBe("CYCLE");
   });
