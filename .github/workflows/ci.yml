@@ -34,9 +34,56 @@ env:
   PH_NO_TELEMETRY: "1"
 
 jobs:
+  # A squash merge often changes only the commit metadata. Look for a green
+  # run of the exact tree (including CI itself) before repeating the matrix.
+  # Branch pushes, manual runs and full reruns always execute the suites.
+  verified:
+    if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      reused: ${{ steps.lookup.outputs.reused }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v7
+      - id: lookup
+        name: Find a successful branch run from the last day
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          if run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&per_page=100" |
+            jq -r --arg tree "$tree" --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" \
+              --argjson since "$(date -d yesterday +%s)" -f .github/scripts/verified-tree.jq); then
+            if [[ "$run" =~ ^[0-9]+$ ]]; then
+              echo "Reusing [CI run $run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run) for tree \`$tree\`." >> "$GITHUB_STEP_SUMMARY"
+              echo "reused=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "::warning::Could not verify a previous CI run. Running all jobs."
+          fi
+      # Keep the checklist artifact and populate main's dependency cache.
+      - if: steps.lookup.outputs.reused == 'true'
+        uses: ./.github/actions/setup
+      - if: steps.lookup.outputs.reused == 'true'
+        run: pnpm criteria
+      - if: always() && steps.lookup.outputs.reused == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-checklist
+          path: dist/criteria/release-checklist.md
+          if-no-files-found: ignore
+      - run: scripts/ci/budget.sh
+
   # The static checks, the reducer coverage, `pnpm criteria` and the
   # topology compose file: each takes seconds, less than a job's setup.
   check:
+    needs: verified
+    if: "!cancelled() && needs.verified.outputs.reused != 'true'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -64,6 +111,7 @@ jobs:
             printf '%s\0' "$(basename "$(dirname "$file")")"
           done | xargs -0 -n 1 -P 2 node_modules/.bin/ph-cli host check
       - run: pnpm check:links
+      - run: bash .github/scripts/verified-tree.test.sh
       - name: criteria
         run: pnpm criteria
       - uses: actions/upload-artifact@v7
@@ -86,6 +134,8 @@ jobs:
   # twice as slow, so each shard runs two workers and its share of the files
   # sets its time.
   vitest:
+    needs: verified
+    if: "!cancelled() && needs.verified.outputs.reused != 'true'"
     name: ${{ matrix.suite }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -114,6 +164,8 @@ jobs:
   # Start one build alongside Vitest. The downstream jobs restore its
   # exact cache key, falling back to a local build if the cache is unavailable.
   connect-build:
+    needs: verified
+    if: "!cancelled() && needs.verified.outputs.reused != 'true'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -127,6 +179,7 @@ jobs:
   # These read the same build as Playwright and need no browser.
   desktop-host:
     needs: connect-build
+    if: "!cancelled() && needs.connect-build.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -146,6 +199,7 @@ jobs:
   # so split by file and keep the parity-screen files on separate shards.
   e2e:
     needs: connect-build
+    if: "!cancelled() && needs.connect-build.result == 'success'"
     name: e2e ${{ matrix.project }} ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 10

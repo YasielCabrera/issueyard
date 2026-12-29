@@ -74,6 +74,8 @@ The current milestone is the `MILESTONE` value in the CI configuration (`.github
 
 ## CI jobs
 
+Branch pushes always run the pull-request suites. On the first push run for a default-branch commit, `verified` can reuse a successful branch push of the identical Git tree in this repository from the last 24 hours. It links the run in the summary and regenerates the release checklist. If the lookup fails or no tree matches, all jobs run as usual. Choose **Re-run all jobs** to force fresh checks or dispatch CI to include the slow and performance suites.
+
 Each pull-request job finishes in under two minutes on GitHub's 4-vCPU runners, and stops at ten. A test too long for that is tagged slow: the pull-request jobs skip it, a local run includes it, and the `slow` job runs it on a manual run. AGENTS.md, "CI under two minutes", has the rules. The `unit`, `api` and `sync` suites run as shards of the `vitest` job, and the `e2e` job's projects run in shards, each a share of the files. A check that takes seconds runs as a step of `check`, not as a job of its own, because a job's setup takes longer than the check.
 
 | Job | Runs | Fails when |
