@@ -2,6 +2,11 @@ import { ph } from "document-model";
 import { GitHubAuthKind, at } from "../../../shared/types.js";
 import { normalizeAddress, sameAddress } from "../../../shared/rules.js";
 import { workspaceModel } from "../definition.js";
+import {
+  MemberNotFound,
+  DuplicateConnection,
+  ConnectionNotFound,
+} from "../errors.js";
 
 const GitHubConnectionInput = ph.input("GitHubConnectionInput", {
   fields: {
@@ -31,7 +36,7 @@ export const workspaceGithub = workspaceModel.module("github", {
           at: at(),
         },
       }),
-      errors: { MemberNotFound: { code: "MEMBER_NOT_FOUND" } },
+      errors: [MemberNotFound],
       reduce(state, input, { errors }) {
         const member = state.members.find((item) =>
           sameAddress(item.address, input.address),
@@ -51,7 +56,7 @@ export const workspaceGithub = workspaceModel.module("github", {
           at: at(),
         },
       }),
-      errors: { DuplicateConnection: { code: "DUPLICATE_CONNECTION" } },
+      errors: [DuplicateConnection],
       reduce(state, input, { errors }) {
         const { connection } = input;
         const duplicate = state.githubConnections.some(
@@ -76,7 +81,7 @@ export const workspaceGithub = workspaceModel.module("github", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { ConnectionNotFound: { code: "CONNECTION_NOT_FOUND" } },
+      errors: [ConnectionNotFound],
       reduce(state, input, { errors }) {
         const index = state.githubConnections.findIndex(
           (item) => item.id === input.id,

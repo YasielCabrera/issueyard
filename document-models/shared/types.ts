@@ -6,10 +6,9 @@
 import { ph } from "document-model";
 import { CalendarDate, JSONText } from "../../scalars/index.js";
 
-export const jsonText = (options?: { required?: boolean }) =>
-  ph.scalar(JSONText, options);
+export const jsonText = (options?: { required?: boolean }) => JSONText(options);
 export const calendarDate = (options?: { required?: boolean }) =>
-  ph.scalar(CalendarDate, options);
+  CalendarDate(options);
 
 export const StatusCategory = ph.enum("StatusCategory", {
   values: ["BACKLOG", "UNSTARTED", "STARTED", "COMPLETED", "CANCELED"],

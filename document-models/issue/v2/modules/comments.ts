@@ -7,6 +7,14 @@ import {
   signerOf,
 } from "../../../shared/rules.js";
 import { issueModel } from "../definition.js";
+import {
+  CommentEmpty,
+  CommentTooLong,
+  CommentNotFound,
+  ReplyDepth,
+  InvalidInput,
+  NotCommentAuthor,
+} from "../errors.js";
 
 const COMMENT_MAX = 20_000;
 
@@ -33,12 +41,6 @@ const liveComment = <T extends Comments[number]>(comments: T[], id: string) =>
     (c) => c.id === id && c.deletedAt == null && c.redactedAt == null,
   );
 
-const CommentNotFound = { code: "COMMENT_NOT_FOUND" };
-const CommentEmpty = { code: "COMMENT_EMPTY" };
-const CommentTooLong = { code: "COMMENT_TOO_LONG" };
-const NotCommentAuthor = { code: "NOT_COMMENT_AUTHOR" };
-const InvalidInput = { code: "INVALID_INPUT" };
-
 const idInput = () =>
   ph.input({ fields: { id: ph.OID({ required: true }), at: at() } });
 
@@ -64,13 +66,13 @@ export const issueComments = issueModel.module("comments", {
           at: at(),
         },
       }),
-      errors: {
+      errors: [
         CommentEmpty,
         CommentTooLong,
         CommentNotFound,
-        ReplyDepth: { code: "REPLY_DEPTH" },
+        ReplyDepth,
         InvalidInput,
-      },
+      ],
       reduce(state, input, { errors, action }) {
         if (input.body.trim().length === 0) throw new errors.CommentEmpty();
         if (input.body.trim().length > COMMENT_MAX) {
@@ -109,12 +111,7 @@ export const issueComments = issueModel.module("comments", {
           at: at(),
         },
       }),
-      errors: {
-        CommentNotFound,
-        NotCommentAuthor,
-        CommentEmpty,
-        CommentTooLong,
-      },
+      errors: [CommentNotFound, NotCommentAuthor, CommentEmpty, CommentTooLong],
       reduce(state, input, { errors, action }) {
         const comment = liveComment(state.comments, input.id);
         if (!comment) throw new errors.CommentNotFound();
@@ -132,7 +129,7 @@ export const issueComments = issueModel.module("comments", {
 
     deleteComment: global({
       input: idInput(),
-      errors: { CommentNotFound, NotCommentAuthor },
+      errors: [CommentNotFound, NotCommentAuthor],
       reduce(state, input, { errors, action }) {
         const comment = state.comments.find((c) => c.id === input.id);
         if (!comment) throw new errors.CommentNotFound();
@@ -146,7 +143,7 @@ export const issueComments = issueModel.module("comments", {
 
     redactComment: global({
       input: idInput(),
-      errors: { CommentNotFound },
+      errors: [CommentNotFound],
       reduce(state, input, { errors }) {
         const comment = state.comments.find((c) => c.id === input.id);
         if (!comment) throw new errors.CommentNotFound();
@@ -158,7 +155,7 @@ export const issueComments = issueModel.module("comments", {
 
     addReaction: global({
       input: reactionInput(),
-      errors: { CommentNotFound, InvalidInput },
+      errors: [CommentNotFound, InvalidInput],
       reduce(state, input, { errors, action }) {
         const comment = liveComment(state.comments, input.id);
         if (!comment) throw new errors.CommentNotFound();
@@ -175,7 +172,7 @@ export const issueComments = issueModel.module("comments", {
 
     removeReaction: global({
       input: reactionInput(),
-      errors: { CommentNotFound },
+      errors: [CommentNotFound],
       reduce(state, input, { errors, action }) {
         const comment = liveComment(state.comments, input.id);
         if (!comment) throw new errors.CommentNotFound();

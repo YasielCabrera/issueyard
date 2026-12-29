@@ -1,8 +1,13 @@
 import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import { issueModel } from "../definition.js";
-
-const ProjectMismatch = { code: "PROJECT_MISMATCH" };
+import {
+  NumberAlreadyAssigned,
+  ProjectMismatch,
+  NumberMismatch,
+  DuplicatePlanNumber,
+  PlanNotFound,
+} from "../errors.js";
 
 const planInput = () =>
   ph.input({
@@ -23,10 +28,7 @@ export const issueSystem = issueModel.module("system", {
           at: at(),
         },
       }),
-      errors: {
-        NumberAlreadyAssigned: { code: "NUMBER_ALREADY_ASSIGNED" },
-        ProjectMismatch,
-      },
+      errors: [NumberAlreadyAssigned, ProjectMismatch],
       reduce(state, input, { errors }) {
         if (input.projectId !== state.projectId) {
           throw new errors.ProjectMismatch();
@@ -45,7 +47,7 @@ export const issueSystem = issueModel.module("system", {
           at: at(),
         },
       }),
-      errors: { NumberMismatch: { code: "NUMBER_MISMATCH" }, ProjectMismatch },
+      errors: [NumberMismatch, ProjectMismatch],
       reduce(state, input, { errors }) {
         if (input.projectId !== state.projectId) {
           throw new errors.ProjectMismatch();
@@ -62,7 +64,7 @@ export const issueSystem = issueModel.module("system", {
 
     registerPlan: global({
       input: planInput(),
-      errors: { DuplicatePlanNumber: { code: "DUPLICATE_PLAN_NUMBER" } },
+      errors: [DuplicatePlanNumber],
       reduce(state, input, { errors }) {
         const registered = state.plans.find(
           (p) => p.planId === input.planId || p.number === input.number,
@@ -84,7 +86,7 @@ export const issueSystem = issueModel.module("system", {
 
     unregisterPlan: global({
       input: planInput(),
-      errors: { PlanNotFound: { code: "PLAN_NOT_FOUND" } },
+      errors: [PlanNotFound],
       reduce(state, input, { errors }) {
         const entry = state.plans.find(
           (p) => p.planId === input.planId && p.number === input.number,

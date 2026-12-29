@@ -3,6 +3,7 @@ import { at, jsonText } from "../../../shared/types.js";
 import { parseJsonObject } from "../../../shared/rules.js";
 import { accountModel } from "../definition.js";
 import { PREFERENCE_VALUE_MAX_BYTES, preferenceRule } from "../preferences.js";
+import { PreferenceInvalid } from "../errors.js";
 
 type Item = { id: string; at?: string };
 
@@ -35,7 +36,7 @@ export const accountPreferences = accountModel.module("preferences", {
           at: at(),
         },
       }),
-      errors: { PreferenceInvalid: { code: "PREFERENCE_INVALID" } },
+      errors: [PreferenceInvalid],
       reduce(state, input, { errors }) {
         const rule = preferenceRule(input.key);
         const value = parseValue(input.value);

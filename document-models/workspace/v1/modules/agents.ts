@@ -2,8 +2,7 @@ import { ph } from "document-model";
 import { AgentAccess, at } from "../../../shared/types.js";
 import { normalizeAddress } from "../../../shared/rules.js";
 import { AgentEntryInput, workspaceModel } from "../definition.js";
-
-const AgentNotFound = { code: "AGENT_NOT_FOUND" };
+import { DuplicateAgentKey, AgentNotFound } from "../errors.js";
 
 type Agent = {
   id: string;
@@ -87,7 +86,7 @@ export const workspaceAgents = workspaceModel.module("agents", {
           at: at(),
         },
       }),
-      errors: { DuplicateAgentKey: { code: "DUPLICATE_AGENT_KEY" } },
+      errors: [DuplicateAgentKey],
       reduce(state, input, { errors }) {
         const next = stored(input.entry);
         const existing = state.agents.find(
@@ -114,7 +113,7 @@ export const workspaceAgents = workspaceModel.module("agents", {
           at: at(),
         },
       }),
-      errors: { AgentNotFound },
+      errors: [AgentNotFound],
       reduce(state, input, { errors }) {
         const agent = state.agents.find((item) => item.id === input.id);
         if (!agent) throw new errors.AgentNotFound();
@@ -137,7 +136,7 @@ export const workspaceAgents = workspaceModel.module("agents", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { AgentNotFound },
+      errors: [AgentNotFound],
       reduce(state, input, { errors }) {
         const agent = state.agents.find((item) => item.id === input.id);
         if (!agent) throw new errors.AgentNotFound();

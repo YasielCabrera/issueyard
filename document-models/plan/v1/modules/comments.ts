@@ -2,14 +2,20 @@ import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import { actorOf, sameAddress, signerOf } from "../../../shared/rules.js";
 import { PlanAnchorInput, actorLabel, planModel } from "../definition.js";
+import {
+  CommentEmpty,
+  CommentTooLong,
+  AnchorTooLong,
+  ReplyCannotAnchor,
+  CommentNotFound,
+  CommentIsReply,
+  NotCommentAuthor,
+} from "../errors.js";
 
 const COMMENT_MAX = 20_000;
 const QUOTE_MAX = 8_000;
 const SOURCE_MAX = 4_000;
 const CONTEXT_MAX = 32;
-
-const CommentNotFound = { code: "COMMENT_NOT_FOUND" };
-const CommentIsReply = { code: "COMMENT_IS_REPLY" };
 
 type Anchor = {
   quote?: { text: string; prefix: string; suffix: string } | null;
@@ -49,13 +55,13 @@ export const planComments = planModel.module("comments", {
           at: at(),
         },
       }),
-      errors: {
-        CommentEmpty: { code: "COMMENT_EMPTY" },
-        CommentTooLong: { code: "COMMENT_TOO_LONG" },
-        AnchorTooLong: { code: "ANCHOR_TOO_LONG" },
-        ReplyCannotAnchor: { code: "REPLY_CANNOT_ANCHOR" },
+      errors: [
+        CommentEmpty,
+        CommentTooLong,
+        AnchorTooLong,
+        ReplyCannotAnchor,
         CommentNotFound,
-      },
+      ],
       reduce(state, input, { errors, action }) {
         const body = input.body.trim();
         if (body.length === 0) throw new errors.CommentEmpty();
@@ -102,7 +108,7 @@ export const planComments = planModel.module("comments", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { CommentNotFound, CommentIsReply },
+      errors: [CommentNotFound, CommentIsReply],
       reduce(state, input, { errors }) {
         const comment = state.comments.find(
           (item) => item.id === input.id && item.deletedAt == null,
@@ -118,10 +124,7 @@ export const planComments = planModel.module("comments", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: {
-        CommentNotFound,
-        NotCommentAuthor: { code: "NOT_COMMENT_AUTHOR" },
-      },
+      errors: [CommentNotFound, NotCommentAuthor],
       reduce(state, input, { errors, action }) {
         const comment = state.comments.find(
           (item) => item.id === input.id && item.deletedAt == null,

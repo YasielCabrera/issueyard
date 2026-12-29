@@ -8,6 +8,16 @@ import {
 } from "../../../../packages/planning/src/index.js";
 import { trimmedLengthWithin } from "../../../shared/rules.js";
 import { projectModel } from "../definition.js";
+import {
+  NameInvalid,
+  GoalTooLong,
+  InvalidCycleRange,
+  CycleOverlap,
+  CycleNotFound,
+  CycleDatesLocked,
+  CycleNotActive,
+  NotNextCycle,
+} from "../errors.js";
 
 const CYCLE_NAME_MAX = 80;
 const CYCLE_GOAL_MAX = 500;
@@ -37,14 +47,6 @@ const collides = (
     (c) => c.id !== exceptId && overlaps(datesOf(c), datesOf(candidate)),
   );
 
-const cycleError = (name: string) => ({ code: name });
-const NameInvalid = cycleError("NAME_INVALID");
-const GoalTooLong = cycleError("GOAL_TOO_LONG");
-const InvalidCycleRange = cycleError("INVALID_CYCLE_RANGE");
-const CycleOverlap = cycleError("CYCLE_OVERLAP");
-const CycleNotFound = cycleError("CYCLE_NOT_FOUND");
-const CycleNotActive = cycleError("CYCLE_NOT_ACTIVE");
-
 export const projectCycles = projectModel.module("cycles", {
   operations: ({ global }) => ({
     addCycle: global({
@@ -58,7 +60,7 @@ export const projectCycles = projectModel.module("cycles", {
           at: at(),
         },
       }),
-      errors: { NameInvalid, GoalTooLong, InvalidCycleRange, CycleOverlap },
+      errors: [NameInvalid, GoalTooLong, InvalidCycleRange, CycleOverlap],
       reduce(state, input, { errors }) {
         if (state.cycles.some((c) => c.id === input.id)) return;
         if (!trimmedLengthWithin(input.name, 1, CYCLE_NAME_MAX)) {
@@ -92,14 +94,14 @@ export const projectCycles = projectModel.module("cycles", {
           at: at(),
         },
       }),
-      errors: {
+      errors: [
         CycleNotFound,
         NameInvalid,
         GoalTooLong,
-        CycleDatesLocked: cycleError("CYCLE_DATES_LOCKED"),
+        CycleDatesLocked,
         InvalidCycleRange,
         CycleOverlap,
-      },
+      ],
       reduce(state, input, { errors }) {
         const cycle = state.cycles.find((c) => c.id === input.id);
         if (!cycle) throw new errors.CycleNotFound();
@@ -140,7 +142,7 @@ export const projectCycles = projectModel.module("cycles", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { CycleNotFound, CycleNotActive },
+      errors: [CycleNotFound, CycleNotActive],
       reduce(state, input, { errors }) {
         const cycle = state.cycles.find((c) => c.id === input.id);
         if (!cycle) throw new errors.CycleNotFound();
@@ -159,11 +161,7 @@ export const projectCycles = projectModel.module("cycles", {
           at: at(),
         },
       }),
-      errors: {
-        CycleNotFound,
-        CycleNotActive,
-        NotNextCycle: cycleError("NOT_NEXT_CYCLE"),
-      },
+      errors: [CycleNotFound, CycleNotActive, NotNextCycle],
       reduce(state, input, { errors }) {
         const cycle = state.cycles.find((c) => c.id === input.id);
         const next = state.cycles.find((c) => c.id === input.nextId);
@@ -187,7 +185,7 @@ export const projectCycles = projectModel.module("cycles", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { CycleNotFound },
+      errors: [CycleNotFound],
       reduce(state, input, { errors }) {
         if (!state.cycles.some((c) => c.id === input.id)) {
           throw new errors.CycleNotFound();

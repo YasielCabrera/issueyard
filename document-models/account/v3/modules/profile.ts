@@ -2,6 +2,7 @@ import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import { displayNameOf } from "../../../shared/display-name.js";
 import { accountModel } from "../definition.js";
+import { DisplayNameInvalid } from "../errors.js";
 
 export const accountProfile = accountModel.module("profile", {
   operations: ({ global }) => ({
@@ -12,7 +13,7 @@ export const accountProfile = accountModel.module("profile", {
           at: at(),
         },
       }),
-      errors: { DisplayNameInvalid: { code: "DISPLAY_NAME_INVALID" } },
+      errors: [DisplayNameInvalid],
       reduce(state, input, { errors }) {
         const displayName = displayNameOf(input.displayName);
         if (displayName === null) throw new errors.DisplayNameInvalid();

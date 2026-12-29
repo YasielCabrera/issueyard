@@ -2,6 +2,15 @@ import { ph } from "document-model";
 import { ScopeInput, at } from "../../../shared/types.js";
 import { trimmedLengthWithin } from "../../../shared/rules.js";
 import { WidgetInput, dashboardModel } from "../definition.js";
+import {
+  AlreadyInitialized,
+  NameInvalid,
+  IconInvalid,
+  InvalidWidgetGeometry,
+  TooManyWidgets,
+  ConfigTooLarge,
+  StaleRevision,
+} from "../errors.js";
 
 const NAME_MAX = 60;
 const WIDGETS_MAX = 50;
@@ -48,12 +57,6 @@ const storedWidgets = (widgets: readonly WidgetShape[]) =>
     config: widget.config ?? "{}",
   }));
 
-const NameInvalid = { code: "NAME_INVALID" };
-const IconInvalid = { code: "ICON_INVALID" };
-const InvalidWidgetGeometry = { code: "INVALID_WIDGET_GEOMETRY" };
-const TooManyWidgets = { code: "TOO_MANY_WIDGETS" };
-const ConfigTooLarge = { code: "CONFIG_TOO_LARGE" };
-
 export const dashboardOperations = dashboardModel.module("dashboard", {
   operations: ({ global }) => ({
     initDashboard: global({
@@ -67,14 +70,14 @@ export const dashboardOperations = dashboardModel.module("dashboard", {
           at: at(),
         },
       }),
-      errors: {
-        AlreadyInitialized: { code: "ALREADY_INITIALIZED" },
+      errors: [
+        AlreadyInitialized,
         NameInvalid,
         IconInvalid,
         InvalidWidgetGeometry,
         TooManyWidgets,
         ConfigTooLarge,
-      },
+      ],
       reduce(state, input, { errors }) {
         if (state.name !== "") throw new errors.AlreadyInitialized();
         if (!trimmedLengthWithin(input.name, 1, NAME_MAX))
@@ -100,7 +103,7 @@ export const dashboardOperations = dashboardModel.module("dashboard", {
       input: ph.input({
         fields: { name: ph.String(), icon: ph.String(), at: at() },
       }),
-      errors: { NameInvalid, IconInvalid },
+      errors: [NameInvalid, IconInvalid],
       reduce(state, input, { errors }) {
         if (input.name != null && !trimmedLengthWithin(input.name, 1, NAME_MAX))
           throw new errors.NameInvalid();
@@ -129,12 +132,12 @@ export const dashboardOperations = dashboardModel.module("dashboard", {
           at: at(),
         },
       }),
-      errors: {
-        StaleRevision: { code: "STALE_REVISION" },
+      errors: [
+        StaleRevision,
         InvalidWidgetGeometry,
         TooManyWidgets,
         ConfigTooLarge,
-      },
+      ],
       reduce(state, input, { errors }) {
         if (input.expectedRevision !== state.layoutRevision)
           throw new errors.StaleRevision();
