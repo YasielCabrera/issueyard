@@ -1,0 +1,192 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -4630,6 +4630,7 @@ async function collectHeldSyncOperations(syncOps, gate, subject, signal) {
+ *   client ordinal the switchboard has successfully applied, so the client
+ *   can trim its own outbox)
+ */
++const refilling = /* @__PURE__ */ new WeakSet();
+ function pollSyncEnvelopes(syncManager, args, forbiddenIds = /* @__PURE__ */ new Set(), heldOpIds = /* @__PURE__ */ new Set(), gatedOpIds) {
+ 	const isHeld = (syncOp) => heldOpIds.has(syncOp.id) || gatedOpIds !== void 0 && !gatedOpIds.has(syncOp.id);
+ 	let remote;
+@@ -4667,7 +4668,25 @@ function pollSyncEnvelopes(syncManager, args, forbiddenIds = /* @__PURE__ */ new
+ 			outbox.remove(...toRemove);
+ 		}
+ 	}
+-	const operations = remote.channel.outbox.items;
++	// The sync manager cuts the end of a long outbox and refills it only when
++	// someone writes. Refill it as soon as the client has the rest, and send
++	// nothing from beyond the cut or from a half-filled outbox: an edit that
++	// arrives before its document's creation breaks the document for good.
++	const { name } = remote.meta;
++	const floor = syncManager.evictedOutboxFloors?.get(name) ?? Infinity;
++	const waiting = (syncOp) => !forbiddenIds.has(syncOp.documentId) && !isHeld(syncOp) && syncOp.operations.some(({ context }) => context.ordinal < floor && context.ordinal > args.outboxAck);
++	if (floor < Infinity && !refilling.has(remote) && !remote.channel.outbox.items.some(waiting)) {
++		refilling.add(remote);
++		const { outbox } = remote.channel;
++		// The refill starts at the cut and brings the end of these jobs back.
++		outbox.remove(...outbox.items.filter((syncOp) => !isHeld(syncOp) && syncOp.operations.some(({ context }) => context.ordinal >= floor)));
++		syncManager.updateOutbox(remote, outbox.latestOrdinal).catch(() => {
++			const cut = syncManager.evictedOutboxFloors.get(name) ?? Infinity;
++			syncManager.evictedOutboxFloors.set(name, Math.min(cut, floor));
++		}).finally(() => refilling.delete(remote));
++	}
++	const filling = refilling.has(remote) || syncManager.backfillAbortControllers?.has(name);
++	const operations = filling ? [] : remote.channel.outbox.items;
+ 	if (forbiddenIds.size > 0) {
+ 		for (const syncOp of operations) if (forbiddenIds.has(syncOp.documentId)) {
+ 			syncOp.deliveredCount = syncOp.operations.length;
+@@ -4681,40 +4700,57 @@ function pollSyncEnvelopes(syncManager, args, forbiddenIds = /* @__PURE__ */ new
+ 		hasMore: false,
+ 		...revisions
+ 	};
+-	const sorted = [...operations].sort((a, b) => {
+-		return (a.operations[0]?.context.ordinal ?? 0) - (b.operations[0]?.context.ordinal ?? 0);
+-	});
+ 	const envelopes = [];
+-	let pageOps = 0;
+-	let hasMore = false;
+ 	let maxOrdinal = args.outboxLatest;
+-	outer: for (const syncOp of sorted) {
+-		if (pageOps >= 100) {
+-			hasMore = true;
+-			break;
+-		}
++	// The client acknowledges the highest ordinal it received, so a page must
++	// not contain one while a lower one waits for the next page: if the client
++	// restarts or loses a response, the lower ones are never sent again. Keep a
++	// document's grants on one page: a client that has only some of them denies
++	// and repeats the document's creation.
++	const due = [];
++	for (const syncOp of operations) {
++		if (forbiddenIds.has(syncOp.documentId) || isHeld(syncOp)) continue;
++		for (const [i, { context }] of syncOp.operations.entries()) if (context.ordinal >= floor) break;
++		else if (i >= (syncOp.emittedCount ?? 0) || context.ordinal > args.outboxLatest) due.push(context);
++	}
++	due.sort((a, b) => a.ordinal - b.ordinal);
++	let end = Math.min(100, due.length);
++	while (end < due.length && due[end].scope === "auth" && due[end - 1].scope === "auth" && due[end].documentId === due[end - 1].documentId) end++;
++	const hasMore = end < due.length;
++	const lastOrdinal = due[end - 1]?.ordinal ?? 0;
++	// The outbox sorts by document id. Send first what was written first, so
++	// that a client has a group's members before the documents that grant to it:
++	// a document judged too early keeps an empty state.
++	const runs = [];
++	for (const syncOp of operations) {
++		if (runs.at(-1)?.[0].documentId === syncOp.documentId) runs.at(-1).push(syncOp);
++		else runs.push([syncOp]);
++	}
++	const writtenAt = (run) => Math.min(...run.map((syncOp) => syncOp.operations[0]?.context.ordinal ?? Infinity));
++	const ordered = runs.map((run) => [writtenAt(run), run]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).flatMap(([, run]) => run);
++	// Within a document, the outbox lists a job after the jobs it depends on. Another order lets
++	// the client merge neighbouring jobs into a dependency cycle. When only the
++	// first parts of a job fit, the jobs that depend on it wait for the last one
++	// sent: the client drops a dependency on a key that is not on the page.
++	const lastPart = new Map();
++	for (const syncOp of ordered) {
+ 		if (isHeld(syncOp)) continue;
+ 		syncOp.deliveredCount ??= 0;
+ 		syncOp.emittedCount ??= 0;
+ 		if (!forbiddenIds.has(syncOp.documentId)) while (syncOp.deliveredCount > 0 && syncOp.operations[syncOp.deliveredCount - 1].context.ordinal > args.outboxLatest) syncOp.deliveredCount -= 1;
+ 		while (syncOp.deliveredCount < syncOp.emittedCount && syncOp.operations[syncOp.deliveredCount].context.ordinal <= args.outboxLatest) syncOp.deliveredCount += 1;
+-		const remaining = syncOp.operations.slice(syncOp.deliveredCount);
+-		if (remaining.length === 0) continue;
+-		let prevPartKey;
+-		let partIdx = 0;
++		const remaining = syncOp.operations.slice(syncOp.deliveredCount).filter((op) => op.context.ordinal <= lastOrdinal);
+ 		let i = 0;
+ 		while (i < remaining.length) {
+-			if (pageOps >= 100) {
+-				hasMore = true;
+-				break outer;
+-			}
+-			const remainingPage = 100 - pageOps;
+-			const chunkSize = Math.max(1, Math.min(25, remainingPage, remaining.length - i));
+-			const slice = remaining.slice(i, i + chunkSize);
+-			const isOnly = remaining.length <= 25 && remaining.length <= remainingPage;
++			const slice = remaining.slice(i, i + 25);
++			// The jobs that depend on this one name the original key. Give it to
++			// the last part, and number the others the same way on every page.
+ 			const baseKey = syncOp.jobId || void 0;
+-			const partKey = isOnly ? baseKey : baseKey ? `${baseKey}__p${partIdx}` : void 0;
+-			const partDeps = partIdx === 0 ? syncOp.jobDependencies.filter(Boolean) : prevPartKey ? [prevPartKey] : [];
++			const offset = syncOp.deliveredCount + i;
++			const partEnd = offset + slice.length;
++			const partKey = !baseKey || partEnd === syncOp.operations.length ? baseKey : `${baseKey}__p${partEnd}`;
++			const partDeps = !baseKey || offset === 0 ? syncOp.jobDependencies.filter(Boolean).map((key) => lastPart.get(key) ?? key) : [`${baseKey}__p${offset}`];
++			if (baseKey) lastPart.set(baseKey, partKey);
+ 			for (const op of slice) if (op.context.ordinal > maxOrdinal) maxOrdinal = op.context.ordinal;
+ 			envelopes.push({
+ 				type: "OPERATIONS",
+@@ -4731,16 +4767,9 @@ function pollSyncEnvelopes(syncManager, args, forbiddenIds = /* @__PURE__ */ new
+ 				key: partKey,
+ 				dependsOn: partDeps.length > 0 ? partDeps : void 0
+ 			});
+-			pageOps += slice.length;
+ 			i += slice.length;
+-			prevPartKey = partKey;
+-			partIdx++;
+ 			const emittedThrough = syncOp.deliveredCount + i;
+ 			if (emittedThrough > syncOp.emittedCount) syncOp.emittedCount = emittedThrough;
+-			if (i < remaining.length && pageOps >= 100) {
+-				hasMore = true;
+-				break outer;
+-			}
+ 		}
+ 	}
+ 	for (const envelope of envelopes) if (envelope.cursor) envelope.cursor.cursorOrdinal = maxOrdinal;
+@@ -8310,19 +8339,30 @@ function createReactorGraphQLClient(url, fetchImpl = fetch, headers) {
+ * edge therefore decides who may access its target.
+ */
+ const INHERITING_RELATIONSHIP = "child";
++const inherits = (type) => type === INHERITING_RELATIONSHIP || type === "drive/child";
+ /**
+ * The canonical parent-document resolver used for permission inheritance:
+-* a document's parents are the sources of its incoming "child"
+-* relationships. Lookup failures resolve to "no parents" so a relationship
+-* store outage degrades to no inherited permissions rather than an error.
++* a document's parents are the sources of its incoming "child" and
++* "drive/child" relationships. A Reactor drive links its documents with the
++* second. A failed lookup throws: "no parents" would open a protected drive's
++* documents to everyone.
+ * Reads through the read half: the indexer it asks is post-commit, as it was.
+ */
+ function createGetParentIdsFn(read) {
+ 	return async (documentId) => {
++		const ids = new Set();
++		let page;
+ 		try {
+-			return (await read.getIncomingRelationships(documentId, INHERITING_RELATIONSHIP)).results.map((doc) => doc.header.id);
+-		} catch {
+-			return [];
++			page = await read.getIncomingRelationshipEdges(documentId);
++		} catch (error) {
++			// A sync envelope may authorize a new target before its CREATE lands.
++			if (error?.name === "DocumentNotFoundError") return [];
++			throw error;
++		}
++		for (;;) {
++			for (const edge of page.results) if (inherits(edge.relationshipType)) ids.add(edge.sourceId);
++			if (!page.next) return [...ids];
++			page = await page.next();
+ 		}
+ 	};
+ }
+@@ -8607,7 +8647,7 @@ var ReactorSubgraph = class extends BaseSubgraph {
+ 	* is not a string is decided as an inheriting edge.
+ 	*/
+ 	async assertCanLinkTo(targetIdOrSlug, relationshipType, ctx) {
+-		if (typeof relationshipType === "string" && relationshipType !== "child") {
++		if (typeof relationshipType === "string" && !inherits(relationshipType)) {
+ 			await this.assertCanRead(targetIdOrSlug, ctx);
+ 			return;
+ 		}
+@@ -9385,7 +9425,7 @@ var ReactorSubgraph = class extends BaseSubgraph {
+ 						}
+ 						const edge = newEdge(operationType, action.input);
+ 						if (!edge) continue;
+-						const read = typeof edge.relationshipType === "string" && edge.relationshipType !== "child";
++						const read = typeof edge.relationshipType === "string" && !inherits(edge.relationshipType);
+ 						if (!firstTime(edge.targetId, read ? "link:read" : "link:write")) continue;
+ 						const target = edge.targetId;
+ 						if (read) await this.assertCanReadCanonical(target, ctx);

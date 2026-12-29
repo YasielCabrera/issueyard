@@ -1,0 +1,16 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -4711,8 +4711,10 @@ function getConnectBaseViteConfig(options) {
+ 		define: {
+ 			PH_CONNECT_SENTRY_RELEASE: JSON.stringify(release || "unknown"),
+ 			PH_CONNECT_BUILD_HASH: JSON.stringify(buildHash),
+-			...options.vendor?.sharedDeps && mode === "production" ? { PH_CONNECT_SHARED_DEPS_URL: JSON.stringify(options.vendor.sharedDeps) } : {},
+-			...options.reactorWorkerVersion ? { PH_CONNECT_REACTOR_WORKER_VERSION: JSON.stringify(options.reactorWorkerVersion) } : {}
++			// Leave PH_CONNECT_REACTOR_WORKER_VERSION out. It adds ?v= to the worker's
++			// address, but the worker's own chunks import it without ?v=. The worker
++			// then runs twice, and the second tab waits forever for a lock.
++			...options.vendor?.sharedDeps && mode === "production" ? { PH_CONNECT_SHARED_DEPS_URL: JSON.stringify(options.vendor.sharedDeps) } : {}
+ 		},
+ 		customLogger,
+ 		envPrefix: ["PH_CONNECT_"],
