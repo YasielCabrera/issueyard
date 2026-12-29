@@ -108,6 +108,13 @@ jobs:
       - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      # The API tests open fresh PGlite databases under tests/.data. Keep
+      # their files across restarts in this job, then discard them with it.
+      - name: Keep temporary API databases in memory
+        if: matrix.suite == 'api'
+        run: |
+          mkdir -p tests/.data
+          sudo mount -t tmpfs -o size=2g,uid=$(id -u),gid=$(id -g) tmpfs tests/.data
       - run: pnpm test:${{ matrix.suite }} --shard=${{ matrix.shard }}
       - run: scripts/ci/budget.sh
 
