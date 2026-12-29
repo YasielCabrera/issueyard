@@ -247,7 +247,9 @@ The index orders groups, and sub-groups inside a group, by the rule below. It re
 
 ## Index queries
 
-Lists never load issue documents. Every list, count and search goes to the index subgraph ([architecture](02-architecture.md#read-path)), which takes the caller's address from the verified request and limits every result to projects the caller can read. Signatures, result types, argument limits and errors are in [18](18-index-api.md#schema). Which Switchboard answers, and what happens offline, is in [18](18-index-api.md#endpoint-routing). The filter-to-SQL builder and the client-side matcher are generated from one schema package (`@issueyard/filters`), with tests that run the same cases through both. Rate limits are in [14 §9](14-security.md#9-api-limits).
+Online lists, counts and searches use the index subgraph ([architecture](02-architecture.md#read-path)), which takes the caller's address from the verified request and limits every result to projects the caller can read. Signatures, result types, argument limits and errors are in [18](18-index-api.md#schema). Which Switchboard answers, and what happens offline, is in [18](18-index-api.md#endpoint-routing). The filter-to-SQL builder and the client-side matcher are generated from one schema package (`@issueyard/filters`), with tests that run the same cases through both. Rate limits are in [14 §9](14-security.md#9-api-limits).
+
+When a browser loses the index, the list and board use the [local rows](../../ui/screens/views/model/local-rows.ts) already held by the workspace. They apply the same filters, grouping, sorting and optimistic edits. Counts reflect the downloaded subset. The installed editor limits rows, blockers, parent links and plan counts to its selected primary drive. Reconnecting restores the index query.
 
 ### How a view builds its query
 
@@ -424,6 +426,7 @@ Rules that keep shortcuts clear of the browser's:
 ## Issue open mode
 
 - The user preference `issue.openMode` is `panel` (default) or `page`, set in Account → Preferences (stored in the account document, so it follows the account to every device and workspace, [03](03-domain-model.md#account-issueyardaccount)).
+- In an installed drive app, the open mode belongs to the signed-in user’s local drive preferences. Connect retains `/d/<driveId>` in the address bar. The optional `iyPath` selects the workspace page and `iyIssue` identifies an issue by document ID. Old links with only `iyIssue` still work. Changing the page parameters cannot select a different drive.
 - **Panel**: opening an issue adds `?issue=IY-42` to the current route; the view stays mounted underneath. The router drops a route's own params on navigation, so every `Link` in the app carries `issue` in its `search`, and the workspace layout types it with `validateSearch`. Opening adds one history entry; switching to another issue while the panel is open replaces it, so Back closes the panel instead of stepping through issues. Closing removes the parameter.
 - **Page**: navigates to the issue route ([12](12-design-system.md)). Escape returns to the view it came from, or to the project's All tab.
 - Middle-click and "Open in new tab" always open the full page in a new tab. `⌘`-click is selection, not open.
@@ -442,7 +445,7 @@ Rules that keep shortcuts clear of the browser's:
 | Timeline with no dated issues | "Add start or due dates to see issues here", with the undated rows below |
 | Calendar month empty | The empty grid; the Unscheduled panel still lists issues |
 | Index building | "Indexing 1,240 of 5,000 issues…" with progress from `indexStatus`; the views appear when done |
-| Index unreachable (browser-only Connect, offline; a device with a local replica has its own index) | "Lists need a connection to *host*. Open issues still work offline." with the issues opened recently, read from the local reactor |
+| Owner index unreachable in the browser | Explain which results are local. List synced issues with project, status and text filters. A synced issue opens even if the user has never visited it. Keep recent links available. |
 | Query error | Inline error with Retry; the sidebar and open panel keep working |
 
 ## Performance budgets
@@ -468,7 +471,7 @@ What 6.3.0-dev.17 doesn't meet today, measured by Q24 on a laptop ([02 "Drives"]
 
 - **First sync.** A cold sync of a workspace drive into a fresh Connect-built reactor took 42 to 123 s at 500 documents and 2 to 4 minutes at 1,000, so the 60 s budget fails from about 500 documents, far below 10,000 issues.
 - **Building the 10,000-issue dataset.** Bulk creation slows as the drive grows (about 1.1 s per document at 2,000 with 8 creations in flight), and a 10,000-document drive wasn't built within 30 minutes. Building it for every `perf` run doesn't fit a CI job.
-- **Storage** after a 10,000-issue sync hasn't been measured (Q25).
+- **Storage** after a 10,000-issue sync was unmeasured on dev.17. See [Q25](../spikes/q25/README.md) for the current test and results.
 
 Every row marked CI passes on a laptop since 2026-12-08: the server rows in `tests/perf/server` and the browser rows in `tests/perf/ui`, both run by the `perf` job. The product owner kept every budget on 2026-12-02 and accepted the first-sync risk (P19). The budgets stay the target, and the gap goes to Powerhouse.
 
@@ -500,7 +503,7 @@ Each criterion starts with the milestone that delivers it ([build order](README.
 22. [M8] For a restricted project the viewer isn't in: All issues lists none of its issues, the palette finds none, and `?issue=` with one of its keys shows "Issue not found".
 23. [M5] Timeline: dragging a bar shifts both dates by whole days with one `SET_DATES`; dragging an end changes only that date.
 24. [M5] Calendar: moving an issue with start and due dates by due date keeps its duration; dropping it on Unscheduled clears only `dateField`.
-25. [M8] On a browser-only Connect offline, views show the connection message and recent issues, and those issues still open; on a desktop with a local replica, lists keep working from the replica's index.
+25. [M8] A browser with the shell and drive cached can restart offline, filter synced issues, open a previously unvisited one and preserve a signed change for reconnect. A desktop's local Switchboard continues to serve its index.
 26. [M10] The `perf` job of [16](16-testing-and-verification.md#ci-jobs) passes every budget marked CI in the table on the reference machine.
 27. [M3] "Assigned to me" includes issues assigned to the viewer's mapped GitHub login; dragging three cards to Done asks once when any is GitHub-linked; `acme/api#12` or a GitHub issue URL in the palette shows the linked issue first.
 28. [M8][manual] Against a hosted Switchboard, a drop reaches other open views within 3 s and another member's change appears within 5 s.
@@ -518,4 +521,4 @@ Each criterion starts with the milestone that delivers it ([build order](README.
 
 ## Later
 
-Rebindable shortcuts; ICS feed of a view; keyboard drag and drop; multi-select in timeline and calendar; grouping by label; pinned board columns; WIP limits; public share links for views; view filters, layout and display encoded in the URL; offline lists on a browser-only Connect (running `issue-index` in the browser); saved searches with notifications.
+Rebindable shortcuts; ICS feed of a view; keyboard drag and drop; multi-select in timeline and calendar; grouping by label; pinned board columns; WIP limits; public share links for views; view filters, layout and display encoded in the URL; running the full `issue-index` processor in a browser; saved searches with notifications.

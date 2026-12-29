@@ -14,7 +14,7 @@ This spec says how each shape is installed, configured, backed up, upgraded and 
 
 | Artifact | Built by | Contains | Runs | From |
 |---|---|---|---|---|
-| Desktop installer (nsis, dmg, deb and AppImage) | `ph run connect build`, `ph build`, `ph run desktop build`, in that order, with Rust and the Tauri CLI ([02](02-architecture.md#hosts)) | The built Connect, the Switchboard with our package, the Tauri shell from `hosts/desktop/app.json` | On the user's machine, as the `desktop` host | M7, the desktop release, with signed updates. `.github/workflows/desktop-release.yml` builds the installers on Windows, macOS (Apple silicon) and Linux; run by hand it publishes them as GitHub release `v<version>`, which feeds the updater ([Releasing the desktop app](#releasing-the-desktop-app)). The OS installers are unsigned until publish; each OS signing step switches on when its secrets exist ([13](13-open-questions.md#prerequisites)). A build installed today doesn't start its stack ([13](13-open-questions.md#platform-defects-found-on-630-dev17)) |
+| Desktop installer (nsis, dmg, deb and AppImage) | `ph run connect build`, `pnpm run build`, `pnpm bridge:build`, `node scripts/build-desktop.mjs`, in that order, with Rust and the Tauri CLI ([02](02-architecture.md#hosts)) | The built Connect, the Switchboard with our package, the Tauri shell from `hosts/desktop/app.json` | On the user's machine, as the `desktop` host | M7, the desktop release, with signed updates. `.github/workflows/desktop-release.yml` builds the installers on Windows, macOS (Apple silicon) and Linux; run by hand it publishes them as GitHub release `v<version>`, which feeds the updater ([Releasing the desktop app](#releasing-the-desktop-app)). The OS installers are unsigned until publish; each OS signing step switches on when its secrets exist ([13](13-open-questions.md#prerequisites)). A build installed today doesn't start its stack ([13](13-open-questions.md#platform-defects-found-on-630-dev17)) |
 | Hosted Switchboard image | `deploy/Dockerfile`, target `switchboard` | Node, this repository's source and its build, our host files and plugins | As an account's home or a team's owner | M8; hardened in M9 |
 | Hosted Connect image | `deploy/Dockerfile`, target `connect` | The static site from `ph run connect build` and a web server | Behind the same TLS terminator as the Switchboard, on its own origin | M8; hardened in M9 |
 
@@ -26,7 +26,7 @@ The stock `Dockerfile` and `docker/` folder that `ph init` wrote do the opposite
 
 What `deploy/Dockerfile` does:
 
-1. **Build stage.** Copies the repository, runs `pnpm install --frozen-lockfile`, then `ph run connect build` and `ph build`, in that order, because a Connect build empties `dist/`. `ph build` runs `tsc` through `pnpm`, so `pnpm` stays on the stage's `PATH` ([Q19](../spikes/q19/README.md)).
+1. **Build stage.** Copies the repository, runs `pnpm install --frozen-lockfile`, then `ph run connect build` and `pnpm run build`, in that order, because a Connect build empties `dist/`. `ph build` runs `tsc` through `pnpm`, so `pnpm` stays on the stage's `PATH` ([Q19](../spikes/q19/README.md)).
 2. **`switchboard` target.** Copies the built project and `hosts/`, runs as a non-root user, sets `PH_USER_DATA_DIR=/data` and declares `/data` a volume. Its entrypoint runs `ph run switchboard migrate` and then `ph run switchboard`. The host file gives the port, so `PORT` doesn't apply.
 3. **`connect` target.** Copies the built site into a static web server that sends the CSP and the other headers of [14 §8](14-security.md#8-input-handling). Its entrypoint does the two things the stock files don't:
    - It merges `PH_CONNECT_CONFIG_JSON` into the built copy of `powerhouse.config.json`, the way the Connect image that Powerhouse publishes does. Connect reads no environment variables, so this is the one way to give a deployment its Renown settings without a rebuild.
@@ -253,6 +253,7 @@ Every variable the product reads or relies on. "Unset" means the variable must n
 | `SENTRY_*` | Unset | Unset by default. An operator who sets `SENTRY_DSN` sends their own Switchboard's errors to their own Sentry; nothing goes to us, so D27 holds | [Monitoring](#monitoring) |
 | `ISSUEYARD_CONNECT_URL` | Unset | The public origin of the hosted Connect | Links from GitHub to an attachment's issue ([08](08-github-sync.md#body-rendering)); unset means no link |
 | `ISSUEYARD_HOME_URL` (Connect image) | No Connect image | The Switchboard's public origin | [The hosted images](#the-hosted-images) |
+| `ISSUEYARD_HOME_APP_KEY` | Unset | Optional public bot app key for pinning the home on Connect and during backup verification | [Hosted recovery](../../deploy/backup/README.md) |
 | `PH_CONNECT_CONFIG_JSON` (Connect image) | No Connect image | `connect.renown` and other per-deployment Connect values | A whole `powerhouse.config.json`, with the `connect` wrapper |
 | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | GitHub secrets, read by the release workflow's build jobs | None | [14 §12](14-security.md#12-supply-chain-and-release) |
 

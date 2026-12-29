@@ -54,7 +54,7 @@ ph run desktop
 
 The Connect member of the `desktop` host is the `connect` host (`host: "connect"` in `hosts/desktop/host.js`). So the custom Connect host that chunk 1 builds is the same UI the desktop app shows later. Spec 16 already runs every end-to-end test this way and calls it the `desktop` host in CI mode.
 
-Rust and the Tauri CLI are needed only for `ph run desktop dev`, which opens the native window, and `ph run desktop build`, which makes installers. Both move to chunk 5, with everything that needs them:
+Rust and the Tauri CLI are needed only for `ph run desktop dev`, which opens the native window, and `node scripts/build-desktop.mjs`, which packages the tested Reactor modules and builds installers. Both move to chunk 5, with everything that needs them:
 
 | Item | In the specs | In this roadmap |
 |---|---|---|
@@ -300,7 +300,7 @@ The Status column repeats [13](specs/13-open-questions.md#prerequisites), with t
 | Exit of chunk 6 | B10: the OS deep link `issueyard://`, a `tauri-plugin-deep-link` in the desktop shell (an upstream request, or a forked shell) | Open. The in-app `/invite/<token>` route works; the OS half of 12-13 doesn't |
 | Exit of chunk 6 | B11: the chunk 5 items that stop the installed app from starting its stack, for the desktop-side manual checks on an installed build | Worked around on 2026-12-08 by the vendored shell, see the chunk 5 rows |
 | Exit of chunk 6 | Upstream fix: a workspace move to a Postgres-backed cloud applies the workspace's `CREATE_DOCUMENT` twice | Open. Blocks the cross-process half of 02-11 and 04-16 and 15-12 |
-| Exit of chunk 6 | Q22 and Q25, which were not run: several owners in one browser Connect, and the 10,000-issue first sync | Open. A quiet machine and a day each, or the reference deployment |
+| Exit of chunk 6 | [Q22](spikes/q22/README.md) for two owners in one Connect and [Q25](spikes/q25/README.md) for the first 10,000-issue sync | Both passed in the local three-host rehearsal on Powerhouse 6.3.0-dev.20. Repeat on the reference deployment. |
 
 The two items for chunk 3 are the first ones that can stop work. Create them while chunk 2 is built.
 

@@ -29,12 +29,14 @@ To build the installers of this computer's system instead, run the workflow's st
 
 ```sh
 pnpm exec ph-cli run connect build
-pnpm exec ph-cli build
+pnpm run build
 pnpm bridge:build
-pnpm exec ph-cli run desktop build
+node scripts/build-desktop.mjs
 ```
 
 `pnpm bridge:build` bundles the `issueyard-mcp` agent bridge into `hosts/desktop/bridge/issueyard-mcp.mjs`. The desktop build stages `hosts/` into the app, so the app carries the bridge and runs it with its own Node. A build without that step has no bridge: Settings → Your agents then shows the `issueyard-mcp` command without the app's paths, and can't connect Claude Code itself.
+
+Use the [desktop build script](../../scripts/build-desktop.mjs) for the last step. It passes the patched `reactor-api` package to Powerhouse through `PH_DESKTOP_LOCAL_PACKAGES`. The desktop runner runs npm in the staged app, where pnpm's workspace settings no longer apply. The script checks every staged copy against the files used in local tests. Discard the installers if this command fails. Running the desktop build verb directly can ship an unpatched server under the same version number.
 
 ## Cut a release
 

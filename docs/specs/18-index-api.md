@@ -280,6 +280,7 @@ type InvitePreview { state: InviteState! workspaceName: String workspaceIcon: St
 type ServerInfo {
   version: String! minimumClientVersion: String!
   appKey: String!                       # this Switchboard's did:key
+  primaryDriveScope: Boolean!           # this owner supports primary-drive filters
   trustedTeamMode: Boolean!             # roles are advisory (04, D21)
   desktopApp: Boolean!                  # the desktop app's window serves this Switchboard (15 "Links open in the app")
 }
@@ -330,7 +331,7 @@ type Query {
   # Accounts, members and the server
   account: AccountInfo                                           # the caller's account on this home; null when it has none
   myMemberships: [OwnerMembership!]!                            # workspaces this Switchboard owns whose rosters hold the caller
-  membershipStatus(workspaceId: PHID!): MembershipStatus!       # answers a non-member too
+  membershipStatus(workspaceId: PHID!, driveId: PHID): MembershipStatus!       # answers a non-member too
   myDevices: [OwnerDevice!]!                                    # the caller's rows in this owner's devices table
   agents(workspaceId: PHID!): [AgentInfo!]!
   invites(workspaceId: PHID!): [Invite!]!                       # admins
@@ -348,7 +349,7 @@ type ChangeBatch {
 }
 
 type Subscription {
-  indexChanges(workspaceId: PHID!, cursor: String): ChangeBatch!   # null cursor starts at the newest change
+  indexChanges(workspaceId: PHID!, cursor: String, primaryDriveId: PHID): ChangeBatch!   # null cursor starts at the newest change
   inboxChanged(workspaceId: PHID!): InboxCount!
 }
 ```
@@ -363,7 +364,8 @@ Rules the SDL can't say:
   3. With no row, the owner asks the allocator's `lookupNumber` (below) and returns what its row says; any other Switchboard returns `NOT_FOUND`.
 
   The rows come from the issues' own `number` and `formerNumbers`, so a desktop resolves every key of every issue it holds offline, moved keys included. A device that never received an issue, or never saw its deletion, returns `NOT_FOUND` for its key. A browser-only Connect asks the owner ([Endpoint routing](#endpoint-routing)). No project document is read. A provisional key (`IY-·k3f9`) matches the issues of that project whose document id starts with the fragment, numbered or not; none, or more than one, returns `NOT_FOUND`. An issue the caller can't read returns `NOT_FOUND` ([03](03-domain-model.md#identifiers-and-references)).
-- **`indexChanges`** reads the `index_changes` table. Each event carries the changes after the subscriber's cursor that the caller can read. `NOTIFICATION` rows never appear in it; they drive `inboxChanged`, which pushes only when the caller's own rows change. One of each subscription per connection.
+- **Single-drive clients** send the primary drive ID in `X-Issueyard-Drive-Id` on workspace list and search requests and in `primaryDriveId` on the subscription. An ID that does not match the workspace returns `NOT_FOUND`. A matching ID narrows the authorized result to the primary drive. The server rechecks permissions before each subscription batch. Omit both for the standalone client's authorized set.
+- **`indexChanges`** reads the `index_changes` table. A subscriber without a cursor first receives its authorized starting cursor with no changes and `reset: false`. Browser lists refresh once at this cursor, or at the first successful poll, to pick up edits indexed between their initial read and subscription. Each subsequent event carries the changes after the subscriber's cursor that the caller can read. `NOTIFICATION` rows never appear in it. They drive `inboxChanged`, which pushes only when the caller's own rows change. One of each subscription per connection.
 - **`indexStatus.cursor`** lets a client that has no working subscription detect change by polling: a cursor different from the last one seen means "refetch what is shown" ([06](06-views-and-navigation.md#live-refresh)).
 - **`agents.lastUsedAt`** comes from `agent_calls`, a Switchboard-private table that the subgraph reads through a function of the agent-gateway module, like every private table ([03](03-domain-model.md#index-tables), Q30). The rest of an agent's settings (the GitHub switch, expiry, default project) are in the workspace document, which Connect already holds.
 - **`membershipStatus`** returns `MEMBER` when a roster holds the caller, `REMOVED` when the workspace exists here and no roster does, `DELETED` while the deleted workspace's slug reservation is held (30 days), and `UNKNOWN` otherwise. `slug` and `name` are set for `MEMBER` only.
@@ -410,7 +412,7 @@ Until M2 builds `issue_links`, `status_history` and `index_changes`, the M1 fiel
 input AccountImport { preferences: JSONObject memberships: [MembershipInput!] }   # from the account's previous home
 input MembershipInput { workspaceId: PHID! driveId: PHID! ownerUrl: URL! slug: String! name: String! }
 input DeviceInput { id: OID! label: String! switchboardKey: String! clientVersion: String! }   # label 1–60 characters
-input CreateWorkspaceInput { name: String! slug: String! }                        # name 1–80; slug per 03 and 12 §6.1
+input CreateWorkspaceInput { name: String! slug: String! requestId: String }                        # name 1–80; slug per 03 and 12 §6.1
 type CreateWorkspaceResult { workspaceId: PHID! driveId: PHID! slug: String! }
 input CreateProjectInput { workspaceId: PHID! key: String! name: String! restricted: Boolean! = false icon: String color: String }
 type CreateProjectResult { projectId: PHID! driveId: PHID! key: String! }
@@ -430,13 +432,13 @@ type Mutation {
   createAccount(import: AccountImport): AccountInfo!
   changeHome(homeUrl: URL!): AccountInfo!                            # on the old home
   addMembership(input: MembershipInput!): AccountInfo!
-  removeMembership(workspaceId: PHID!): AccountInfo!
+  removeMembership(workspaceId: PHID!, driveId: PHID, membershipId: OID, ownerUrl: URL): AccountInfo!
   setAccountName(displayName: String!): AccountInfo!
   registerDevice(input: DeviceInput!): Boolean!
   revokeDevice(switchboardKey: String!): Boolean!
 
   # Replicas (local Switchboard)
-  attachReplica(ownerUrl: URL!, driveId: PHID!, membershipId: OID): Boolean!   # membershipId is null for the account's home drive
+  attachReplica(ownerUrl: URL!, driveId: PHID!, membershipId: OID, expectedAppKey: String): Boolean!   # membershipId is null for the account's home drive
   detachReplica(driveId: PHID!): Boolean!
 
   # Workspaces and projects (owner)
@@ -499,7 +501,7 @@ Every mutation can also return `UNAUTHENTICATED`, `RATE_LIMITED` and `CLIENT_TOO
 | `revokeDevice` | Switchboard key | Account, on the home and every owner | Home: `REVOKE_DEVICE`. Owner: marks the row revoked, calls `invalidateCredential`, and roster sync drops the key ([04](04-identity-and-access.md#devices)). | `DEVICE_NOT_FOUND` | M8 |
 | `attachReplica` | Owner URL, drive id, membership id | The local Switchboard's signed-in account | Adds the remote (`this.syncManager.add`), which the sync manager keeps across restarts, and records it in the `replicas` table, the record `detachReplica` uses (Q26, S1). Idempotent. | `INVALID_INPUT` (URL not `https` or loopback) | M8 |
 | `detachReplica` | Drive id | The local account | Removes the remote, its record and the replicated drive. | — | M8 |
-| `createWorkspace` | Name, slug | Account; allowlisted on a hosted Switchboard | The steps of [02](02-architecture.md#creating-workspaces-and-projects). The creator's profile takes the account's name when this Switchboard is its home (M9). When this Switchboard is also the caller's home, it records the membership itself; otherwise Connect calls `addMembership` on the home. Returns ids and slug. | `NAME_INVALID`, `SLUG_INVALID`, `SLUG_TAKEN`, `ACCOUNT_NOT_ALLOWED` | M1 |
+| `createWorkspace` | Name, slug and optional `requestId`. Retry the same name and slug with the same caller and ID to resume after interruption. | Account; allowlisted on a hosted Switchboard | The steps of [02](02-architecture.md#creating-workspaces-and-projects). The creator's profile takes the account's name when this Switchboard is its home (M9). When this Switchboard is also the caller's home, it records the membership itself; otherwise Connect calls `addMembership` on the home. Returns ids and slug. | `NAME_INVALID`, `SLUG_INVALID`, `SLUG_TAKEN`, `ACCOUNT_NOT_ALLOWED` | M1 |
 | `setWorkspaceSlug` | Slug | Admin | Reserves the slug (`reserveSlug`), dispatches `SET_WORKSPACE_SLUG`, releases the old slug after 30 days. Returns the slug. | `SLUG_INVALID`, `SLUG_TAKEN` | M8 |
 | `deleteWorkspace` | The slug, typed | Owner | [04](04-identity-and-access.md#deleting-a-workspace). | `CONFIRMATION_MISMATCH` | M8 |
 | `moveWorkspace` | Phase, the other Switchboard's URL | Owner of the workspace; on the cloud home the address must pass the allowlist; `FREEZE` on the desktop only for the account the desktop is signed in as | One step of the move in [02](02-architecture.md) (D20). `PREPARE` on the cloud home starts replication and returns the identity to put in `SET_SWITCHBOARD`. `FREEZE` on the desktop stops its authoritative jobs and adds a remote per drive that pushes it to the cloud with the desktop's bearer token; `CANCEL` and the desktop's `FINALIZE` remove those remotes. `FINALIZE` on the cloud home, after `SET_SWITCHBOARD` has replicated, rebuilds the private tables and takes ownership. `CANCEL` undoes `PREPARE` and `FREEZE`. | `ACCOUNT_NOT_ALLOWED`, `SLUG_TAKEN`, `MOVE_NOT_READY` (pending sync, the switchboard change missing, or a desktop that isn't signed in), `MOVE_FINAL` (a cancel after the switchboard change) | M8 |
@@ -567,7 +569,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 
 | Field group | Endpoint | Offline from that endpoint | UI message |
 |---|---|---|---|
-| Lists, counts and search: `issueGroups`, `listIssues`, `listIssueIds`, `issuesByIds`, `searchIssues`, `resolveRef`, `firstSortKey`, `issueCounts`, `indexStatus`, `indexChanges` | Local Switchboard (the owned or replicated index). Browser-only: the owner. | Desktop: never offline. Browser-only: unavailable; open issues still work. | "Lists need a connection to *host*. Open issues still work offline." |
+| Lists, counts and search (`issueGroups`, `listIssues`, `listIssueIds`, `issuesByIds`, `searchIssues`, `resolveRef`, `firstSortKey`, `issueCounts`, `indexStatus`, `indexChanges`) | Local Switchboard on desktop. The verified owner in a browser. | Desktop retains its index. Web clients list, search and filter documents already in the local Reactor. | Indicate the local scope. An authorized issue still arriving opens automatically when present. |
 | Issue side data: `issueChildren`, `issueRelations`, `issueCycles`, `statusHistory`, `issuePlans`, `planRevisions`, `planActivity` | As lists | As lists; the section shows the last data it loaded | "Sub-issues need a connection" and the same form per section |
 | Cycles, initiatives and dashboards: `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `burnup`, `initiatives`, `initiative`, `issueCount`, `issueBreakdown`, `throughput`, `throughputDays`, `pulse`, `activityFeed`, `githubConflictCounts` | As lists | Desktop: works. Browser-only: widgets keep their last data; a first load needs the connection. | "Offline · updated 10:42" |
 | Inbox: `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, the notification mutations and `retryNotifier` | Owner | The last loaded list, read-only; the badge keeps its last count | "Offline. The inbox shows what was loaded last." |
@@ -585,7 +587,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 
 - A field sent to the wrong Switchboard fails with `NOT_OWNER` or `NOT_HOME`; Connect uses `ownerUrl` from the error to correct a stale registry entry.
 - Writes to issues, plans and every other document are operations through Connect's reactor client, not calls to this API, so they work offline everywhere: on the web the browser reactor holds them until it is online, and on the desktop they go to the local Switchboard ([02](02-architecture.md#write-path)).
-- Whether a browser-only Connect can talk to several owners at once is [Q22](13-open-questions.md#powerhouse-behavior-to-verify); the fallback is one owner at a time, and this table doesn't change.
+- A browser may attach multiple owners. Resolve each request against the selected workspace ID, drive ID and verified owner. [Q22](../spikes/q22/README.md) covers owners sharing the same slug and issue key.
 
 ## Acceptance criteria
 
