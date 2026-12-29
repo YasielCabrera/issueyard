@@ -2,6 +2,7 @@
 // revocation", 14 §5), on a Switchboard with the hosted auth settings and
 // the agent-revocation plugin.
 import { mkdtempSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Action } from "document-model";
@@ -79,9 +80,6 @@ async function listAgents(caller: TestIdentity): Promise<AgentRow[]> {
   return result.data.agents;
 }
 
-/** Pairings this file's bridges started, all from one address. */
-let starts = 0;
-
 /** `POST …/agents/pair/start` without a token, as `issueyard-mcp pair` without a code does. */
 async function start(
   body: Record<string, unknown> = {},
@@ -102,7 +100,6 @@ async function start(
       ...body,
     }),
   });
-  if (response.status === 201) starts++;
   return {
     status: response.status,
     did,
@@ -1197,9 +1194,19 @@ describe("the bridge's workspace list", () => {
   });
 });
 
+// Switchboard loads the gateway through Node. An import through Vitest
+// would reset a different instance of the in-process counters.
+function resetPairingLimits() {
+  const gateway = createRequire(import.meta.url)(
+    "../../processors/agent-gateway/index.ts",
+  ) as { resetPairingLimits(): void };
+  gateway.resetPairingLimits();
+}
+
 describe("pairing codes", () => {
   // AC 14-15
   it("are spent after one use, and the 21st wrong code from one address in an hour gets 429", async () => {
+    resetPairingLimits();
     const { code } = await openPairing(tracker, alice);
     const did = (await agentCrypto()).crypto.did;
     const url = serverUrl(tracker);
@@ -1218,9 +1225,7 @@ describe("pairing codes", () => {
       clientVersion: "t",
     });
     expect(again).toMatchObject({ status: 404 });
-    // The earlier tests sent two wrong codes: route authentication's, and
-    // the started pairing's code another bridge tried.
-    for (let wrong = 4; wrong <= 20; wrong++) {
+    for (let wrong = 2; wrong <= 20; wrong++) {
       const answer = await claimPairing(url, {
         code: "ABCDEFGHJK",
         did,
@@ -1364,8 +1369,8 @@ describe("pairings from the owner's Tailscale devices", () => {
 describe("limits on pairings the bridge starts", () => {
   // AC 10-27
   it("count a member's wrong codes, 20 an hour, and refuse the 21st claim before looking at its code", async () => {
-    // One wrong claim so far: the spent code of "pairings the bridge starts".
-    for (let wrong = 2; wrong <= 20; wrong++) {
+    resetPairingLimits();
+    for (let wrong = 1; wrong <= 20; wrong++) {
       const answer = await claim("ABCDEFGHJK");
       expect(answer.status, `wrong code ${wrong}`).toBe(404);
       expect(Object.keys((await answer.json()) as object)).toEqual(["error"]);
@@ -1376,6 +1381,7 @@ describe("limits on pairings the bridge starts", () => {
 
   // AC 10-27
   it("let one address start 20 an hour, and name the hosted app to claim them in", async () => {
+    resetPairingLimits();
     expect((await start({ did: "did:key:nope" })).status).toBe(400);
     process.env.ISSUEYARD_CONNECT_URL = " https://iy.acme.dev ";
     try {
@@ -1383,7 +1389,7 @@ describe("limits on pairings the bridge starts", () => {
     } finally {
       delete process.env.ISSUEYARD_CONNECT_URL;
     }
-    while (starts < 20) expect((await start()).status).toBe(201);
+    for (let n = 2; n <= 20; n++) expect((await start()).status).toBe(201);
     const blocked = await start();
     expect(blocked.status).toBe(429);
     expect(blocked.body.error).toContain("20 pairings");

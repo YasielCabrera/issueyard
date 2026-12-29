@@ -5,7 +5,7 @@
 #
 # A public repository's ubuntu-latest runner has 4 vCPUs (2 cores with SMT),
 # and an account on GitHub Free runs at most 20 jobs at once: past that, jobs
-# queue. So a push runs at most 19 jobs at once, including the build consumers.
+# queue. So a push runs at most 18 jobs at once, including the build consumers.
 name: CI
 
 # Every commit of a pull request is a push, so pushes alone run CI once per
@@ -202,8 +202,9 @@ jobs:
           --exclude 'tests/desktop/{backup,bootstrap,no-service-worker,replica-statistics,restore,tailnet}.test.js'
       - run: scripts/ci/budget.sh
 
-  # One Playwright worker per job. Each desktop file starts its own stack,
-  # so split by file and keep the parity-screen files on separate shards.
+  # Connect contexts can share one static server and one runner setup.
+  # Desktop files need the same ports, so keep one worker per shard and
+  # the parity-screen files on separate shards.
   e2e:
     needs: connect-build
     if: "!cancelled() && needs.connect-build.result == 'success'"
@@ -214,8 +215,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { project: connect, shard: 1/2 }
-          - { project: connect, shard: 2/2 }
+          - { project: connect, shard: 1/1, workers: 2 }
           - { project: desktop, shard: 1/4 }
           - { project: desktop, shard: 2/4 }
           - { project: desktop, shard: 3/4 }
@@ -226,7 +226,9 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/chromium
       - uses: ./.github/actions/connect-build
-      - run: pnpm e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }}
+      - run: >-
+          pnpm e2e --project=${{ matrix.project }} --shard=${{ matrix.shard }}
+          --workers=${{ matrix.workers || 1 }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
