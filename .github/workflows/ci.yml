@@ -136,7 +136,11 @@ jobs:
       - uses: ./.github/actions/setup
       - uses: ./.github/actions/connect-build
       - run: pnpm tokens
-      - run: pnpm test:desktop
+      # These six standalone suites also run in the unit matrix. Name them
+      # explicitly so a new stack test always runs with ISSUEYARD_STACK_TESTS.
+      - run: >-
+          pnpm test:desktop
+          --exclude 'tests/desktop/{backup,bootstrap,no-service-worker,replica-statistics,restore,tailnet}.test.js'
       - run: scripts/ci/budget.sh
 
   # One Playwright worker per job. Each desktop file starts its own stack,
