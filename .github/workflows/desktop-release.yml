@@ -163,7 +163,8 @@ jobs:
       # so every build below carries the same version.
       - name: Stamp the version
         run: node scripts/stamp-version.ts "$VERSION"
-      - run: pnpm exec ph-cli run connect build
+      # Validate the prepared package. The desktop runner builds Connect
+      # itself, after building Switchboard and before staging the installer.
       - run: pnpm run build
       # The agent bridge, bundled into hosts/desktop/bridge/, which the
       # desktop build stages into the app with the rest of hosts/.
@@ -203,6 +204,7 @@ jobs:
           npm_config_before="$(git log -1 --format=%cI)"
           export npm_config_before
           node scripts/build-desktop.mjs
+          test -s hosts/desktop/tauri-shell/dist-stack/.ph/connect-build/dist/index.html
 
       # The runner only warns when it writes no feed; a release without one
       # never reaches an installed app.
