@@ -1,3 +1,4 @@
+import { userKey } from "./browser-profile.js";
 import { useUser } from "@powerhousedao/reactor-browser";
 import { createContext, use, useState, type ReactNode } from "react";
 import { signInWithRenown } from "./sign-in.js";
@@ -29,7 +30,7 @@ const DISMISSED_KEY = "issueyard:sign-in-notice-dismissed";
 
 function readDismissed(): string | undefined {
   try {
-    return localStorage.getItem(DISMISSED_KEY) ?? undefined;
+    return localStorage.getItem(userKey(DISMISSED_KEY)) ?? undefined;
   } catch {
     return undefined;
   }
@@ -60,7 +61,7 @@ export function SignInNoticeProvider(props: { children: ReactNode }) {
     if (!expiresAt) return;
     setDismissedExpiry(expiresAt);
     try {
-      localStorage.setItem(DISMISSED_KEY, expiresAt);
+      localStorage.setItem(userKey(DISMISSED_KEY), expiresAt);
     } catch {
       // Without storage the banner comes back at the next start.
     }

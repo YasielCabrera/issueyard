@@ -836,7 +836,12 @@ export class NotifierEngine {
     const assignees = state.assignees
       .map((a) => a.address?.toLowerCase())
       .filter((a): a is string => !!a && memberAddresses.has(a));
-    const known = new Set(before?.assignees ?? []);
+    // node-postgres encodes a bare empty array as "{}" in a jsonb
+    // parameter. Older hosts can have that empty object in the snapshot.
+    const previous = before?.assignees;
+    if (previous && !Array.isArray(previous) && Object.keys(previous).length)
+      throw new Error("Invalid notifier assignee snapshot");
+    const known = new Set(Array.isArray(previous) ? previous : []);
     const added = [
       ...new Set(
         assignedBy(type, input).filter(
@@ -959,16 +964,16 @@ export class NotifierEngine {
                 workspace_id: workspace.id,
                 project_id: state.projectId,
                 status_id: state.statusId,
-                assignees: assignees as never,
+                assignees: JSON.stringify(assignees),
                 agent_id: agentId,
-                watchers: [] as never,
+                watchers: "[]",
                 head_index: entry.operation.index,
               })
               .onConflict((oc) =>
                 oc.column("issue_id").doUpdateSet({
                   project_id: state.projectId,
                   status_id: state.statusId,
-                  assignees: assignees as never,
+                  assignees: JSON.stringify(assignees),
                   agent_id: agentId,
                   head_index: entry.operation.index,
                 }),

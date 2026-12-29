@@ -52,8 +52,14 @@ describe("indexChanges", () => {
         workspaceId: workspace.workspaceId,
         cursor: null,
       });
-      // The subscription starts at the newest change; give it a moment to.
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      const start = await connection.next(
+        (m) => m.id === "1" && m.type === "next",
+      );
+      expect(batchOf(start)).toEqual({
+        cursor: expect.stringMatching(/^\d+$/) as unknown,
+        reset: false,
+        changes: [],
+      });
       const started = Date.now();
       const issueId = await tracker.createIssue(
         workspace,
@@ -76,6 +82,44 @@ describe("indexChanges", () => {
       });
     } finally {
       connection.close();
+    }
+  }, 30_000);
+
+  it("refreshes a browser on the subscription cursor even if the last edit arrived before subscribe", async () => {
+    const api = graphqlIndexApi({
+      origin: tracker.switchboard.url,
+      token: () => alice.bearerToken(),
+      pollMs: 60_000,
+      refreshOnSubscribe: true,
+    });
+    const input = { workspaceId: workspace.workspaceId };
+    const before = await api.indexStatus(input);
+    const id = await tracker.createIssue(
+      workspace,
+      projectId,
+      "During reconnect",
+    );
+    // Creation and number assignment can advance the feed separately.
+    // Wait for the numbered row before capturing the subscription head.
+    await expect
+      .poll(
+        async () => {
+          const rows = await api.issuesByIds({ ...input, ids: [id] });
+          return rows.find((row) => row.id === id)?.number ?? 0;
+        },
+        { timeout: 10000 },
+      )
+      .toBeGreaterThan(0);
+    const after = await api.indexStatus(input);
+    expect(after.cursor).not.toBe(before.cursor);
+    const batches: ChangeBatch[] = [];
+    const stop = api.watchChanges(input, (batch) => batches.push(batch));
+    try {
+      await expect
+        .poll(() => batches, { timeout: 5000 })
+        .toEqual([{ cursor: after.cursor, reset: true, changes: [] }]);
+    } finally {
+      stop();
     }
   }, 30_000);
 

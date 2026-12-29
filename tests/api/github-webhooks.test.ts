@@ -6,11 +6,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Project } from "../../document-models/project/index.js";
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.js";
+import { bindRepository, githubApi } from "../harness/github/binding.js";
 import {
   GitHubDouble,
   installGitHubDouble,
@@ -52,34 +48,7 @@ const LIST = `query ($workspaceId: PHID!) {
     rows { title }
   }
 }`;
-const ADD = `mutation ($input: AddGitHubConnectionInput!) {
-  addGitHubConnection(input: $input) { id kind }
-}`;
-
-const base = () => `${tracker.switchboard.url}/api/issueyard-test-package/`;
-
-async function route<T = { grantId: string; url: string }>(
-  method: "GET" | "POST",
-  path: string,
-  caller?: TestIdentity,
-  body?: Record<string, unknown>,
-) {
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-  };
-  if (caller) headers.authorization = `Bearer ${await caller.bearerToken()}`;
-  const response = await fetch(base() + path, {
-    method,
-    headers,
-    body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
-  });
-  const text = await response.text();
-  return {
-    status: response.status,
-    body: (text ? JSON.parse(text) : {}) as T,
-  };
-}
+let route: ReturnType<typeof githubApi>;
 
 async function titles(site: Site): Promise<string[]> {
   const result = await tracker.call<{
@@ -115,53 +84,14 @@ async function site(key: string): Promise<Site> {
   );
   await tracker.addMember(workspace, bob, "members");
   const projectId = await tracker.createProject(alice, workspace, key);
-  const granted = await route("POST", "github/grants", alice, {
-    workspaceId: workspace.workspaceId,
-    installationId,
-  });
-  expect(granted.status).toBe(200);
-  const connectionId = generateId();
-  const added = await tracker.call(
-    ADD,
-    {
-      input: {
-        workspaceId: workspace.workspaceId,
-        id: connectionId,
-        grantId: granted.body.grantId,
-      },
-    },
+  await bindRepository(
+    tracker,
     alice,
-  );
-  expect(added.errors).toEqual([]);
-  const document = await tracker.switchboard.client.read.get(projectId);
-  const backlog = (
-    document.state as unknown as {
-      global: { statuses: { id: string; category: string }[] };
-    }
-  ).global.statuses.find((status) => status.category === "BACKLOG")!;
-  const write = await tracker.switchboard.client.write.execute(
+    workspace,
     projectId,
-    "main",
-    [
-      Project.actions.addRepository({
-        repository: {
-          id: generateId(),
-          host: "github.com",
-          owner: "acme",
-          name: "api",
-          githubRepoId: repo.id,
-          connectionId,
-          syncMode: "TWO_WAY",
-          intakeStatusId: backlog.id,
-          importClosedSince: null,
-          isDefault: true,
-          publishNewIssues: true,
-        },
-        at: new Date().toISOString(),
-      }),
-    ],
+    repo,
+    installationId,
   );
-  await write.readable;
   const imported = { workspace, projectId };
   await until(
     () => titles(imported),
@@ -184,6 +114,7 @@ beforeAll(async () => {
   installationId = github.addInstallation("acme", [repo]);
   uninstall = installGitHubDouble(github);
   tracker = await startTracker();
+  route = githubApi(tracker);
   alice = await tracker.identity("alice");
   bob = await tracker.identity("bob");
   carol = await tracker.identity("carol");

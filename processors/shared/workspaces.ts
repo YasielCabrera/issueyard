@@ -51,6 +51,11 @@ export class WorkspaceDirectory {
     this.now = now;
   }
 
+  invalidate(workspaceId?: string) {
+    if (workspaceId) this.keys.delete(workspaceId);
+    else this.keys.clear();
+  }
+
   async workspaceOfProject(projectId: string): Promise<string | undefined> {
     const known = this.workspaceOf.get(projectId);
     if (known) return known;

@@ -98,6 +98,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
           "the workspace's issues on the cloud",
           async () => {
             move.pullAll(owner.peer);
+            if (!(await move.arrivedAtOwner(world, workspaceId))) return;
             const rows = await steps.rowsAt(world.homeUrl, alice, workspaceId);
             return rows.length === 6 ? rows : undefined;
           },
@@ -299,6 +300,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
           "the copy on the cloud",
           async () => {
             move.pullAll(owner.peer);
+            if (!(await move.arrivedAtOwner(world, workspaceId))) return;
             return (await steps.rowsAt(world.homeUrl, alice, workspaceId))
               .length === 2
               ? true

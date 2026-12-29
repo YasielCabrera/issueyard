@@ -295,6 +295,7 @@ export const ServerInfo = ph.object("ServerInfo", {
     minimumClientVersion: ph.String(required),
     appKey: ph.String(required),
     trustedTeamMode: ph.Boolean(required),
+    primaryDriveScope: ph.Boolean(required),
     /** The desktop app's window serves this Switchboard and takes `issueyard://open` links. */
     desktopApp: ph.Boolean(required),
   },
@@ -321,7 +322,11 @@ export const ChangeBatch = ph.object("ChangeBatch", {
 // ---- Administrative mutations ----
 
 export const CreateWorkspaceInput = ph.input("CreateWorkspaceInput", {
-  fields: { name: ph.String(required), slug: ph.String(required) },
+  fields: {
+    name: ph.String(required),
+    slug: ph.String(required),
+    requestId: ph.String(),
+  },
 });
 export const CreateWorkspaceResult = ph.object("CreateWorkspaceResult", {
   fields: {

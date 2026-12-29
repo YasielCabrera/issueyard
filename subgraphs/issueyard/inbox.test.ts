@@ -784,6 +784,7 @@ describe("setAutoWatch", () => {
     const sub = subgraphOf(world, {
       adminContext: () => ({
         caller: "0xdead",
+        botRead: botRosters([ALICE, BOB]),
         clients: {
           read: { get: (id: string) => Promise.resolve(world.read(id)) },
         },

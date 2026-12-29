@@ -262,7 +262,9 @@ export default {
     onHttpMounting: (ctx) => {
       const { syncManager } = ctx.api;
       guardAttachmentRoutes(ctx.api.httpAdapter, {
-        ...(syncManager ? { owners: () => replicaOwners(syncManager) } : {}),
+        ...(syncManager
+          ? { owners: (driveId) => replicaOwners(syncManager, driveId) }
+          : {}),
       });
       ctx.logger.info(
         `Attachment uploads are capped at ${BODY_CAP} bytes and downloads are served under spec 14 §8`,

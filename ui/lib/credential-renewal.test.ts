@@ -68,7 +68,10 @@ describe("credential renewal", () => {
   async function advance(ms: number) {
     for (let moved = 0; moved < ms; moved += RETRY_MS) {
       clock.advance(Math.min(RETRY_MS, ms - moved));
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      if (!clock.pendingCount())
+        await expect
+          .poll(() => clock.pendingCount(), { interval: 5, timeout: 5000 })
+          .toBeGreaterThan(0);
     }
   }
 
@@ -145,7 +148,10 @@ describe("credential renewal", () => {
       adopt: () => Promise.resolve(),
       onStatus: (status) => seen.push(status),
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    if (!clock.pendingCount())
+      await expect
+        .poll(() => clock.pendingCount(), { interval: 5, timeout: 5000 })
+        .toBeGreaterThan(0);
     clock.advance(1);
     expect(seen).toContain("expired");
   });

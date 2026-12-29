@@ -1,6 +1,11 @@
 import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import { issueModel } from "../definition.js";
+import {
+  AttachmentLimit,
+  AttachmentTooLarge,
+  AttachmentEmpty,
+} from "../errors.js";
 
 const MiB = 1024 * 1024;
 const ATTACHMENT_MAX = 100;
@@ -22,11 +27,7 @@ export const issueAttachments = issueModel.module("attachments", {
           at: at(),
         },
       }),
-      errors: {
-        AttachmentLimit: { code: "ATTACHMENT_LIMIT" },
-        AttachmentTooLarge: { code: "ATTACHMENT_TOO_LARGE" },
-        AttachmentEmpty: { code: "ATTACHMENT_EMPTY" },
-      },
+      errors: [AttachmentLimit, AttachmentTooLarge, AttachmentEmpty],
       reduce(state, input, { errors }) {
         if (state.attachments.some((a) => a.ref === input.ref)) return;
         if (input.sizeBytes <= 0) throw new errors.AttachmentEmpty();

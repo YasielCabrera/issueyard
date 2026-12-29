@@ -13,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
+import { NeedsServer } from "../../embedded/needs-server.js";
 import { explained } from "../../lib/errors.js";
 import { paths, useGo } from "../../lib/links.js";
 import { useReconnect } from "../../lib/reconnect.js";
@@ -460,9 +461,11 @@ export function InboxPage(props: {
           )}
           <div className="min-h-0 flex-1 overflow-y-auto" role="list">
             {status === "loading" && (
-              <p className="p-4 text-sm text-muted-foreground">
-                {t("inbox.loading")}
-              </p>
+              <NeedsServer>
+                <p className="p-4 text-sm text-muted-foreground">
+                  {t("inbox.loading")}
+                </p>
+              </NeedsServer>
             )}
             {typeof status === "object" && (
               <div className="p-4">

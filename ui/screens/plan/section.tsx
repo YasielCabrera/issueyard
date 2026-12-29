@@ -1,3 +1,4 @@
+import { useDriveWrites } from "../../lib/drive-context.js";
 import { Bot, Check, FileText, MessageSquare, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -39,10 +40,12 @@ export function plansUsing(
 
 /** Creates "Untitled plan" and opens it (07 "Lifecycle"). */
 export function useNewPlan(scope: IssueScope) {
+  const writes = useDriveWrites();
   const go = useGo();
   const issueKey = keyOf(scope, scope.issue);
   return () =>
     void createPlan({
+      writes,
       driveId: scope.driveId,
       workspace: scope.workspace.state.global,
       issueId: scope.issue.header.id,

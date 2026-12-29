@@ -62,8 +62,12 @@ export type Ownership = {
   botKeysOfProject(projectId: string): Promise<BotKeys | undefined>;
   /** True while the project's workspace is frozen for a move (`workspaceMoving`). */
   moving?(projectId: string): Promise<boolean>;
-  /** The document, for plan numbering. Absent in tests that never create a plan. */
+  /** Current document state for plan numbering and checking pending dispatches. */
   read?: DocumentReader;
+  /** Recheck current ownership and find issues created during a confirmed rotation. */
+  waitingAfterRotation?(
+    workspaceId?: string,
+  ): Promise<{ id: string; projectId: string }[]>;
 };
 
 type IssueState = {
@@ -118,8 +122,28 @@ export class AllocatorService {
     }
   }
 
+  // Retry an interrupted rotation on the next sweep, including after restart.
+  private checkRotations = true;
+
+  private async recoverWaiting(workspaceId?: string) {
+    if (!this.ownership.waitingAfterRotation) return;
+    if (!workspaceId) this.checkRotations = false;
+    try {
+      const waiting = await this.ownership.waitingAfterRotation(workspaceId);
+      await this.numberWaiting(waiting);
+    } catch (error) {
+      this.checkRotations = true;
+      throw error;
+    }
+  }
+
   private async handle(entry: OperationWithContext): Promise<void> {
     const { documentType, documentId } = entry.context;
+    if (documentType === DOCUMENT_TYPES.workspace) {
+      if (actionType(entry) === "SET_SWITCHBOARD" && applied(entry))
+        await this.recoverWaiting(documentId);
+      return;
+    }
     if (documentType === DOCUMENT_TYPES.project) {
       const state = globalStateOf<{ numberFloor?: number }>(entry);
       if (typeof state?.numberFloor === "number")
@@ -402,16 +426,38 @@ export class AllocatorService {
     let numbers = 0;
     let floors = 0;
     try {
+      if (!options.projectId && this.checkRotations)
+        await this.recoverWaiting();
       for (const pending of await pendingNumbers(
         this.db,
         before,
         options.projectId,
       )) {
+        // The owner can have committed an assignment while its processor
+        // is catching up. Never send another action for an already stored
+        // number. Only onNumber acknowledges the signed operation.
+        if (this.ownership.read) {
+          const issue = await this.ownership.read(pending.issueId);
+          const state = issue?.state.global as IssueState | undefined;
+          if (
+            !state ||
+            (state.projectId === pending.projectId &&
+              state.number === pending.number)
+          )
+            continue;
+        }
         if (!(await this.owns(pending.projectId))) continue;
         await this.dispatchNumber(pending);
         numbers += 1;
       }
       for (const floor of await pendingFloors(this.db, options.projectId)) {
+        if (this.ownership.read) {
+          const project = await this.ownership.read(floor.projectId);
+          const state = project?.state.global as
+            | { numberFloor: number }
+            | undefined;
+          if (!state || state.numberFloor >= floor.floor) continue;
+        }
         if (!(await this.owns(floor.projectId))) continue;
         await this.dispatchFloor(floor);
         floors += 1;

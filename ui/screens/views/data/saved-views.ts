@@ -1,11 +1,12 @@
 // Saved view documents (06 "Saved views"): create, rename, change icon,
 // duplicate, share and delete, and the per-person tab order, hidden tabs and
 // favorites kept in the account document (03 "Account preferences").
+import { useDriveWrites } from "../../../lib/drive-context.js";
 import { addDocument, useReactorClient } from "../../../lib/reactor.js";
 import type { Action } from "document-model";
 import { useCallback, useMemo } from "react";
 import { ViewV1 } from "../../../../document-models/index.js";
-import { useAccount, useSetPreference } from "../../../lib/account.js";
+import { usePreferenceState, useSetPreference } from "../../../lib/account.js";
 import { useViewsWorkspace } from "./use-workspace.js";
 import { useWorkspaceViews } from "../../../lib/workspace-shell.js";
 import type { Layout } from "../model/display.js";
@@ -46,7 +47,7 @@ export type Favorite = {
 
 /** The account's preferences, empty while it isn't in this Connect. */
 function useAccountPrefs() {
-  const account = useAccount();
+  const account = usePreferenceState();
   return account.status === "ready" ? account.preferences : NO_PREFS;
 }
 const NO_PREFS = {};
@@ -125,6 +126,7 @@ export function useFavoriteViews(): SavedView[] {
 }
 
 export function useSavedViewActions() {
+  const drive = useDriveWrites();
   const client = useReactorClient();
   const index = useIndexApi();
   const data = useViewsWorkspace();
@@ -150,11 +152,13 @@ export function useSavedViewActions() {
         position: number;
       }) {
         if (!data) throw new Error("no workspace");
+        drive?.check();
         const created = await addDocument(
           data.driveId,
           input.name,
           ViewV1.documentModel.global.id,
         );
+        drive?.added(created.id);
         await run(created.id, [
           ViewV1.actions.initView({
             name: input.name,
@@ -208,6 +212,6 @@ export function useSavedViewActions() {
         });
       },
     }),
-    [data, index, run, setPreference],
+    [data, index, run, setPreference, drive],
   );
 }

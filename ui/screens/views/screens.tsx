@@ -1,3 +1,4 @@
+import { userKey } from "../../lib/browser-profile.js";
 // The issue list screens of 06 "Where issues are listed": a project's list
 // (the All tab), All issues and My issues, each with its saved views.
 import { useNavigate } from "@tanstack/react-router";
@@ -206,7 +207,7 @@ function MyIssues() {
   const navigate = useNavigate();
   const [tab, setTab] = useState(() => {
     try {
-      return localStorage.getItem(MY_TAB) ?? "assigned";
+      return localStorage.getItem(userKey(MY_TAB)) ?? "assigned";
     } catch {
       return "assigned";
     }
@@ -222,7 +223,7 @@ function MyIssues() {
       onSelectFixed={(id) => {
         setTab(id);
         try {
-          localStorage.setItem(MY_TAB, id);
+          localStorage.setItem(userKey(MY_TAB), id);
         } catch {
           // Per-device convenience only.
         }

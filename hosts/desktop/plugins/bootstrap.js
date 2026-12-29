@@ -16,6 +16,7 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -25,7 +26,12 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { runRequestedBackup } from "./backup.js";
+import {
+  backupSources,
+  makeBackup,
+  matchesDigests,
+  runRequestedBackup,
+} from "./backup.js";
 import { runRequestedRestore } from "./restore.js";
 
 /**
@@ -309,6 +315,147 @@ export function isLowerVersion(a, b) {
   return preA.length < preB.length;
 }
 
+const RECEIPT = ".issueyard-recovery.json";
+/** In `issueyard-recovery/`: which backups there an upgrade made, not a person. */
+const CHECKPOINTS = "upgrades.json";
+
+/** @param {string} target @param {string} recovery */
+function recoveryReceipt(target, recovery) {
+  try {
+    const receipt = JSON.parse(
+      readFileSync(path.join(target, RECEIPT), "utf8"),
+    );
+    const name = receipt.backup;
+    if (
+      typeof name === "string" &&
+      path.basename(name) === name &&
+      name.startsWith("issueyard-backup-") &&
+      existsSync(path.join(recovery, name, "backup.json")) &&
+      STORES.every(
+        (store) =>
+          !existsSync(path.join(target, store)) ||
+          existsSync(path.join(recovery, name, ".ph", store)),
+      )
+    ) {
+      const copy = path.join(recovery, name, ".ph");
+      const manifest = JSON.parse(
+        readFileSync(path.join(recovery, name, "backup.json"), "utf8"),
+      );
+      const { files, bytes } = backupSources(copy);
+      if (
+        bytes === manifest.bytes &&
+        files.size === manifest.files &&
+        matchesDigests(copy, files, manifest.sha256)
+      )
+        return { sameStores: receipt.sameStores === true };
+    }
+  } catch {
+    // Earlier desktop releases had no independent recovery point.
+  }
+  return undefined;
+}
+
+/** Whether this start's upgrade made `copy` and could make no recovery point. @param {string} copy */
+function madeAlone(copy) {
+  try {
+    const receipt = JSON.parse(readFileSync(path.join(copy, RECEIPT), "utf8"));
+    return receipt.backup === null && receipt.sameStores === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Keep the last clean files from an interrupted older release. The live
+ * stores in its replacement's full checkpoint may already be different.
+ * @param {string} previous @param {string} recovery
+ */
+function retireCopies(previous, recovery) {
+  for (const name of readdirSync(previous)) {
+    const copy = path.join(previous, name);
+    if (recoveryReceipt(copy, recovery)?.sameStores || madeAlone(copy))
+      continue;
+    mkdirSync(recovery, { recursive: true, mode: 0o700 });
+    const saved = mkdtempSync(path.join(recovery, "previous-"));
+    renameSync(copy, path.join(saved, name));
+  }
+  rmSync(previous, { recursive: true, force: true });
+}
+
+/** @param {string} recovery @returns {string[]} The recovery points upgrades made, oldest first. */
+function readCheckpoints(recovery) {
+  try {
+    const names = JSON.parse(
+      readFileSync(path.join(recovery, CHECKPOINTS), "utf8"),
+    );
+    return Array.isArray(names)
+      ? names.filter(
+          (name) =>
+            typeof name === "string" &&
+            path.basename(name) === name &&
+            name.startsWith("issueyard-backup-"),
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A full, verifiable restore point outside `.ph`, with the identity and the
+ * attachments. It is an extra beside `previous/`: when it can't be made, as
+ * on a full disk, the app still starts.
+ * @param {{ phDir: string, recovery: string, from: string, running: string, logger: BootstrapLogger }} input
+ * @returns {string | null} The folder's name in `recovery`.
+ */
+function makeCheckpoint({ phDir, recovery, from, running, logger }) {
+  const version = from === "unknown" ? null : from;
+  try {
+    mkdirSync(recovery, { recursive: true, mode: 0o700 });
+    const {
+      path: made,
+      files,
+      bytes,
+    } = makeBackup({
+      phDir,
+      destination: recovery,
+      now: new Date(),
+      version,
+      storesVersion: version,
+    });
+    const name = path.basename(made);
+    writePrivateJson(path.join(recovery, CHECKPOINTS), [
+      ...readCheckpoints(recovery),
+      name,
+    ]);
+    log(logger, "info", "upgrade_checkpoint_verified", {
+      from,
+      to: running,
+      files,
+      bytes,
+    });
+    return name;
+  } catch (error) {
+    log(logger, "warn", "upgrade_checkpoint_skipped", {
+      from,
+      to: running,
+      reason: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
+/** Keeps the two newest recovery points that upgrades made. @param {string} recovery */
+function pruneCheckpoints(recovery) {
+  const made = readCheckpoints(recovery).filter((name) =>
+    existsSync(path.join(recovery, name)),
+  );
+  if (made.length <= 2) return;
+  for (const name of made.slice(0, -2))
+    rmSync(path.join(recovery, name), { recursive: true, force: true });
+  writePrivateJson(path.join(recovery, CHECKPOINTS), made.slice(-2));
+}
+
 /**
  * Before any store opens: when the stores were last opened by another
  * release (or by one that left no record), keeps a copy of them in
@@ -317,12 +464,13 @@ export function isLowerVersion(a, b) {
  * while the old release runs again. Each step converges after a crash: a
  * copy is built in a `.partial` folder and renamed, a finished copy is never
  * made again (the failed start may have changed the stores since), and
- * deleting is repeatable. Attachments are content-addressed and never
- * migrated, so they aren't copied.
+ * deleting is repeatable. A separate full recovery point survives cleanup.
  * @param {{ dir: string, running: string, logger: BootstrapLogger }} input
  */
 export function prepareUpgrade({ dir, running, logger }) {
   const previousDir = path.join(dir, "previous");
+  const phDir = path.dirname(dir);
+  const recovery = path.join(path.dirname(phDir), "issueyard-recovery");
   if (existsSync(previousDir)) {
     for (const name of readdirSync(previousDir)) {
       if (name.endsWith(".partial")) {
@@ -349,12 +497,12 @@ export function prepareUpgrade({ dir, running, logger }) {
     !record.pendingUpgrade
   ) {
     if (existsSync(previousDir)) {
-      rmSync(previousDir, { recursive: true, force: true });
+      retireCopies(previousDir, recovery);
+      pruneCheckpoints(recovery);
       log(logger, "info", "previous_stores_removed", {});
     }
     return;
   }
-  const phDir = path.dirname(dir);
   // The runner may create an empty store folder before the plugins run.
   const stores = STORES.filter((name) => {
     const store = path.join(phDir, name);
@@ -363,8 +511,15 @@ export function prepareUpgrade({ dir, running, logger }) {
   if (record.version === running || stores.length === 0) return;
 
   const from = record.version ?? "unknown";
-  const target = path.join(previousDir, from.replace(/[^\w.+-]/g, "_"));
-  if (!existsSync(target)) {
+  const directory = from.replace(/[^\w.+-]/g, "_");
+  if (!directory || directory === "." || directory === "..") {
+    throw new Error(
+      "Cannot prepare a rollback copy for an invalid stored version.",
+    );
+  }
+  const target = path.join(previousDir, directory);
+  const copied = !existsSync(target);
+  if (copied) {
     const partial = `${target}.partial`;
     mkdirSync(partial, { recursive: true, mode: 0o700 });
     for (const name of stores) {
@@ -373,12 +528,21 @@ export function prepareUpgrade({ dir, running, logger }) {
       });
     }
     renameSync(partial, target);
-    log(logger, "info", "stores_copied", { from, to: running, stores });
   }
+  // Before the recovery point, which can take minutes: a start that dies
+  // during it must still count as a started upgrade.
   writePrivateJson(path.join(dir, "version.json"), {
     ...record,
     pendingUpgrade: { from, to: running },
   });
+  if (copied)
+    log(logger, "info", "stores_copied", { from, to: running, stores });
+  if (!recoveryReceipt(target, recovery)) {
+    writePrivateJson(path.join(target, RECEIPT), {
+      backup: makeCheckpoint({ phDir, recovery, from, running, logger }),
+      sameStores: copied,
+    });
+  }
 }
 
 /**

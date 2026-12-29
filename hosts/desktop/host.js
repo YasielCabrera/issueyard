@@ -2,7 +2,7 @@
 // The desktop shape: a production switchboard next to the BUILT Connect,
 // supervised by the desktop runner (@powerhousedao/desktop — run/serve are
 // the generic compound; `dev` opens a native shell window; `build` stages
-// the shippable stack). Run `ph run connect build`, then `ph build`
+// the shippable stack). Run `ph run connect build`, then `pnpm run build`
 // (the server loads the project's document models from dist/, which a
 // Connect build empties), then
 // `ph run desktop`. At `run`, each member uses its own default mode below;

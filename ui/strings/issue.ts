@@ -22,6 +22,12 @@ export const issueStrings = {
   "issue.unknown": "an issue you can't see",
   "issue.key.provisional": "Waiting for a number from the workspace server",
   "issue.guestDenied": "Guests can comment and react only.",
+  "issue.checking": "Checking issue…",
+  "issue.syncing": "Syncing {key}",
+  "issue.syncing.body":
+    "This issue will open here as soon as its local copy is ready.",
+  "issue.unavailable": "Issue unavailable on this device",
+  "issue.unavailable.body": "Reconnect to check access and finish syncing.",
   "issue.notFound": "Issue not found",
   "issue.notFound.body": "It doesn't exist, or you can't open it.",
   "issue.deleted": "{key} was deleted",

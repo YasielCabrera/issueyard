@@ -8,6 +8,8 @@ import type { IndexApi } from "../index-api.js";
  * A task that can't reach a Switchboard skips it; the next start retries.
  */
 export type StartContext = {
+  current?: () => boolean;
+  inactiveWorkspaceIds?: readonly string[];
   /** The Switchboard Connect talks to: the local one on a desktop, else the home or the first owner. */
   api: IndexApi;
   /** The workspaces of the account registry, left ones excluded. */

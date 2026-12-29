@@ -270,7 +270,11 @@ describe("the first run after sign-in", () => {
     );
     expect(api.calls.at(-1)).toEqual({
       method: "createWorkspace",
-      input: { name: "Acme Labs", slug: "acme-labs" },
+      input: {
+        name: "Acme Labs",
+        slug: "acme-labs",
+        requestId: expect.any(String) as unknown,
+      },
     });
     expect(attach).toHaveBeenLastCalledWith(origin, "drive-acme-labs");
   });

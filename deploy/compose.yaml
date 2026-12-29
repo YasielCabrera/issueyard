@@ -40,6 +40,7 @@ services:
     tmpfs: [/tmp]
     env_file: .env
     environment:
+      ISSUEYARD_HOME_URL: ${PUBLIC_URL:?set PUBLIC_URL}
       PH_REACTOR_DATABASE_URL: postgres://issueyard:${POSTGRES_PASSWORD}@postgres:5432/reactor
       DATABASE_URL: postgres://issueyard:${POSTGRES_PASSWORD}@postgres:5432/readmodel
       NODE_EXTRA_CA_CERTS: ${NODE_EXTRA_CA_CERTS:-}
@@ -62,6 +63,7 @@ services:
     read_only: true
     environment:
       ISSUEYARD_HOME_URL: ${PUBLIC_URL:?set PUBLIC_URL}
+      ISSUEYARD_HOME_APP_KEY: ${ISSUEYARD_HOME_APP_KEY:-}
       PH_CONNECT_CONFIG_JSON: ${PH_CONNECT_CONFIG_JSON:-}
       ISSUEYARD_CSP_CONNECT_SRC: ${ISSUEYARD_CSP_CONNECT_SRC:-}
 
@@ -89,20 +91,26 @@ services:
     environment:
       COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: ${PH_ATTACHMENT_S3_BUCKET:-issueyard}
 
-  # Hourly backups of both databases and the bot identity (deploy/backup).
+  # Verify both databases, the bot identity and every attachment before publication.
   backup: &backup
     profiles: [backup]
-    image: postgres:16-alpine
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: backup
+    image: issueyard-backup:${ISSUEYARD_IMAGE_TAG:-local}
+    env_file: .env
     restart: unless-stopped
+    init: true
     environment:
       PGHOST: postgres
       PGUSER: issueyard
       PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
       BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-3600}
       BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
-    entrypoint: ["sh", "/backup/backup.sh"]
+    entrypoint: ["sh", "/app/backup/backup.sh"]
     volumes:
-      - ./backup:/backup:ro
+      - ${CADDY_ROOT_CERT:-/dev/null}:/ca/root.crt:ro
       - switchboard-data:/data:ro
       - backup-data:/backups
     depends_on:
@@ -115,9 +123,9 @@ services:
     profiles: [restore]
     restart: "no"
     user: root
-    entrypoint: ["sh", "/backup/restore.sh"]
+    entrypoint: ["sh", "/app/backup/restore.sh"]
     volumes:
-      - ./backup:/backup:ro
+      - ${CADDY_ROOT_CERT:-/dev/null}:/ca/root.crt:ro
       - switchboard-data:/data
       - backup-data:/backups
 

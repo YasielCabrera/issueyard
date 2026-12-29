@@ -10,7 +10,11 @@ import {
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { IssueQuery } from "../../lib/index-api.js";
+import {
+  IndexApiError,
+  type IssueGroup,
+  type IssueQuery,
+} from "../../lib/index-api.js";
 import {
   readRecentIssues,
   recordRecentIssue,
@@ -159,5 +163,147 @@ describe("lists of a browser-only Connect whose owner is unreachable", () => {
     await waitFor(() => expect(result.current.status.kind).toBe("offline"));
     window.dispatchEvent(new Event("online"));
     await waitFor(() => expect(result.current.status.kind).toBe("ready"));
+  });
+});
+
+describe("list responses while a replica is starting", () => {
+  function openList(index: FakeIndexApi) {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <IndexApiProvider api={index}>{children}</IndexApiProvider>
+    );
+    return renderHook((q: IssueQuery) => useIssueList(q), {
+      wrapper,
+      initialProps: query,
+    });
+  }
+  it("recovers a quiet workspace after its initial projection, without a change event", async () => {
+    vi.useFakeTimers();
+    try {
+      const index = new FakeIndexApi();
+      const error = new IndexApiError("NOT_FOUND", "Still indexing", {
+        kind: "workspace",
+      });
+      const fetch = vi
+        .spyOn(index, "issueGroups")
+        .mockRejectedValueOnce(error)
+        .mockRejectedValueOnce(error);
+      const { result } = openList(index);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      expect(result.current.status).toEqual({
+        kind: "error",
+        code: "NOT_FOUND",
+      });
+      expect(result.current.groups).toEqual([]);
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      expect(result.current.status.kind).toBe("ready");
+      await act(() => vi.advanceTimersByTimeAsync(60000));
+      expect(fetch).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["NOT_FOUND", "workspace", 5],
+    ["NOT_FOUND", "project", 1],
+    ["FORBIDDEN", "workspace", 1],
+  ] as const)(
+    "bounds retries for %s on a %s and never clears a refusal on its own",
+    async (code, kind, calls) => {
+      vi.useFakeTimers();
+      try {
+        const index = new FakeIndexApi();
+        const fetch = vi
+          .spyOn(index, "issueGroups")
+          .mockRejectedValue(new IndexApiError(code, "Unavailable", { kind }));
+        const { result } = openList(index);
+        await act(() => vi.advanceTimersByTimeAsync(60000));
+        expect(fetch).toHaveBeenCalledTimes(calls);
+        expect(result.current.status).toEqual({ kind: "error", code });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("cancels the delayed read when leaving a workspace", async () => {
+    vi.useFakeTimers();
+    try {
+      const index = new FakeIndexApi();
+      const fetch = vi.spyOn(index, "issueGroups").mockRejectedValueOnce(
+        new IndexApiError("NOT_FOUND", "Still indexing", {
+          kind: "workspace",
+        }),
+      );
+      const { unmount } = openList(index);
+      await act(() => vi.advanceTimersByTimeAsync(0));
+      unmount();
+      await act(() => vi.advanceTimersByTimeAsync(60000));
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("discards a page returned for an earlier workspace with the same group key", async () => {
+    const index = new FakeIndexApi();
+    vi.spyOn(index, "issueGroups").mockImplementation(({ query: q }) =>
+      Promise.resolve([
+        {
+          key: "same",
+          count: 5,
+          firstPage: { rows: [], endCursor: q.workspaceId, hasMore: true },
+        },
+      ]),
+    );
+    const pending =
+      Promise.withResolvers<Awaited<ReturnType<FakeIndexApi["listIssues"]>>>();
+    vi.spyOn(index, "listIssues").mockReturnValueOnce(pending.promise);
+    const { result, rerender } = openList(index);
+    await waitFor(() => expect(result.current.status.kind).toBe("ready"));
+    const page = result.current.loadMore("same", null);
+    rerender({ ...query, workspaceId: "second" });
+    await waitFor(() =>
+      expect(result.current.groups[0]?.endCursor).toBe("second"),
+    );
+    await act(async () => {
+      pending.resolve({ rows: [], endCursor: "stale", hasMore: false });
+      await page;
+    });
+    expect(result.current.groups[0]).toMatchObject({
+      endCursor: "second",
+      hasMore: true,
+    });
+  });
+  it("keeps a successful refresh when a slower initial read fails", async () => {
+    const index = new FakeIndexApi();
+    const pending = Promise.withResolvers<IssueGroup[]>();
+    vi.spyOn(index, "issueGroups").mockReturnValueOnce(pending.promise);
+    const { result } = openList(index);
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.status.kind).toBe("ready"));
+    await act(async () => {
+      pending.reject(
+        new IndexApiError("NOT_FOUND", "Still indexing", { kind: "workspace" }),
+      );
+      await pending.promise.catch(() => {});
+    });
+    expect(result.current.status.kind).toBe("ready");
+  });
+
+  it("keeps a later refusal when an old successful read completes", async () => {
+    const index = new FakeIndexApi();
+    const pending = Promise.withResolvers<IssueGroup[]>();
+    vi.spyOn(index, "issueGroups")
+      .mockReturnValueOnce(pending.promise)
+      .mockRejectedValueOnce(new IndexApiError("FORBIDDEN", "Refused"));
+    const { result } = openList(index);
+    act(() => result.current.refresh());
+    await waitFor(() => expect(result.current.status.kind).toBe("error"));
+    await act(async () => {
+      pending.resolve([]);
+      await pending.promise;
+    });
+    expect(result.current.status).toEqual({ kind: "error", code: "FORBIDDEN" });
   });
 });

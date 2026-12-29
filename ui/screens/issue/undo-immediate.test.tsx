@@ -3,11 +3,17 @@
 // it works while the write is still on its way; a write that fails drops it.
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { Issue } from "document-models/issue";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueAction, IssueDocument } from "../../lib/workspace.js";
 import { project, signed, issue, workspace } from "../testing/documents.js";
 import { useIssueEdit, type IssueScope } from "./scope.js";
 import { undoStack } from "./undo.js";
+
+const cache = vi.hoisted(() => ({ get: vi.fn<() => Promise<unknown>>() }));
+vi.mock("@powerhousedao/reactor-browser", async (original) => ({
+  ...(await original<Record<string, unknown>>()),
+  useDocumentCache: () => cache,
+}));
 
 beforeEach(() => undoStack.clear());
 afterEach(cleanup);
@@ -110,4 +116,36 @@ describe("an Undo made right after the edit", () => {
     expect(undoStack.top(scope().issue.header.id)).toBeUndefined();
     expect(written).toEqual([]);
   });
+});
+
+describe("a write acknowledged ahead of the visible issue", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    cache.get.mockReset();
+  });
+
+  it.each(["missed", "received", "closed"])(
+    "refreshes the cached revision only when the update was %s",
+    async (mode) => {
+      vi.useFakeTimers();
+      const { scope, release, written } = slowScope();
+      const before = scope();
+      cache.get.mockImplementation(() => Promise.resolve(scope().issue));
+      const hook = renderHook((s: IssueScope) => useIssueEdit(s), {
+        initialProps: before,
+      });
+      await act(async () => {
+        const edit = hook.result.current.edit(lower());
+        release();
+        await edit;
+      });
+      if (mode === "received") hook.rerender(scope());
+      if (mode === "closed") hook.unmount();
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(cache.get).toHaveBeenCalledTimes(mode === "missed" ? 1 : 0);
+      if (mode === "missed")
+        expect(cache.get).toHaveBeenCalledWith(before.issue.header.id, true);
+      expect(written).toHaveLength(1);
+    },
+  );
 });

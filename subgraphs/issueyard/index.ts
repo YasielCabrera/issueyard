@@ -23,9 +23,11 @@ import {
   minimumClientVersion,
   onRosterOperation,
 } from "../../processors/shared/index.js";
+import { workspacesByDrive } from "./drive-graph.js";
+import { DriveIcons } from "./drive-icon.js";
 import * as admin from "./admin.js";
 import {
-  ownedWorkspaceOf,
+  verifiedWorkspace,
   readRosterOperations,
   RosterSync,
   type OwnedWorkspace,
@@ -38,6 +40,7 @@ import { inboxEntries, watchSync } from "./inbox.js";
 import { initiativeEntries } from "./initiatives.js";
 import { widgetEntries } from "./widgets.js";
 import { createAccountEntry, sharingEntries } from "./sharing-entries.js";
+import { restoreReplicas, stopReplicas } from "./replicas.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
 import { noteGitHubActivity } from "../../processors/github-sync/index.js";
 import * as plans from "./plans.js";
@@ -122,12 +125,13 @@ function packageVersion(): string {
 }
 
 /** `serverInfo`, and `publicServerInfo` of the public subgraph. */
-export function serverInfo(trustedTeamMode = false) {
+export function serverInfo(trustedTeamMode = false, database?: object) {
   return {
     version: packageVersion(),
     minimumClientVersion: minimumClientVersion(),
-    appKey: hostIdentity()?.key ?? "",
+    appKey: hostIdentity(database)?.key ?? "",
     trustedTeamMode,
+    primaryDriveScope: true,
     desktopApp: process.env.ISSUEYARD_DESKTOP_SHELL === "1",
   };
 }
@@ -329,8 +333,9 @@ export class IssueyardSubgraph extends Subgraph {
           serverInfo(
             await admin.probeTrustedTeam(
               subgraph.reactorClient,
-              hostIdentity()?.key ?? "",
+              hostIdentity(subgraph.relationalDb)?.key ?? "",
             ),
+            subgraph.relationalDb,
           ),
       }),
       schema.query("githubConflictCounts", {
@@ -347,13 +352,14 @@ export class IssueyardSubgraph extends Subgraph {
           ) as never,
       }),
       schema.subscription("indexChanges", {
-        args: { workspaceId, cursor: ph.String() },
+        args: { workspaceId, cursor: ph.String(), primaryDriveId: ph.PHID() },
         type: ph.ref(ChangeBatch, required),
         subscribe: ({ args, request, subgraph }) =>
           subgraph.changes(
             request,
             args.workspaceId,
             args.cursor ?? null,
+            args.primaryDriveId ?? undefined,
           ) as never,
       }),
       createAccountEntry(schema),
@@ -599,22 +605,36 @@ export class IssueyardSubgraph extends Subgraph {
   }
 
   /** The caller's readable drives of a workspace; NOT_FOUND when they read none. */
-  async scope(request: unknown, workspaceId: string): Promise<reads.Scope> {
+  async scope(
+    request: unknown,
+    workspaceId: string,
+    primaryDriveId = header(request as Request, "x-issueyard-drive-id"),
+    recheck = false,
+  ): Promise<reads.Scope> {
     const caller = callerOf(request as Request);
-    // A Connect client queried the index: GitHub polls every 60 s (08 "Schedule").
-    noteGitHubActivity(workspaceId);
-    return reads.scopeOf(this.index(), workspaceId, caller, async (driveId) => {
-      const filter = await this.indexAccess(request as never, driveId);
-      if (filter.kind !== "none") return filter;
-      // On 6.3.0-dev.17 the readable-documents read model behind
-      // indexAccess never starts, so it serves only ADMINS. The drive's
-      // table row is what roster sync gives a member, and every document
-      // of a workspace drive grants read to every roster (04).
-      const level = await this.documentPermissionService
-        ?.getUserPermission(driveId, caller)
-        .catch(() => null);
-      return level ? { kind: "all" } : filter;
-    });
+    // A Connect client queried the index: GitHub polls every 60 s (08
+    // "Schedule"). The recheck of an open subscription is not a query.
+    if (!recheck) noteGitHubActivity(workspaceId);
+    const scope = await reads.scopeOf(
+      this.index(),
+      workspaceId,
+      caller,
+      async (driveId) => {
+        const filter = await this.indexAccess(request as never, driveId);
+        if (filter.kind !== "none") return filter;
+        // On 6.3.0-dev.17 the readable-documents read model behind
+        // indexAccess never starts, so it serves only ADMINS. The drive's
+        // table row is what roster sync gives a member, and every document
+        // of a workspace drive grants read to every roster (04).
+        const level = await this.documentPermissionService
+          ?.getUserPermission(driveId, caller)
+          .catch(() => null);
+        return level ? { kind: "all" } : filter;
+      },
+      primaryDriveId,
+    );
+    if (primaryDriveId) this.icons?.opened(workspaceId);
+    return scope;
   }
 
   /**
@@ -654,7 +674,7 @@ export class IssueyardSubgraph extends Subgraph {
 
   adminContext(request: unknown): admin.AdminContext {
     const caller = callerOf(request as Request);
-    const host = hostIdentity();
+    const host = hostIdentity(this.relationalDb);
     if (!host)
       fail("NOT_OWNER", "The allocator hasn't started on this Switchboard.");
     const hostHeader = header(request as Request, "host");
@@ -679,13 +699,13 @@ export class IssueyardSubgraph extends Subgraph {
 
   /**
    * `indexChanges`: one batch per wake-up of the index, with the changes after
-   * the cursor that the caller can read. The scope is checked once, when the
-   * subscription starts.
+   * the cursor that the caller can still read. Recheck after each wake-up.
    */
   changes(
     request: unknown,
     workspaceId: string,
     cursor: string | null,
+    primaryDriveId?: string,
   ): AsyncIterableIterator<unknown> {
     // The headers object belongs to the connection: graphql-ws builds it
     // once from the connection's params, and every subscription on that
@@ -700,6 +720,7 @@ export class IssueyardSubgraph extends Subgraph {
       cursor,
       connection,
       control,
+      primaryDriveId,
     );
     // A client's complete calls return() while the generator waits for the
     // next wake-up, and a generator's return() waits for that await to end,
@@ -733,6 +754,7 @@ export class IssueyardSubgraph extends Subgraph {
     cursor: string | null,
     connection: object,
     control: Control,
+    primaryDriveId?: string,
   ) {
     if (openChanges.has(connection))
       fail(
@@ -744,10 +766,16 @@ export class IssueyardSubgraph extends Subgraph {
     control.owned = true;
     const stop = onIndexChanged(() => control.wake?.());
     try {
-      const scope = await this.scope(request, workspaceId);
+      let scope = await this.scope(request, workspaceId, primaryDriveId, true);
       const db = this.index();
       let position = cursor ?? (await reads.newestCursor(db, scope));
-      while (!control.stopped) {
+      const running = () => !control.stopped;
+      // A read can predate the subscription. Acknowledge the exact head we
+      // will resume from, even if nothing else changes. A transport ACK
+      // happens before this scope check and cannot close that gap.
+      if (cursor === null && running())
+        yield { indexChanges: { cursor: position, changes: [], reset: false } };
+      while (running()) {
         const batch = await reads.changesAfter(db, scope, position);
         position = batch.cursor;
         if (batch.reset || batch.changes.length > 0)
@@ -760,6 +788,8 @@ export class IssueyardSubgraph extends Subgraph {
             resolve();
           };
         });
+        if (running())
+          scope = await this.scope(request, workspaceId, primaryDriveId);
       }
     } finally {
       stop();
@@ -769,29 +799,59 @@ export class IssueyardSubgraph extends Subgraph {
     }
   }
 
+  private icons?: DriveIcons;
   private routes: ScopedRouteHandle[] = [];
 
   /** The owner's model upgrades (15 "Upgrades and version skew"), from `onSetup`. */
   upgrades: ModelUpgrades | undefined;
 
-  /** The workspaces whose `switchboard.appKey` is this Switchboard's key. */
-  async ownedWorkspaces(): Promise<OwnedWorkspace[]> {
-    const host = hostIdentity();
+  private nextPass?: Promise<OwnedWorkspace[]>;
+
+  /**
+   * The workspaces whose `switchboard.appKey` is this Switchboard's key. The
+   * roster sync and the model upgrades both ask after one roster operation, so
+   * callers share a pass until it starts to read. A later caller starts a new
+   * one, because its change may have come after the reads.
+   */
+  ownedWorkspaces(): Promise<OwnedWorkspace[]> {
+    return (this.nextPass ??= new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    }).then(() => {
+      this.nextPass = undefined;
+      return this.readOwnedWorkspaces();
+    }));
+  }
+
+  private async readOwnedWorkspaces(): Promise<OwnedWorkspace[]> {
+    const host = hostIdentity(this.relationalDb);
     if (!host) return [];
     const rows = await this.index()
       .selectFrom("workspaces")
       .select(["id", "drive_id"])
       .execute();
     const owned: OwnedWorkspace[] = [];
+    const listed = await workspacesByDrive(this.readClient);
     for (const row of rows) {
-      const document = await this.readClient.get(row.id).catch(() => undefined);
-      const workspace = ownedWorkspaceOf(
-        (document?.state as { global?: Partial<admin.WorkspaceState> })?.global,
-        host,
-        row.id,
-        row.drive_id,
-      );
-      if (workspace) owned.push(workspace);
+      try {
+        const workspace = await verifiedWorkspace(
+          { botRead: this.readClient, index: this.index() },
+          host,
+          row.id,
+          row.drive_id,
+          listed,
+        );
+        if (workspace) {
+          owned.push(workspace);
+          this.icons?.request(workspace.workspaceId, workspace.icon);
+        }
+      } catch (error) {
+        console.warn(
+          "Workspace " +
+            row.id +
+            " is awaiting a consistent drive and roster. Permission changes paused for this drive.",
+          error,
+        );
+      }
     }
     return owned;
   }
@@ -822,7 +882,7 @@ export class IssueyardSubgraph extends Subgraph {
   private startUpgrades(): void {
     this.upgrades ??= new ModelUpgrades({
       store: async () =>
-        hostIdentity() && sharingStarted()
+        hostIdentity(this.relationalDb) && sharingStarted()
           ? upgradeStore({
               botRead: this.readClient,
               write: this.reactorClient.write,
@@ -841,12 +901,65 @@ export class IssueyardSubgraph extends Subgraph {
     this.upgrades.start();
   }
 
+  private replicaSession?: AbortController;
+
+  private startReplicas() {
+    this.replicaSession?.abort();
+    const session = new AbortController();
+    this.replicaSession = session;
+    const restore = async () => {
+      if (session.signal.aborted) return;
+      const identity = hostIdentity(this.relationalDb);
+      if (identity?.address && sharingStarted()) {
+        await restoreReplicas(
+          {
+            host: identity,
+            caller: identity.address.toLowerCase(),
+            url: process.env.ISSUEYARD_HOME_URL ?? "",
+            index: this.index(),
+            botRead: this.readClient,
+            now: () => new Date(),
+          },
+          this,
+          session.signal,
+        );
+      }
+    };
+    const tick = () => {
+      if (session.signal.aborted) return;
+      void restore()
+        .catch(() =>
+          console.warn("Replica recovery is waiting for the local registry."),
+        )
+        .finally(() => {
+          if (!session.signal.aborted) timer = setTimeout(tick, 20000);
+        });
+    };
+    let timer: ReturnType<typeof setTimeout>;
+    session.signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        stopReplicas(this);
+      },
+      { once: true },
+    );
+    tick();
+  }
+
   override onSetup(): Promise<void> {
     assertMinimumClientVersion();
+    this.icons ??= new DriveIcons({
+      botRead: this.readClient,
+      write: this.reactorClient.write,
+      index: () => this.index(),
+      owner: () => hostIdentity(this.relationalDb)?.key,
+    });
     this.startRosterSync();
     this.startUpgrades();
     watchSync(this);
     if (process.env.ISSUEYARD_DESKTOP !== "1") return Promise.resolve();
+    this.startReplicas();
     const allowedOrigin = `http://127.0.0.1:${process.env.ISSUEYARD_CONNECT_PORT}`;
     this.routes.push(
       this.http.post(
@@ -1007,9 +1120,18 @@ export class IssueyardSubgraph extends Subgraph {
     return Promise.resolve();
   }
 
-  override onDisconnect(): Promise<void> {
-    this.upgrades?.stop();
+  override async onDisconnect(): Promise<void> {
+    this.replicaSession?.abort();
+    const closing: Promise<void>[] = [];
+    if (this.icons) closing.push(this.icons.shutdown());
+    this.icons = undefined;
+    if (this.upgrades) closing.push(this.upgrades.shutdown());
+    if (rosterSync && rosterSync.tables === this.documentPermissionService) {
+      rosterSync.unsubscribe();
+      closing.push(rosterSync.job.shutdown());
+      rosterSync = undefined;
+    }
     for (const route of this.routes.splice(0)) route.dispose();
-    return Promise.resolve();
+    await Promise.all(closing);
   }
 }

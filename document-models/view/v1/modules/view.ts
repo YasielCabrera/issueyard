@@ -7,6 +7,15 @@ import {
   trimmedLengthWithin,
 } from "../../../shared/rules.js";
 import { viewModel } from "../definition.js";
+import {
+  AlreadyInitialized,
+  NameInvalid,
+  IconInvalid,
+  FiltersInvalid,
+  DisplayInvalid,
+  NotViewOwner,
+  AlreadyShared,
+} from "../errors.js";
 
 const NAME_MAX = 60;
 const isViewName = (name: string) => trimmedLengthWithin(name, 1, NAME_MAX);
@@ -19,12 +28,6 @@ const isIcon = (icon: string | null | undefined) =>
 /** 06 "Filter schema": a JSON object; unknown keys are dropped on read. */
 const isJsonObject = (text: string | null | undefined) =>
   parseJsonObject(text) !== null;
-
-const NameInvalid = { code: "NAME_INVALID" };
-const IconInvalid = { code: "ICON_INVALID" };
-const FiltersInvalid = { code: "FILTERS_INVALID" };
-const DisplayInvalid = { code: "DISPLAY_INVALID" };
-const NotViewOwner = { code: "NOT_VIEW_OWNER" };
 
 /** 04 and 06: a private view is written by its owner only; a shared view by any writer. */
 const mayWrite = (
@@ -49,13 +52,13 @@ export const viewOperations = viewModel.module("view", {
           at: at(),
         },
       }),
-      errors: {
-        AlreadyInitialized: { code: "ALREADY_INITIALIZED" },
+      errors: [
+        AlreadyInitialized,
         NameInvalid,
         IconInvalid,
         FiltersInvalid,
         DisplayInvalid,
-      },
+      ],
       reduce(state, input, { errors, action }) {
         if (state.name !== "") throw new errors.AlreadyInitialized();
         if (!isViewName(input.name)) throw new errors.NameInvalid();
@@ -81,7 +84,7 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { name: ph.String({ required: true }), at: at() },
       }),
-      errors: { NameInvalid, NotViewOwner },
+      errors: [NameInvalid, NotViewOwner],
       reduce(state, input, { errors, action }) {
         if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         if (!isViewName(input.name)) throw new errors.NameInvalid();
@@ -91,7 +94,7 @@ export const viewOperations = viewModel.module("view", {
 
     setViewIcon: global({
       input: ph.input({ fields: { icon: ph.String(), at: at() } }),
-      errors: { IconInvalid, NotViewOwner },
+      errors: [IconInvalid, NotViewOwner],
       reduce(state, input, { errors, action }) {
         if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         if (!isIcon(input.icon)) throw new errors.IconInvalid();
@@ -103,7 +106,7 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { layout: ph.ref(Layout, { required: true }), at: at() },
       }),
-      errors: { NotViewOwner },
+      errors: [NotViewOwner],
       reduce(state, input, { errors, action }) {
         if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         state.layout = input.layout;
@@ -114,7 +117,7 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { filters: jsonText({ required: true }), at: at() },
       }),
-      errors: { FiltersInvalid, NotViewOwner },
+      errors: [FiltersInvalid, NotViewOwner],
       reduce(state, input, { errors, action }) {
         if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         if (!isJsonObject(input.filters)) throw new errors.FiltersInvalid();
@@ -126,7 +129,7 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { display: jsonText({ required: true }), at: at() },
       }),
-      errors: { DisplayInvalid, NotViewOwner },
+      errors: [DisplayInvalid, NotViewOwner],
       reduce(state, input, { errors, action }) {
         if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         if (!isJsonObject(input.display)) throw new errors.DisplayInvalid();
@@ -138,7 +141,7 @@ export const viewOperations = viewModel.module("view", {
       input: ph.input({
         fields: { position: ph.Float({ required: true }), at: at() },
       }),
-      errors: { NotViewOwner },
+      errors: [NotViewOwner],
       reduce(state, input, { errors, action }) {
         if (!mayWrite(state, action)) throw new errors.NotViewOwner();
         state.position = input.position;
@@ -147,7 +150,7 @@ export const viewOperations = viewModel.module("view", {
 
     shareView: global({
       input: ph.input({ fields: { at: at() } }),
-      errors: { AlreadyShared: { code: "ALREADY_SHARED" }, NotViewOwner },
+      errors: [AlreadyShared, NotViewOwner],
       reduce(state, _input, { errors, action }) {
         if (!state.private) throw new errors.AlreadyShared();
         if (!mayWrite(state, action)) throw new errors.NotViewOwner();

@@ -5,6 +5,8 @@ export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
     globals: true,
+    // Reuse transformed modules on local reruns. CI always starts fresh.
+    fsModuleCache: !process.env.CI,
     // Vetra Code sources kept as reference for packages/plan-anchors.
     // `*.staging.*` reach the GitHub sandbox; only `pnpm test:staging`
     // (the nightly job) runs them, so CI's other jobs never reach the network.

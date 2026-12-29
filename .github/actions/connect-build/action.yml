@@ -7,11 +7,8 @@ inputs:
 runs:
   using: composite
   steps:
-    # Every tracked file but the tests and docs, which no build input imports,
-    # and the script that runs the build. About 40% of commits leave
-    # all of them alone. The Node major, not the patch release: runner images
-    # differ in the patch (24.22.3 and 24.23.0 in one run), which doesn't
-    # change the bundle.
+    # The stack script runs the build and lives in an otherwise excluded path.
+    # Key on the Node major so runners on different patches can share a build.
     - id: inputs
       shell: bash
       run: |

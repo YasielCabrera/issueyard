@@ -25,7 +25,7 @@ import { INITIATIVES_OPERATIONS } from "../../ui/screens/initiatives/operations.
 
 function contractSchema() {
   const read = readSubgraphProtocol(IssueyardSubgraph);
-  if (read.kind !== "code-first") throw new Error(`${read.kind} subgraph`);
+  if (read.kind !== "supported") throw new Error(`${read.kind} subgraph`);
   const { definition, diagnostics } = read.protocol.describe();
   if (!definition) throw new Error(JSON.stringify(diagnostics));
   const sdl = parse(print(projectSubgraphGraphQL(definition) as DocumentNode));
@@ -115,6 +115,63 @@ describe("the index API client", () => {
     const failure = api.createWorkspace({ name: "Acme", slug: "acme" });
     await expect(failure).rejects.toBeInstanceOf(IndexApiError);
     await expect(failure).rejects.toMatchObject({ code: "SLUG_TAKEN" });
+  });
+
+  it("asks a Switchboard from before several drives without the arguments it doesn't know", async () => {
+    // The schema of 1.0.17 for the three operations that changed.
+    const old = buildASTSchema(
+      parse(`
+        scalar PHID scalar OID scalar URL
+        type Membership { id: OID workspaceId: PHID driveId: PHID ownerUrl: URL slug: String name: String joinedAt: String leftAt: String }
+        type Account { address: String displayName: String homeUrl: URL driveId: PHID documentId: PHID createdAt: String memberships: [Membership] }
+        type Status { state: String slug: String name: String }
+        type Created { workspaceId: PHID driveId: PHID slug: String }
+        input CreateWorkspaceInput { name: String! slug: String! }
+        type Query { membershipStatus(workspaceId: PHID!): Status }
+        type Mutation {
+          removeMembership(workspaceId: PHID!): Account
+          createWorkspace(input: CreateWorkspaceInput!): Created
+        }`),
+    );
+    const answered: Record<string, unknown>[] = [];
+    const api = graphqlIndexApi({
+      origin: "http://x",
+      token: async () => "t",
+      fetch: async (_url, init) => {
+        const { query, variables } = JSON.parse(init!.body as string) as {
+          query: string;
+          variables: Record<string, unknown>;
+        };
+        const invalid = validate(old, parse(query)).map((e) => e.message);
+        const extra = (variables.input as { requestId?: string } | undefined)
+          ?.requestId;
+        if (extra)
+          invalid.push(
+            'Variable "$input" got invalid value; Field "requestId" is not defined by type "CreateWorkspaceInput".',
+          );
+        if (invalid.length)
+          return Response.json(
+            { errors: invalid.map((message) => ({ message })) },
+            { status: 400 },
+          );
+        answered.push(variables);
+        const field = /\{ (\w+)/.exec(query)![1];
+        return Response.json({ data: { [field]: { state: "MEMBER" } } });
+      },
+    });
+    await api.membershipStatus({ workspaceId: "w", driveId: "d" });
+    await api.removeMembership({
+      workspaceId: "w",
+      driveId: "d",
+      membershipId: "m",
+      ownerUrl: "https://x",
+    });
+    await api.createWorkspace({ requestId: "r", name: "Acme", slug: "acme" });
+    expect(answered).toEqual([
+      { workspaceId: "w" },
+      { workspaceId: "w" },
+      { input: { name: "Acme", slug: "acme" } },
+    ]);
   });
 
   describe("acceptInvite against owners of every version", () => {
@@ -282,7 +339,96 @@ function statusFetch(cursors: string[]) {
 }
 
 describe("the change feed", () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("rechecks a browser list if an offline edit reached the index before the first poll", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", undefined);
+    const api = graphqlIndexApi({
+      origin: "https://team.example",
+      token: () => Promise.resolve("tok"),
+      refreshOnSubscribe: true,
+      fetch: statusFetch(["15", "15", "15"]).fetchFn,
+    });
+    const batches: ChangeBatch[] = [];
+    const stop = api.watchChanges({ workspaceId: "workspace-1" }, (batch) =>
+      batches.push(batch),
+    );
+    await vi.advanceTimersByTimeAsync(9000);
+    stop();
+    expect(batches).toEqual([{ cursor: "15", changes: [], reset: true }]);
+  });
+
+  it("refreshes on the first successful poll after a failed read even if the drive is quiet", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("WebSocket", undefined);
+    const { fetchFn } = statusFetch(["last", "last"]);
+    const api = graphqlIndexApi({
+      origin: "http://127.0.0.1:4001",
+      token: () => Promise.resolve("tok"),
+      fetch: vi.fn(fetchFn).mockResolvedValueOnce(
+        Response.json({
+          errors: [
+            {
+              message: "Still indexing",
+              extensions: { code: "NOT_FOUND", kind: "workspace" },
+            },
+          ],
+        }),
+      ),
+    });
+    const batches: ChangeBatch[] = [];
+    const stop = api.watchChanges({ workspaceId: "workspace-1" }, (b) =>
+      batches.push(b),
+    );
+    await vi.advanceTimersByTimeAsync(3000);
+    stop();
+    expect(batches).toEqual([{ cursor: "last", changes: [], reset: true }]);
+  });
+
+  it("rechecks after reconnecting when a subscription failed before its first cursor", async () => {
+    vi.useFakeTimers();
+    const sockets: Socket[] = [];
+    class Socket {
+      constructor() {
+        sockets.push(this);
+      }
+      send() {}
+      close() {
+        this.onclose?.();
+      }
+      onclose?: () => void;
+      onmessage?: (event: { data: string }) => void;
+      receive(type: string) {
+        this.onmessage?.({ data: JSON.stringify({ type }) });
+      }
+    }
+    vi.stubGlobal("WebSocket", Socket);
+    const api = graphqlIndexApi({
+      origin: "https://team.example",
+      token: () => Promise.resolve("tok"),
+      fetch: statusFetch([]).fetchFn,
+    });
+    const batches: ChangeBatch[] = [];
+    const stop = api.watchChanges({ workspaceId: "workspace-1" }, (b) =>
+      batches.push(b),
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    sockets[0].receive("connection_ack");
+    expect(batches).toEqual([]);
+    sockets[0].receive("error");
+    expect(batches).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    sockets[1].receive("connection_ack");
+    stop();
+    expect(batches).toEqual([
+      { cursor: "", changes: [], reset: true },
+      { cursor: "", changes: [], reset: true },
+    ]);
+  });
 
   // AC 06-38
   it("falls back to polling indexStatus every second locally and reports a new cursor as a reset", async () => {

@@ -65,6 +65,7 @@ describe.skipIf(!topologyEnabled)("desktop replicas", () => {
               ? found
               : undefined;
           },
+          REPLICATION_MS,
         );
         expect(rows).toHaveLength(14);
 

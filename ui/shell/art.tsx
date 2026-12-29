@@ -153,10 +153,17 @@ export function Scenery(props: {
  */
 export function SceneryPage(props: {
   banner?: ReactNode;
+  contained?: boolean;
   children: ReactNode;
 }) {
+  const Page = props.contained ? "div" : "main";
   return (
-    <main className="relative flex min-h-svh flex-col bg-background text-foreground">
+    <Page
+      className={cn(
+        "relative flex flex-col bg-background text-foreground",
+        props.contained ? "min-h-full" : "min-h-svh",
+      )}
+    >
       <Scenery
         priority
         className="absolute inset-x-0 top-0 h-[42svh] w-full [mask-image:linear-gradient(to_bottom,#000_50%,transparent)] min-[700px]:h-full min-[700px]:[mask-image:none]"
@@ -171,7 +178,7 @@ export function SceneryPage(props: {
           <div className="relative">{props.children}</div>
         </div>
       </div>
-    </main>
+    </Page>
   );
 }
 

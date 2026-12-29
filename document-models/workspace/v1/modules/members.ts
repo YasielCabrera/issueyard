@@ -2,6 +2,7 @@ import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import { normalizeAddress, sameAddress } from "../../../shared/rules.js";
 import { MemberProfileInput, workspaceModel } from "../definition.js";
+import { HandleInvalid, DuplicateHandle, MemberNotFound } from "../errors.js";
 
 /** 03 "Workspace": `^[a-z0-9][a-z0-9-]{0,38}$`, unique per workspace. */
 const isHandle = (handle: string) => /^[a-z0-9][a-z0-9-]{0,38}$/.test(handle);
@@ -15,10 +16,7 @@ export const workspaceMembers = workspaceModel.module("members", {
           at: at(),
         },
       }),
-      errors: {
-        HandleInvalid: { code: "HANDLE_INVALID" },
-        DuplicateHandle: { code: "DUPLICATE_HANDLE" },
-      },
+      errors: [HandleInvalid, DuplicateHandle],
       reduce(state, input, { errors }) {
         const { profile } = input;
         if (!isHandle(profile.handle)) throw new errors.HandleInvalid();
@@ -54,7 +52,7 @@ export const workspaceMembers = workspaceModel.module("members", {
           at: at(),
         },
       }),
-      errors: { MemberNotFound: { code: "MEMBER_NOT_FOUND" } },
+      errors: [MemberNotFound],
       reduce(state, input, { errors }) {
         const index = state.members.findIndex((m) =>
           sameAddress(m.address, input.address),

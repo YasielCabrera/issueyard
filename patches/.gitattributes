@@ -1,0 +1,3 @@
+# pnpm hashes patch bytes. A unified diff prefixes context (even blank
+# lines or tab-indented source) with a required space.
+*.patch text eol=lf whitespace=-blank-at-eol,-space-before-tab

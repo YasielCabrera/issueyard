@@ -65,6 +65,7 @@ export type Tracker = {
     projectId: string,
     title: string,
     actions?: Action[],
+    initialStatusId?: string,
   ): Promise<string>;
   /** The bot writes the address into a roster and gives it a profile. */
   addMember(
@@ -80,6 +81,8 @@ export type TrackerOptions = {
   admins?: string[];
   plugins?: Record<string, HostPlugin>;
   auth?: TestSwitchboardOptions["auth"];
+  port?: number;
+  postgres?: TestSwitchboardOptions["postgres"];
   dataDir?: string;
   keepData?: boolean;
   /** Replaces entries of the project's own package, such as the seeded ones. */
@@ -132,6 +135,8 @@ export async function startTracker(
     ...(options.keypairPath ? { keypairPath: options.keypairPath } : {}),
     ...(options.plugins ? { plugins: options.plugins } : {}),
     ...(options.dataDir ? { dataDir: options.dataDir } : {}),
+    ...(options.port && { port: options.port }),
+    ...(options.postgres && { postgres: options.postgres }),
     ...(options.keepData ? { keepData: true } : {}),
   });
   const identities = new Map<string, Promise<TestIdentity>>();
@@ -217,7 +222,13 @@ export async function startTracker(
       if (!created.data) failed("createProject", created);
       return created.data.createProject.projectId;
     },
-    async createIssue(workspace, projectId, title, actions = []) {
+    async createIssue(
+      workspace,
+      projectId,
+      title,
+      actions = [],
+      initialStatusId,
+    ) {
       const project = await switchboard.client.read.get(projectId);
       const todo = (
         project.state as unknown as {
@@ -241,7 +252,7 @@ export async function startTracker(
           title,
           description: "",
           revisionId: generateId(),
-          statusId: todo.id,
+          statusId: initialStatusId ?? todo.id,
           sortKey: `a${Date.now().toString(36)}`,
           priority: "NONE",
           source: "NATIVE",

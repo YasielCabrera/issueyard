@@ -7,7 +7,10 @@ export const checkMembershipStatus: StartTask = async (context) => {
   for (const membership of context.memberships) {
     const status = await context
       .apiFor(membership.ownerUrl)
-      .membershipStatus({ workspaceId: membership.workspaceId })
+      .membershipStatus({
+        workspaceId: membership.workspaceId,
+        driveId: membership.driveId,
+      })
       .catch(() => undefined);
     if (status?.state !== "REMOVED" && status?.state !== "DELETED") continue;
     toast(
@@ -18,11 +21,15 @@ export const checkMembershipStatus: StartTask = async (context) => {
         { name: membership.name },
       ),
     );
-    await context.api
-      .removeMembership({ workspaceId: membership.workspaceId })
-      .catch(() => undefined);
-    await context.api
-      .detachReplica({ driveId: membership.driveId })
-      .catch(() => undefined);
+    if (context.current && !context.current()) return;
+    const { workspaceId, driveId, ownerUrl, id: membershipId } = membership;
+    const removed = await context.api
+      .removeMembership({ workspaceId, driveId, ownerUrl, membershipId })
+      .then(
+        () => true,
+        () => false,
+      );
+    if (!removed || (context.current && !context.current())) continue;
+    await context.local?.detachReplica({ driveId }).catch(() => undefined);
   }
 };

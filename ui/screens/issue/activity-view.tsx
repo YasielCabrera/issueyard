@@ -28,7 +28,7 @@ import { CommentComposer, CommentThread } from "./comments.js";
 import { usePlanRead } from "../plan/index-reads.js";
 import { planTimelineEntries } from "../plan/timeline.js";
 import { linkText } from "./link-input.js";
-import { journal, matchFailures } from "./journal.js";
+import { useJournal, matchFailures } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
 import { PRIORITY_LABEL, personName } from "./properties.js";
 import type { useIssueEdit } from "./scope.js";
@@ -50,10 +50,11 @@ export function useIssueOperations(issueId: string): Operation[] {
 
 /** Matches the issue's stored failures against the journal (05 "Changes that didn't apply"). */
 export function useFailureMatching(operations: readonly Operation[]) {
+  const journal = useJournal();
   useEffect(() => {
-    for (const { actionId, code } of matchFailures(operations))
+    for (const { actionId, code } of matchFailures(operations, journal))
       journal.fail(actionId, code);
-  }, [operations]);
+  }, [operations, journal]);
 }
 
 export function namesFor(scope: IssueScope, now: Date): Names {

@@ -2,14 +2,12 @@
 // live with the screen: a lane writes its documents in its own
 // `operations.ts` (validated by tests/ui/index-api.test.ts) and a typed
 // client over `useIndexGraphql()`. Errors map as in `graphqlIndexApi`.
-import {
-  ambientRenownTokenProvider,
-  useDefaultDrivesUrl,
-} from "@powerhousedao/reactor-browser";
+import { useDriveSession } from "./drive-context.js";
+import { ownerToken } from "./owner-authorization.js";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { clientVersionHeaders } from "./client-gate.js";
 import { IndexApiError, refuseWhenOutdated } from "./index-api.js";
-import { switchboardOrigin } from "./use-index-api.js";
+import { useServiceOrigin } from "./use-index-api.js";
 
 /** Sends one operation and returns its `data` object. */
 export type IndexGraphql = <T>(
@@ -24,6 +22,7 @@ type GraphQLResponse = {
 
 export function indexGraphql(options: {
   origin: string;
+  primaryDriveId?: string;
   token: () => Promise<string | undefined>;
   fetch?: typeof fetch;
 }): IndexGraphql {
@@ -38,9 +37,13 @@ export function indexGraphql(options: {
     try {
       response = await fetchFn(`${options.origin}/graphql/issueyard`, {
         method: "POST",
+        redirect: "error",
         headers: {
           "content-type": "application/json",
           ...clientVersionHeaders,
+          ...(options.primaryDriveId
+            ? { "x-issueyard-drive-id": options.primaryDriveId }
+            : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ query, variables }),
@@ -85,13 +88,14 @@ export function IndexGraphqlProvider(props: {
 /** The transport for the Switchboard Connect talks to, or undefined while it has none. */
 export function useIndexGraphql(): IndexGraphql | undefined {
   const provided = useContext(IndexGraphqlContext);
-  const origin = switchboardOrigin(useDefaultDrivesUrl());
+  const origin = useServiceOrigin();
+  const primaryDriveId = useDriveSession()?.owner.driveId;
   return useMemo(
     () =>
       provided ??
       (origin
-        ? indexGraphql({ origin, token: ambientRenownTokenProvider })
+        ? indexGraphql({ origin, primaryDriveId, token: ownerToken(origin) })
         : undefined),
-    [provided, origin],
+    [provided, origin, primaryDriveId],
   );
 }

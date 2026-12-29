@@ -272,7 +272,12 @@ describe("the desktop restore", () => {
       const moved = !/^(run|logs)\/|last-backup|secrets/.test(file);
       expect(kept[file], file).toBe(moved ? sum : undefined);
     }
-    expect(await rowsOf(path.join(before, ".ph", "reactor-storage"))).toEqual([
+    // Opening a PGlite store writes a checkpoint, even for a read.
+    const inspection = path.join(root, "inspection");
+    cpSync(path.join(before, ".ph", "reactor-storage"), inspection, {
+      recursive: true,
+    });
+    expect(await rowsOf(inspection)).toEqual([
       { id: 1, body: "in the backup" },
       { id: 2, body: "made after it" },
     ]);
@@ -289,6 +294,36 @@ describe("the desktop restore", () => {
     });
     expectSettled();
   }, 30_000);
+
+  it("rejects same-size corruption before touching live data, while reading old format-one backups", () => {
+    fakePhDir(phDir, { label: "safe" });
+    const made = makeBackup({
+      phDir,
+      destination: root,
+      now: NOW,
+      version: "1.0.0",
+      storesVersion: "1.0.0",
+    });
+    const args = { source: made.path, phDir, running: "1.0.0", owner: OWNER };
+    const prior = fingerprint(phDir);
+    for (const check of [routeCheck, checkBackup])
+      expect(check(args).ok).toBe(true);
+    const file = path.join(made.path, ".ph", "attachments/v1/ab/abcd");
+    writeFileSync(file, "bytes lost");
+    for (const check of [routeCheck, checkBackup])
+      expect(check(args)).toMatchObject({
+        ok: false,
+        code: "BACKUP_INCOMPLETE",
+      });
+    expect(fingerprint(phDir)).toEqual(prior);
+    writeFileSync(file, "bytes safe");
+    const record = path.join(made.path, "backup.json");
+    const manifest = JSON.parse(readFileSync(record, "utf8"));
+    delete manifest.sha256;
+    writeFileSync(record, JSON.stringify(manifest));
+    for (const check of [routeCheck, checkBackup])
+      expect(check(args).ok).toBe(true);
+  });
 
   // AC 15-27
   // The two matrices copy the data folder about 50 times. Alone they take

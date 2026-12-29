@@ -112,7 +112,7 @@ describe("changing home", () => {
   });
 
   it("reconciles the new registry with what the owners answer", async () => {
-    // The export lists ws-1 and ws-2; the owner has dropped ws-2 and added ws-3.
+    owner.membersFake.statuses.set("ws-2", { state: "REMOVED" });
     owner.membersFake.myMemberships = () => [answer(1), answer(3)];
     await run([registry(1), registry(2)]);
     const added = next.calls.filter((c) => c.method === "addMembership");
@@ -123,7 +123,7 @@ describe("changing home", () => {
       next.calls
         .filter((c) => c.method === "removeMembership")
         .map((c) => c.input),
-    ).toEqual([{ workspaceId: "ws-2" }]);
+    ).toEqual([{ workspaceId: "ws-2", driveId: "drive-2", ownerUrl: OWNER }]);
   });
 
   it("keeps the registry entries of an owner that doesn't answer, and names it", async () => {

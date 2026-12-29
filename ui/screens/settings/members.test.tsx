@@ -442,7 +442,7 @@ describe("start-up membership check", () => {
     apiFor: () => api,
     devices: [],
     homeUrl: null,
-    local: undefined,
+    local: api,
     localOrigin: undefined,
     memberships: [
       {
@@ -469,6 +469,17 @@ describe("start-up membership check", () => {
   // AC 04-13
   it("tells a removed member, leaves the home's registry and detaches the replica", async () => {
     const api = new FakeIndexApi();
+    api.homeFake.importAccount({
+      memberships: context(api).memberships.map(
+        ({ workspaceId, driveId, ownerUrl, slug, name }) => ({
+          workspaceId,
+          driveId,
+          ownerUrl,
+          slug,
+          name,
+        }),
+      ),
+    });
     api.membersFake.statuses.set("ws-gone", { state: "REMOVED" });
     api.membersFake.statuses.set("ws-kept", {
       state: "MEMBER",
@@ -486,9 +497,26 @@ describe("start-up membership check", () => {
           call.method !== "membershipStatus",
       ),
     ).toEqual([
-      { method: "removeMembership", input: { workspaceId: "ws-gone" } },
+      {
+        method: "removeMembership",
+        input: {
+          workspaceId: "ws-gone",
+          driveId: "drive-gone",
+          membershipId: "m1",
+          ownerUrl: "https://home.example",
+        },
+      },
       { method: "detachReplica", input: { driveId: "drive-gone" } },
     ]);
+  });
+
+  it("keeps the local replica if the account write fails", async () => {
+    const api = new FakeIndexApi();
+    api.membersFake.statuses.set("ws-gone", { state: "REMOVED" });
+    await checkMembershipStatus(context(api));
+    expect(api.calls.some((call) => call.method === "detachReplica")).toBe(
+      false,
+    );
   });
 
   // AC 04-13

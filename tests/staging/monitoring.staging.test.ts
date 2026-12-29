@@ -348,12 +348,29 @@ describe.skipIf(!stagingEnabled || !operatorCompose())(
     it(
       "alerts when a workspace names a bot key other than this Switchboard's",
       async () => {
-        const row = await psql(
-          "readmodel",
-          `select id || '|' || bot_app_key from workspaces limit 1`,
+        // This suite also runs on a fresh rehearsal with no prior deployment
+        // tests. Only alter a disposable workspace created by this test.
+        const owner = world.caller("allowed");
+        await world.index(owner, "mutation { createAccount { address } }");
+        const slug = `monitor-${Date.now().toString(36)}`;
+        const created = await world.index<{
+          createWorkspace: { workspaceId: string };
+        }>(
+          owner,
+          "mutation ($slug: String!) { createWorkspace(input: { name: $slug, slug: $slug }) { workspaceId } }",
+          { slug },
         );
-        expect(row, "a workspace").not.toBe("");
-        const [id, key] = row.split("|");
+        expect(created.errors).toEqual([]);
+        const id = created.data!.createWorkspace.workspaceId;
+        const key = await eventually(
+          "the test workspace's own bot key",
+          () =>
+            psql(
+              "readmodel",
+              `select bot_app_key from workspaces where id = '${id}'`,
+            ),
+          60000,
+        );
         await provokes(
           "bot-key-mismatch",
           "readmodel",

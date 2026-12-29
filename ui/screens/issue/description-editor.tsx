@@ -17,7 +17,7 @@ import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf } from "../../lib/errors.js";
 import type { IssueAction, IssueDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { journal } from "./journal.js";
+import { useJournal } from "./journal.js";
 import { useIssueFocus } from "./focus.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
 import {
@@ -56,6 +56,7 @@ export function DescriptionEditor(props: {
   /** What the Attachments section's "Add to description" calls. */
   handle?: Ref<DescriptionHandle>;
 }) {
+  const journal = useJournal();
   const clock = props.clock ?? systemClock;
   const remote = props.issue.state.global;
   const candidates = [
@@ -163,7 +164,7 @@ export function DescriptionEditor(props: {
       await run;
       saving.current = null;
     },
-    [clock, dispatch, report, issueId],
+    [clock, dispatch, report, issueId, journal],
   );
 
   // A remote change: replace clean text, or raise the banner over unsaved text.

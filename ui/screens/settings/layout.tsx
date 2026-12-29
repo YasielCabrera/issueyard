@@ -222,7 +222,9 @@ export function SettingsRow(props: {
           {props.label}
         </label>
         {props.description && (
-          <p className="text-xs text-muted-foreground">{props.description}</p>
+          <p className="text-xs wrap-anywhere text-muted-foreground">
+            {props.description}
+          </p>
         )}
       </div>
       {props.stacked ? (

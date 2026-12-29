@@ -1,16 +1,20 @@
 import {
   chmodSync,
+  closeSync,
   existsSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   statfsSync,
   statSync,
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { compareVersions } from "../../packages/agent-client/src/version.js";
 import { installOwner } from "./bootstrap-claim.js";
 import { BACKUP_ITEMS, PLACES_FILE } from "./desktop-backup.js";
@@ -119,6 +123,7 @@ type Manifest = {
   bytes?: unknown;
   files?: unknown;
   items?: unknown;
+  sha256?: Record<string, string>;
 };
 
 function readJson<T>(file: string): T | null {
@@ -129,12 +134,37 @@ function readJson<T>(file: string): T | null {
   }
 }
 
-function count(target: string): { files: number; bytes: number } {
+// A single store segment or attachment may be bigger than a Node buffer.
+function digest(target: string, size: number) {
+  const hash = createHash("sha256");
+  const buffer = Buffer.allocUnsafe(Math.min(size, 1024 * 1024));
+  const file = openSync(target, "r");
+  try {
+    let bytes;
+    while ((bytes = readSync(file, buffer)) > 0)
+      hash.update(buffer.subarray(0, bytes));
+    return hash.digest("hex");
+  } finally {
+    closeSync(file);
+  }
+}
+
+function count(
+  target: string,
+  root: string,
+  digests?: Record<string, string>,
+): { files: number; bytes: number } {
   const stat = lstatSync(target);
+  if (stat.isSymbolicLink()) throw new Error("Unexpected link");
+  if (!stat.isDirectory() && digests !== undefined) {
+    const file = path.relative(root, target).split(path.sep).join("/");
+    if (!stat.isFile() || digests[file] !== digest(target, stat.size))
+      throw new Error("Backup mismatch");
+  }
   if (!stat.isDirectory()) return { files: 1, bytes: stat.size };
   const total = { files: 0, bytes: 0 };
   for (const name of readdirSync(target)) {
-    const inner = count(path.join(target, name));
+    const inner = count(path.join(target, name), root, digests);
     total.files += inner.files;
     total.bytes += inner.bytes;
   }
@@ -208,11 +238,24 @@ export function checkBackup(input: {
   const total = quick
     ? { files: Number(manifest.files), bytes: Number(manifest.bytes) }
     : { files: 0, bytes: 0 };
-  for (const item of quick ? [] : BACKUP_ITEMS) {
-    if (!existsSync(path.join(copy, item))) continue;
-    const inner = count(path.join(copy, item));
-    total.files += inner.files;
-    total.bytes += inner.bytes;
+  try {
+    if (
+      !quick &&
+      manifest.sha256 !== undefined &&
+      Object.keys(manifest.sha256).length !== manifest.files
+    )
+      return refuse(
+        "BACKUP_INCOMPLETE",
+        "The backup file checksums do not match.",
+      );
+    for (const item of quick ? [] : BACKUP_ITEMS) {
+      if (!existsSync(path.join(copy, item))) continue;
+      const inner = count(path.join(copy, item), copy, manifest.sha256);
+      total.files += inner.files;
+      total.bytes += inner.bytes;
+    }
+  } catch {
+    return refuse("BACKUP_INCOMPLETE", "A backup file could not be verified.");
   }
   if (total.files !== manifest.files || total.bytes !== manifest.bytes)
     return refuse(

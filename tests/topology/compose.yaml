@@ -29,6 +29,7 @@ x-hosted-env: &hosted-env
   <<: *env
   PH_USER_DATA_DIR: /data
   PUBLIC_URL: https://home.test
+  ISSUEYARD_HOME_URL: https://home.test
   PH_SWITCHBOARD_PUBLIC_URL: https://home.test
   LOG_LEVEL: info
   PH_REACTOR_DATABASE_URL: postgres://topology:topology@postgres:5432/reactor
@@ -57,6 +58,10 @@ services:
       - bash
       - -ec
       - |
+        if [ "$$(uname -m)" = aarch64 ] && ! command -v g++ >/dev/null; then
+          apt-get update -qq
+          apt-get install -y --no-install-recommends make g++
+        fi
         npm install --global --silent pnpm@$$PNPM_VERSION
         pnpm install --frozen-lockfile
         node tests/desktop/stack.ts --build-only

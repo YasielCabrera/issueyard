@@ -1,3 +1,8 @@
+import { useDriveSession } from "../../lib/drive-context.js";
+import { draftKey } from "../../embedded/draft.js";
+import { browserProfile, organizationKey } from "../../lib/browser-profile.js";
+import { useCommentDraft } from "../../lib/comment-draft.js";
+import { driveText } from "../../strings/drive.js";
 import { useUnposted } from "./github-line.js";
 import { Issue } from "document-models/issue";
 import { Bot, Lock, MoreHorizontal, SmilePlus } from "lucide-react";
@@ -473,53 +478,66 @@ function Composer(props: {
   );
 }
 
-const draftKey = (issueId: string) => `issueyard:comment-draft:${issueId}`;
-
 /** The composer under the timeline: an unsent draft per issue, the Internal switch. */
 export function CommentComposer(props: { scope: IssueScope; edit: Edit }) {
-  const { scope, edit } = props;
+  const { issue, workspace, driveId } = props.scope;
+  const owner = workspace.state.global.switchboard;
+  const storageKey = useDriveSession()
+    ? draftKey(props.scope, issue.header.id, "comment")
+    : organizationKey(
+        `issueyard:comment-draft:${issue.header.id}`,
+        workspace.header.id,
+        driveId,
+        JSON.stringify([owner.url, owner.appKey]),
+      );
+  if (!permissions(props.scope).comment) return null;
+  return <DraftComposer key={storageKey} {...props} storageKey={storageKey} />;
+}
+
+function DraftComposer({
+  scope,
+  edit,
+  storageKey,
+}: {
+  scope: IssueScope;
+  edit: Edit;
+  storageKey: string;
+}) {
   const issueId = scope.issue.header.id;
-  const [internal, setInternal] = useState(false);
+  const comment = useCommentDraft(
+    storageKey,
+    scope.issue.state.global.comments,
+    !browserProfile(),
+  );
   const candidates = [
     ...useMentionCandidates(scope.issue.state.global.projectId),
     ...attachmentCandidates(issueId, scope.issue.state.global.attachments),
   ];
-  const [body, setBody] = useState(() => {
-    try {
-      return localStorage.getItem(draftKey(issueId)) ?? "";
-    } catch {
-      return "";
-    }
-  });
-  const keep = (value: string) => {
-    setBody(value);
-    try {
-      if (value) localStorage.setItem(draftKey(issueId), value);
-      else localStorage.removeItem(draftKey(issueId));
-    } catch {
-      // Without storage the draft lasts as long as the page.
-    }
-  };
-  if (!permissions(scope).comment) return null;
   const send = () => {
-    if (!body.trim()) return;
-    void edit
-      .edit(
-        Issue.actions.addComment({ id: newId(), body, internal, at: at() }),
-        { undoable: false },
-      )
-      .then(() => keep(""));
+    void comment.send((input) =>
+      edit
+        .edit(Issue.actions.addComment({ ...input, at: at() }), {
+          undoable: false,
+        })
+        .then(
+          () => true,
+          () => false,
+        ),
+    );
   };
   return (
     <div className="flex flex-col gap-2">
+      {comment.temporary && (
+        <p role="alert">{driveText("drive.draft.temporary")}</p>
+      )}
       <MentionTextarea
         aria-label={t("issue.comment.label")}
         placeholder={t("issue.comment.placeholder")}
-        value={body}
+        value={comment.body}
         maxLength={20_000}
         candidates={candidates}
         className="field-sizing-content min-h-20 w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        onText={keep}
+        onText={comment.setBody}
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
             e.preventDefault();
@@ -533,8 +551,8 @@ export function CommentComposer(props: { scope: IssueScope; edit: Edit }) {
           title={t("issue.comment.internalHint")}
         >
           <Switch
-            checked={internal}
-            onCheckedChange={setInternal}
+            checked={comment.internal}
+            onCheckedChange={comment.setInternal}
             aria-label={t("issue.comment.internal")}
           />
           <Lock aria-hidden className="size-3" />
@@ -544,7 +562,7 @@ export function CommentComposer(props: { scope: IssueScope; edit: Edit }) {
           size="sm"
           variant="secondary"
           className="ms-auto"
-          disabled={!body.trim()}
+          disabled={comment.sending || !comment.body.trim()}
           onClick={send}
         >
           {t("issue.comment.send")}

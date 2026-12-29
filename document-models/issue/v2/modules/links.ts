@@ -2,6 +2,7 @@ import { ph } from "document-model";
 import { LinkKind, LinkSource, at } from "../../../shared/types.js";
 import { actorOf } from "../../../shared/rules.js";
 import { issueModel } from "../definition.js";
+import { LinkTombstoned, InvalidInput } from "../errors.js";
 
 const host = "[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?";
 const owner = "[a-z0-9](?:[a-z0-9-]*[a-z0-9])?";
@@ -34,10 +35,7 @@ export const issueLinks = issueModel.module("links", {
           at: at(),
         },
       }),
-      errors: {
-        LinkTombstoned: { code: "LINK_TOMBSTONED" },
-        InvalidInput: { code: "INVALID_INPUT" },
-      },
+      errors: [LinkTombstoned, InvalidInput],
       reduce(state, input, { errors, action }) {
         if (!isNormalKey(input.kind, input.key)) {
           throw new errors.InvalidInput();

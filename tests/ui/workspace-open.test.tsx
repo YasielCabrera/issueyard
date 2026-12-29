@@ -84,6 +84,15 @@ vi.mock("@powerhousedao/reactor-browser", async (importOriginal) => {
   const client = {
     find: () => Promise.resolve({ results: harness.accounts }),
     subscribe: () => () => undefined,
+    getIncomingRelationshipEdges: (id: string) =>
+      Promise.resolve({
+        results: [
+          {
+            sourceId: id === "ws-gamma" ? "drive-3" : "drive-1",
+            relationshipType: "child",
+          },
+        ],
+      }),
     getOutgoingRelationshipEdges: (driveId: string) =>
       Promise.resolve(edges(driveId)),
     get: () => Promise.reject(new Error("unused")),
@@ -91,11 +100,16 @@ vi.mock("@powerhousedao/reactor-browser", async (importOriginal) => {
   const lists = new Map<string, unknown[]>();
   const drives = [{ header: { id: "drive-1" } }];
   const user = { address: alice };
+  const cache = {
+    getBatch: (ids: string[]) =>
+      Promise.resolve(ids.map((id) => docs.get(id)).filter(Boolean)),
+    get: (id: string) => Promise.resolve(docs.get(id)),
+  };
   return {
     ...original,
     useReactorClient: () => client,
     getFullReactorClient: () => client,
-    useGetDocuments: () => () => Promise.resolve([]),
+    useDocumentCache: () => cache,
     useDrives: () => drives,
     useUser: () => user,
     useRenownAuth: () => user,

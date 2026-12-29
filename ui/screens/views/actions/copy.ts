@@ -1,5 +1,6 @@
 // The Copy actions of 05 "Copy actions" that lists offer, shared by the
 // context menu and the palette.
+import { publicLink, type DriveSession } from "../../../lib/drive-context.js";
 import { toast } from "sonner";
 import type { IssueRow } from "../../../lib/index-api.js";
 import { t } from "../../../strings/index.js";
@@ -12,6 +13,7 @@ export function copyText(
   kind: CopyKind,
   rows: readonly IssueRow[],
   data: ViewsWorkspace,
+  drive?: Pick<DriveSession, "href">,
 ): string {
   const row = rows[0];
   const key = issueKey(row, data);
@@ -19,7 +21,10 @@ export function copyText(
     case "id":
       return rows.map((r) => issueKey(r, data)).join(", ");
     case "link":
-      return `${window.location.origin}/${data.slug}/issue/${key}`;
+      return publicLink(
+        `/${data.slug}/issue/${encodeURIComponent(key)}`,
+        drive,
+      );
     case "title":
       return row.title;
     case "prompt":

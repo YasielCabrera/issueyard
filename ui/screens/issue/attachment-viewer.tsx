@@ -1,7 +1,7 @@
 import {
   useAttachmentPreview,
   useAttachments,
-} from "@powerhousedao/reactor-browser";
+} from "../../lib/workspace-attachments.js";
 import {
   ChevronLeft,
   ChevronRight,

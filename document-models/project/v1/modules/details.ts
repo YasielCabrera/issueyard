@@ -19,6 +19,20 @@ import {
   StatusInput,
   projectModel,
 } from "../definition.js";
+import {
+  AlreadyInitialized,
+  KeyInvalid,
+  NameInvalid,
+  StatusSetInvalid,
+  DescriptionTooLong,
+  ColorInvalid,
+  IconInvalid,
+  KeyFixed,
+  AlreadyArchived,
+  NotArchived,
+  StatusNotFound,
+  DaysInvalid,
+} from "../errors.js";
 
 export const projectDetails = projectModel.module("details", {
   operations: ({ global }) => ({
@@ -38,12 +52,7 @@ export const projectDetails = projectModel.module("details", {
           at: at(),
         },
       }),
-      errors: {
-        AlreadyInitialized: { code: "ALREADY_INITIALIZED" },
-        KeyInvalid: { code: "KEY_INVALID" },
-        NameInvalid: { code: "NAME_INVALID" },
-        StatusSetInvalid: { code: "STATUS_SET_INVALID" },
-      },
+      errors: [AlreadyInitialized, KeyInvalid, NameInvalid, StatusSetInvalid],
       reduce(state, input, { errors }) {
         if (state.name !== "") throw new errors.AlreadyInitialized();
         if (!isProjectKey(input.key)) throw new errors.KeyInvalid();
@@ -82,12 +91,7 @@ export const projectDetails = projectModel.module("details", {
           at: at(),
         },
       }),
-      errors: {
-        NameInvalid: { code: "NAME_INVALID" },
-        DescriptionTooLong: { code: "DESCRIPTION_TOO_LONG" },
-        ColorInvalid: { code: "COLOR_INVALID" },
-        IconInvalid: { code: "ICON_INVALID" },
-      },
+      errors: [NameInvalid, DescriptionTooLong, ColorInvalid, IconInvalid],
       reduce(state, input, { errors }) {
         if (
           input.name != null &&
@@ -123,10 +127,7 @@ export const projectDetails = projectModel.module("details", {
       input: ph.input({
         fields: { key: ph.String({ required: true }), at: at() },
       }),
-      errors: {
-        KeyInvalid: { code: "KEY_INVALID" },
-        KeyFixed: { code: "KEY_FIXED" },
-      },
+      errors: [KeyInvalid, KeyFixed],
       reduce(state, input, { errors }) {
         if (!isProjectKey(input.key)) throw new errors.KeyInvalid();
         if (state.numberFloor > 0) throw new errors.KeyFixed();
@@ -148,7 +149,7 @@ export const projectDetails = projectModel.module("details", {
 
     archiveProject: global({
       input: ph.input({ fields: { at: at() } }),
-      errors: { AlreadyArchived: { code: "ALREADY_ARCHIVED" } },
+      errors: [AlreadyArchived],
       reduce(state, input, { errors }) {
         if (state.archivedAt != null) throw new errors.AlreadyArchived();
         state.archivedAt = input.at;
@@ -157,7 +158,7 @@ export const projectDetails = projectModel.module("details", {
 
     restoreProject: global({
       input: ph.input({ fields: { at: at() } }),
-      errors: { NotArchived: { code: "NOT_ARCHIVED" } },
+      errors: [NotArchived],
       reduce(state, _input, { errors }) {
         if (state.archivedAt == null) throw new errors.NotArchived();
         state.archivedAt = null;
@@ -171,10 +172,7 @@ export const projectDetails = projectModel.module("details", {
           at: at(),
         },
       }),
-      errors: {
-        StatusNotFound: { code: "STATUS_NOT_FOUND" },
-        DaysInvalid: { code: "DAYS_INVALID" },
-      },
+      errors: [StatusNotFound, DaysInvalid],
       reduce(state, input, { errors }) {
         const { automation } = input;
         const targets = [

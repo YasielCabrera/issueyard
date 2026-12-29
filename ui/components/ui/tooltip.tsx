@@ -1,5 +1,6 @@
 "use client"
 
+import { useDriveSession } from "../../lib/drive-context.js"
 import * as React from "react"
 import { cn } from "../../lib/utils.js"
 import * as TooltipPrimitive from "@radix-ui/react-tooltip"
@@ -36,7 +37,7 @@ function TooltipContent({
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
   return (
-    <TooltipPrimitive.Portal>
+    <TooltipPrimitive.Portal container={useDriveSession()?.portal}>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
         sideOffset={sideOffset}

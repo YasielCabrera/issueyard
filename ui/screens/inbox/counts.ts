@@ -1,3 +1,4 @@
+import { userKey } from "../../lib/browser-profile.js";
 // The last known unread count of each workspace: what the sidebar, the title
 // and the app badge read, kept in local storage so a workspace whose
 // Switchboard can't be reached still contributes its last count (11 "Badges").
@@ -10,7 +11,7 @@ type Known = Record<string, InboxTotals>;
 
 function load(): Known {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Known;
+    return JSON.parse(localStorage.getItem(userKey(KEY)) ?? "{}") as Known;
   } catch {
     return {};
   }
@@ -28,7 +29,7 @@ export function recordCount(workspaceId: string, totals: InboxTotals): void {
     return;
   known = { ...known, [workspaceId]: totals };
   try {
-    localStorage.setItem(KEY, JSON.stringify(known));
+    localStorage.setItem(userKey(KEY), JSON.stringify(known));
   } catch {
     // The count stays in memory.
   }
@@ -41,7 +42,7 @@ export const knownCounts = () => known;
 export function resetCounts(): void {
   known = {};
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(userKey(KEY));
   } catch {
     // Nothing to remove.
   }

@@ -30,6 +30,7 @@ export const registerThisDevice: StartTask = async (context) => {
       : context.apiFor(origin);
 
   for (const device of context.devices) {
+    if (context.current && !context.current()) return;
     if (!device.revokedAt) continue;
     for (const origin of origins)
       await reach(origin)
@@ -47,8 +48,10 @@ export const registerThisDevice: StartTask = async (context) => {
     switchboardKey: appKey,
     clientVersion: CLIENT_VERSION,
   };
-  for (const origin of origins)
+  for (const origin of origins) {
+    if (context.current && !context.current()) return;
     await reach(origin)
       .registerDevice(input)
       .catch(() => undefined);
+  }
 };

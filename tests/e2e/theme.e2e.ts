@@ -82,7 +82,9 @@ test.describe("AC 12-5 dark mode", { tag: "@slow" }, () => {
   }) => {
     await openShell(page, "/nope/a/b/c/d/e");
     await chooseTheme(page, "dark");
-    await expect(main(page).getByText(t("notFound.title"))).toBeVisible();
+    await expect(
+      main(page).getByText(t("notFound.signIn.title")),
+    ).toBeVisible();
     expect(await backgroundOf(page, "[data-slot=shell-content]")).toBe(
       PAGE_BG.dark,
     );

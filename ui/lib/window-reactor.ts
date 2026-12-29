@@ -7,7 +7,9 @@ import {
   ambientRenownTokenProvider,
   getPHStore,
 } from "@powerhousedao/reactor-browser";
+import { driveText } from "../strings/drive.js";
 import { localSwitchboardOrigin } from "./first-run.js";
+import { savedOrganization } from "./organization-owner.js";
 import { sameHome } from "./home-store.js";
 import { graphqlIndexApi, type IndexApi } from "./index-api.js";
 
@@ -24,6 +26,7 @@ export async function untilListed(
   options: {
     relist?: () => Promise<void>;
     listed?: () => readonly { header: { id: string } }[] | undefined;
+    current?: () => boolean;
     timeoutMs?: number;
     pauseMs?: number;
   } = {},
@@ -31,13 +34,16 @@ export async function untilListed(
   const relist = options.relist ?? relistAppDrives;
   const listed = options.listed ?? (() => getPHStore()?.drives);
   const deadline = Date.now() + (options.timeoutMs ?? 30_000);
-  for (;;) {
+  const current = options.current ?? (() => true);
+  while (current()) {
     await relist();
+    if (!current()) break;
     if (listed()?.some((drive) => drive.header.id === driveId)) return;
     if (Date.now() >= deadline)
       throw new Error("The workspace didn't reach this computer in time.");
     await sleep(options.pauseMs ?? 500);
   }
+  throw new Error(driveText("drive.attach.account"));
 }
 
 /**
@@ -51,8 +57,25 @@ export async function attachOnSwitchboard(
   local: IndexApi | undefined = localIndexApi(),
 ): Promise<void> {
   const localOrigin = localSwitchboardOrigin(getPHStore()?.defaultDrivesUrl);
-  if (local && localOrigin && !sameHome(owner, localOrigin))
-    await local.attachReplica({ ownerUrl: owner, driveId, membershipId: null });
+  const address = getPHStore()?.renown?.user?.address;
+  const bound = address ? savedOrganization(address, driveId) : undefined;
+  const origin = new URL(owner).origin;
+  if (bound && bound.origin !== origin)
+    throw new Error("The owner for this drive has changed.");
+  if (
+    local &&
+    localOrigin &&
+    origin !== localOrigin &&
+    (bound ||
+      !sameHome(owner, localOrigin) ||
+      !getPHStore()?.drives?.some((d) => d.header.id === driveId))
+  )
+    await local.attachReplica({
+      ownerUrl: owner,
+      driveId,
+      membershipId: null,
+      ...(bound ? { expectedAppKey: bound.appKey } : {}),
+    });
   await untilListed(driveId);
 }
 

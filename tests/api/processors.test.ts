@@ -32,7 +32,7 @@ afterEach(async () => {
 
 const REPO = join(import.meta.dirname, "../..");
 
-/** The host module a factory receives, with nothing to read and no writes. */
+/** The reactor knows the parent of these records during a cursor replay. */
 function hostModule(relationalDb: IRelationalDb) {
   return {
     relationalDb,
@@ -40,7 +40,8 @@ function hostModule(relationalDb: IRelationalDb) {
     dispatch: { execute: () => Promise.resolve({ id: "", status: "" }) },
     getReadModel: () => ({
       get: () => Promise.reject(new Error("none")),
-      getIncoming: () => Promise.resolve({ results: [] }),
+      getIncoming: () =>
+        Promise.resolve({ results: [{ sourceId: "drive-1" }] }),
     }),
     host: { key: BOT_KEY, address: null, requiresPerson: false },
   } as never;
@@ -96,7 +97,7 @@ describe("processors", () => {
     ]);
 
     // A code change in Vetra drops the cursors and replays every operation.
-    const docs = documents();
+    const docs = documents("w1", "drive-1");
     const index = records[0].processor as IssueIndex;
     const history = [
       docs.initWorkspace(),

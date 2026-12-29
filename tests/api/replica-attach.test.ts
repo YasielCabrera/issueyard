@@ -80,12 +80,13 @@ describe("who may attach, and where to", () => {
 });
 
 describe("the replica record", () => {
-  it("keeps one record for an attach, however often it is repeated, and for a new owner URL", async () => {
+  it("reuses an attachment and refuses to silently replace its owner", async () => {
     expect((await attach(alice)).data).toEqual({ attachReplica: true });
     expect((await attach(alice)).data).toEqual({ attachReplica: true });
-    expect((await attach(alice, "https://home.example.com")).data).toEqual({
-      attachReplica: true,
-    });
+    expect(codeOf(await attach(alice, "https://home.example.com"))).toBe(
+      "INVALID_INPUT",
+    );
+    expect((await attach(alice)).data).toEqual({ attachReplica: true });
     expect((await detach(alice)).data).toEqual({ detachReplica: true });
     expect((await detach(alice)).data).toEqual({ detachReplica: false });
   });
@@ -100,6 +101,7 @@ describe("the replica record", () => {
     );
     expect(created.errors).toBeUndefined();
     const { driveId } = created.data!.createWorkspace;
+    expect(codeOf(await attach(alice, OWNER, driveId))).toBe("INVALID_INPUT");
     expect((await detach(alice, driveId)).data).toEqual({
       detachReplica: false,
     });

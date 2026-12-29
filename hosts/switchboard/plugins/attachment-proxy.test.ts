@@ -45,7 +45,10 @@ async function replica(owners: string[]) {
       });
     },
   };
-  guardAttachmentRoutes(adapter, { owners: () => owners });
+  guardAttachmentRoutes(adapter, {
+    owners: (drive) =>
+      drive ? owners.filter((_, i) => drive === "drive-" + i) : owners,
+  });
   const local: Handler = (_req, res) => text(res, 404, "local");
   for (const [method, path] of [
     ["POST", "/attachments/reservations"],
@@ -98,7 +101,7 @@ describe("attachment proxy", () => {
     ).toBe("local");
   });
 
-  it("forwards a download with the caller's credentials, trying each owner and stopping at the first that has it", async () => {
+  it("routes only to the selected drive and refuses an ambiguous download", async () => {
     const seen: (string | undefined)[] = [];
     const empty = await listen((req, res) => {
       seen.push(req.headers.authorization);
@@ -109,17 +112,73 @@ describe("attachment proxy", () => {
       text(res, 200, "bytes");
     });
     const base = await replica([empty, holder]);
-    const answer = await ask(base, `/attachments/${HASH}?documentId=issue`);
+    const path = `/attachments/${HASH}?documentId=issue`;
+    expect((await ask(base, path)).status).toBe(409);
+    expect((await ask(base, path + "&issueyardDrive=drive-77")).status).toBe(
+      409,
+    );
+    expect(await (await ask(base, path + "&issueyardDrive=")).text()).toBe(
+      "local",
+    );
+    expect(seen).toEqual([]);
+    const answer = await ask(base, path + "&issueyardDrive=drive-1");
     expect(answer.status).toBe(200);
     expect(await answer.text()).toBe("bytes");
     expect(seen).toEqual([
-      "Bearer alice",
       `Bearer alice /attachments/${HASH}?documentId=issue`,
     ]);
   });
 
+  it("keeps reservations on their original drive across switches and disconnects", async () => {
+    const calls: string[] = [];
+    const one = await listen((req, res) => {
+      calls.push(req.url ?? "");
+      text(
+        res,
+        req.method === "POST" ? 201 : 200,
+        JSON.stringify({ reservationId: "r1" }),
+      );
+    });
+    const two = await listen((_req, res) => {
+      calls.push("other");
+      text(res, 200, "wrong owner");
+    });
+    const owners = [one, two];
+    const base = await replica(owners);
+    const path = "/attachments/reservations";
+    expect(
+      (
+        await ask(base, path + "?issueyardDrive=drive-0", {
+          method: "POST",
+          body: "{}",
+        })
+      ).status,
+    ).toBe(201);
+    const put = (index: number) =>
+      ask(base, path + "/r1?issueyardDrive=drive-" + index, {
+        method: "PUT",
+        body: "bytes",
+      });
+    expect((await put(1)).status).toBe(409);
+    owners.shift();
+    expect((await put(0)).status).toBe(409);
+    owners.unshift(one);
+    expect((await put(0)).status).toBe(200);
+    expect(calls).toEqual([path, path + "/r1"]);
+  });
+
   it("falls back to its own store when no owner has the bytes or none answers", async () => {
     const empty = await listen((_req, res) => text(res, 404, "none"));
+    // The interface names the drive. The bytes may never have left this disk.
+    for (const owner of [empty, "http://127.0.0.1:9"])
+      expect(
+        await (
+          await ask(
+            await replica([owner]),
+            `/attachments/${HASH}?documentId=issue&issueyardDrive=drive-0`,
+          )
+        ).text(),
+      ).toBe("local");
     expect(
       await (await ask(await replica([empty]), `/attachments/${HASH}`)).text(),
     ).toBe("local");

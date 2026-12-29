@@ -51,6 +51,8 @@ export const RANK: Record<Role, number> = {
 };
 
 export type ServicePorts = EnginePorts & {
+  /** The physical drive confirmed by both containment edge representations. */
+  driveOf?(id: string): Promise<string | undefined>;
   /** Every workspace document this Switchboard holds, for secret reference counts. */
   workspaces(): Promise<StoredDocument[]>;
   /** Every issue document, for recovery. */
@@ -734,6 +736,42 @@ export class GithubSyncService {
       (roster?.state.global as { members?: string[] } | undefined)?.members ??
       [];
     return members.some((item) => item.toLowerCase() === caller.toLowerCase());
+  }
+
+  async primaryDrive(workspaceId: string, driveId: string) {
+    if (
+      !driveId ||
+      !this.ports.driveOf ||
+      (await this.ports.driveOf(workspaceId)) !== driveId
+    )
+      return false;
+    return !!(await this.owner(workspaceId));
+  }
+
+  async primaryProject(
+    workspaceId: string,
+    driveId: string,
+    projectId: string,
+  ) {
+    if (
+      !this.ports.driveOf ||
+      (await this.ports.driveOf(projectId)) !== driveId
+    )
+      return false;
+    const workspace = await this.owner(workspaceId);
+    const entries = workspace?.projects.filter(
+      (entry) => entry.projectId === projectId,
+    );
+    if (
+      entries?.length !== 1 ||
+      entries[0].driveId !== driveId ||
+      entries[0].restricted
+    )
+      return false;
+    const project = projectOf(await this.ports.read(projectId));
+    return (
+      !!project && !project.restricted && project.workspaceId === workspaceId
+    );
   }
 
   async workspace(workspaceId: string): Promise<WorkspaceView | undefined> {

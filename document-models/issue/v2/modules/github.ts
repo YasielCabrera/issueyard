@@ -8,10 +8,17 @@ import {
 import { parseJsonObject, signerOf } from "../../../shared/rules.js";
 import { issueModel } from "../definition.js";
 import { ASSIGNEE_MAX, LABEL_MAX, assigneeOf, sameAssignee } from "../rules.js";
-
-const NotLinked = { code: "NOT_LINKED" };
-const CommentNotFound = { code: "COMMENT_NOT_FOUND" };
-const InvalidInput = { code: "INVALID_INPUT" };
+import {
+  AlreadyLinked,
+  InvalidInput,
+  PublishPending,
+  NoPublishPending,
+  NotLinked,
+  CommentNotFound,
+  NoConflict,
+  AlreadyStopped,
+  NotStopped,
+} from "../errors.js";
 
 const LinkKeep = ph.enum("LinkKeep", { values: ["LOCAL", "REMOTE"] });
 const ConflictKeep = ph.enum("ConflictKeep", {
@@ -203,7 +210,7 @@ export const issueGithub = issueModel.module("github", {
           at: at(),
         },
       }),
-      errors: { AlreadyLinked: { code: "ALREADY_LINKED" }, InvalidInput },
+      errors: [AlreadyLinked, InvalidInput],
       reduce(state, input, { errors }) {
         if (state.github?.tracking === "TRACKED")
           throw new errors.AlreadyLinked();
@@ -266,10 +273,7 @@ export const issueGithub = issueModel.module("github", {
       input: ph.input({
         fields: { repositoryId: ph.OID({ required: true }), at: at() },
       }),
-      errors: {
-        AlreadyLinked: { code: "ALREADY_LINKED" },
-        PublishPending: { code: "PUBLISH_PENDING" },
-      },
+      errors: [AlreadyLinked, PublishPending],
       reduce(state, input, { errors }) {
         if (state.github != null) throw new errors.AlreadyLinked();
         if (state.publishRequest != null) throw new errors.PublishPending();
@@ -282,7 +286,7 @@ export const issueGithub = issueModel.module("github", {
 
     cancelPublish: global({
       input: ph.input({ fields: { at: at() } }),
-      errors: { NoPublishPending: { code: "NO_PUBLISH_PENDING" } },
+      errors: [NoPublishPending],
       reduce(state, _input, { errors }) {
         if (state.publishRequest == null) throw new errors.NoPublishPending();
         state.publishRequest = null;
@@ -309,7 +313,7 @@ export const issueGithub = issueModel.module("github", {
           at: at(),
         },
       }),
-      errors: { NotLinked },
+      errors: [NotLinked],
       reduce(state, input, { errors }) {
         const github = state.github;
         if (github == null) throw new errors.NotLinked();
@@ -376,7 +380,7 @@ export const issueGithub = issueModel.module("github", {
           at: at(),
         },
       }),
-      errors: { NotLinked, CommentNotFound },
+      errors: [NotLinked, CommentNotFound],
       reduce(state, input, { errors }) {
         const github = state.github;
         if (github == null) throw new errors.NotLinked();
@@ -417,7 +421,7 @@ export const issueGithub = issueModel.module("github", {
         },
       }),
       // Shares the catalog row with MARK_PUSHED. A conflict names no comment.
-      errors: { NotLinked, CommentNotFound },
+      errors: [NotLinked, CommentNotFound],
       reduce(state, input, { errors }) {
         const github = state.github;
         if (github == null) throw new errors.NotLinked();
@@ -438,7 +442,7 @@ export const issueGithub = issueModel.module("github", {
           at: at(),
         },
       }),
-      errors: { NoConflict: { code: "NO_CONFLICT" }, InvalidInput },
+      errors: [NoConflict, InvalidInput],
       reduce(state, input, { errors }) {
         const github = state.github;
         const conflict = github?.conflict;
@@ -492,10 +496,7 @@ export const issueGithub = issueModel.module("github", {
       input: ph.input({
         fields: { reason: ph.ref(StopReason, { required: true }), at: at() },
       }),
-      errors: {
-        NotLinked,
-        AlreadyStopped: { code: "ALREADY_STOPPED" },
-      },
+      errors: [NotLinked, AlreadyStopped],
       reduce(state, input, { errors }) {
         const github = state.github;
         if (github == null) throw new errors.NotLinked();
@@ -509,7 +510,7 @@ export const issueGithub = issueModel.module("github", {
       input: ph.input({
         fields: { repositoryId: ph.OID({ required: true }), at: at() },
       }),
-      errors: { NotStopped: { code: "NOT_STOPPED" } },
+      errors: [NotStopped],
       reduce(state, input, { errors }) {
         const github = state.github;
         if (github == null || github.tracking !== "STOPPED") {
@@ -534,7 +535,7 @@ export const issueGithub = issueModel.module("github", {
           at: at(),
         },
       }),
-      errors: { NotLinked },
+      errors: [NotLinked],
       reduce(state, input, { errors }) {
         const github = state.github;
         if (github == null) throw new errors.NotLinked();
@@ -560,7 +561,7 @@ export const issueGithub = issueModel.module("github", {
       }),
       // A known id is a no-op (08). The catalog row also names CommentNotFound,
       // which the edit and delete operations of this row throw.
-      errors: { CommentNotFound },
+      errors: [CommentNotFound],
       reduce(state, input, { action }) {
         if (state.comments.some((item) => item.id === input.id)) return;
         const signer = signerOf(action);
@@ -599,7 +600,7 @@ export const issueGithub = issueModel.module("github", {
           at: at(),
         },
       }),
-      errors: { CommentNotFound },
+      errors: [CommentNotFound],
       reduce(state, input, { errors }) {
         const comment = state.comments.find((item) => item.id === input.id);
         if (!comment?.github) throw new errors.CommentNotFound();
@@ -613,7 +614,7 @@ export const issueGithub = issueModel.module("github", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { CommentNotFound },
+      errors: [CommentNotFound],
       reduce(state, input, { errors }) {
         const comment = state.comments.find((item) => item.id === input.id);
         if (!comment) throw new errors.CommentNotFound();

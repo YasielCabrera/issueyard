@@ -14,11 +14,20 @@ describe.skipIf(!topologyEnabled)("Q35: attachments on a replica", () => {
     async () => {
       const { topologyWorld, eventually } = await import("./world.ts");
       const steps = await import("./replica-steps.ts");
+      const { attachmentRoute } =
+        await import("../../ui/lib/attachment-client.ts");
       const { Issue } = await import("../../document-models/issue/index.ts");
       const world = await topologyWorld();
       const { a, b } = world.desktops;
       const alice = a.owner;
       const hosted = await steps.hostedWorkspace(world, "files", ["FL"]);
+      const route = (base: string, resource: string) =>
+        attachmentRoute(
+          world.homeUrl + "/attachments/" + resource,
+          world.homeUrl,
+          base === world.homeUrl ? undefined : base,
+          hosted.driveId,
+        );
       await steps.attach(a, world.homeUrl, hosted.driveId);
       await steps.attach(b, world.homeUrl, hosted.driveId);
       const desktopA = await steps.connect(
@@ -58,7 +67,7 @@ describe.skipIf(!topologyEnabled)("Q35: attachments on a replica", () => {
         const headers = async () => ({
           authorization: `Bearer ${await alice.bearerToken()}`,
         });
-        const reserved = await fetch(`${a.url}/attachments/reservations`, {
+        const reserved = await fetch(route(a.url, "reservations"), {
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -76,7 +85,7 @@ describe.skipIf(!topologyEnabled)("Q35: attachments on a replica", () => {
           reservationId: string;
         };
         const uploaded = await fetch(
-          `${a.url}/attachments/reservations/${reservationId}`,
+          route(a.url, `reservations/${reservationId}`),
           {
             method: "PUT",
             headers: {
@@ -89,7 +98,7 @@ describe.skipIf(!topologyEnabled)("Q35: attachments on a replica", () => {
         expect(uploaded.status).toBe(200);
         for (const base of [world.homeUrl, a.url, b.url]) {
           const response = await fetch(
-            `${base}/attachments/${hash}?documentId=${issueId}`,
+            route(base, `${hash}?documentId=${issueId}`),
             { headers: await headers() },
           );
           expect(response.status).toBe(200);

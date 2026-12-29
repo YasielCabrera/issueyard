@@ -1,6 +1,8 @@
 import {
+  cpSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -14,6 +16,7 @@ import {
   keychainSecretStore,
   readInstallRecord,
   readReleaseRecord,
+  prepareUpgrade,
   recordReady,
   SECRETS,
 } from "../../hosts/desktop/plugins/bootstrap.js";
@@ -375,6 +378,130 @@ describe("desktop bootstrap plugin", () => {
       }
     }
 
+    it("keeps the runner copy if the independent checkpoint is damaged before cleanup", () => {
+      startToReady("1.0.0");
+      seedStores();
+      startToReady("1.1.0");
+      const recovery = path.join(root, "issueyard-recovery");
+      const [checkpoint] = readdirSync(recovery);
+      const file = path.join("reactor-storage", "base", "page");
+      writeFileSync(
+        path.join(recovery, checkpoint, ".ph", file),
+        "changed-storage",
+      );
+      start({ version: "1.1.0" });
+      const preserved = readdirSync(recovery).filter((name) =>
+        name.startsWith("previous-"),
+      );
+      expect(preserved).toHaveLength(1);
+      expect(
+        readFileSync(path.join(recovery, preserved[0], "1.0.0", file), "utf8"),
+      ).toBe("reactor-storage");
+    });
+
+    it("preserves a previous release's interrupted upgrade and the stores it left live", () => {
+      startToReady("1.0.0");
+      seedStores();
+      // Older runners had only previous/<version>. The interrupted start
+      // can have changed the live files, leaving the last clean copy there.
+      for (const name of ["reactor-storage", "read-storage"])
+        cpSync(path.join(phDir(), name), path.join(previous("1.0.0"), name), {
+          recursive: true,
+        });
+      const file = path.join("reactor-storage", "base", "page");
+      writeFileSync(path.join(phDir(), file), "interrupted");
+      start({ version: "1.1.0" });
+      startToReady("1.1.0");
+      start({ version: "1.1.0" });
+      const recovery = path.join(root, "issueyard-recovery");
+      const folders = readdirSync(recovery);
+      const full = folders.filter((name) =>
+        name.startsWith("issueyard-backup"),
+      );
+      const preserved = folders.filter((name) => name.startsWith("previous-"));
+      expect(full).toHaveLength(1);
+      expect(preserved).toHaveLength(1);
+      expect(
+        readFileSync(path.join(recovery, full[0], ".ph", file), "utf8"),
+      ).toBe("interrupted");
+      expect(
+        readFileSync(path.join(recovery, preserved[0], "1.0.0", file), "utf8"),
+      ).toBe("reactor-storage");
+      expect(existsSync(previous("1.0.0"))).toBe(false);
+    });
+
+    it("starts on a disk with no room for the recovery point, with the stores' copy", () => {
+      startToReady("1.0.0");
+      seedStores();
+      // A file in the folder's place stops the recovery point, as a full disk does.
+      const recovery = path.join(root, "issueyard-recovery");
+      writeFileSync(recovery, "");
+      const { lines } = startToReady("1.1.0");
+      expect(lines.join("\n")).toContain("upgrade_checkpoint_skipped");
+      expect(
+        readFileSync(
+          path.join(previous("1.0.0"), "reactor-storage", "base", "page"),
+          "utf8",
+        ),
+      ).toBe("reactor-storage");
+      start({ version: "1.1.0" });
+      expect(existsSync(path.join(dir, "previous"))).toBe(false);
+    });
+
+    it("records the upgrade before it makes the recovery point", () => {
+      startToReady("1.0.0");
+      seedStores();
+      /** @type {Record<string, unknown>} */
+      const during = {};
+      const note = (/** @type {string} */ line) => {
+        for (const event of ["stores_copied", "upgrade_checkpoint_verified"])
+          if (line.includes(event))
+            during[event] = JSON.parse(
+              readFileSync(path.join(dir, "version.json"), "utf8"),
+            ).pendingUpgrade;
+      };
+      prepareUpgrade({
+        dir,
+        running: "1.1.0",
+        logger: { info: note, warn: note },
+      });
+      const pending = { from: "1.0.0", to: "1.1.0" };
+      expect(during).toEqual({
+        stores_copied: pending,
+        upgrade_checkpoint_verified: pending,
+      });
+    });
+
+    it("keeps the two newest recovery points and every backup it didn't make", () => {
+      startToReady("1.0.0");
+      seedStores();
+      const recovery = path.join(root, "issueyard-recovery");
+      const own = path.join(recovery, "issueyard-backup-20200101-000000");
+      mkdirSync(own, { recursive: true });
+      const made = [];
+      for (const version of ["1.1.0", "1.2.0", "1.3.0"]) {
+        startToReady(version);
+        made.push(
+          readdirSync(recovery).find(
+            (name) =>
+              name.startsWith("issueyard-backup-2") &&
+              name !== path.basename(own) &&
+              !made.includes(name),
+          ),
+        );
+        start({ version });
+      }
+      expect(
+        readdirSync(recovery)
+          .filter((name) => name.startsWith("issueyard-backup-"))
+          .sort((a, b) => a.localeCompare(b)),
+      ).toEqual(
+        [path.basename(own), made[1], made[2]].sort((a, b) =>
+          a.localeCompare(b),
+        ),
+      );
+    });
+
     // AC 15-14
     it("copies nothing on a fresh install and records the release at ready", () => {
       const { lines } = startToReady("1.0.0");
@@ -385,6 +512,25 @@ describe("desktop bootstrap plugin", () => {
         lastGoodVersion: "1.0.0",
       });
     });
+
+    it.each(["", ".", ".."])(
+      "refuses an invalid rollback directory %j before opening the stores",
+      (version) => {
+        startToReady("1.0.0");
+        seedStores();
+        writeFileSync(
+          path.join(dir, "version.json"),
+          JSON.stringify({ version }),
+        );
+        expect(() => start({ version: "1.1.0" })).toThrow(
+          /invalid stored version/,
+        );
+        expect(existsSync(path.join(dir, "previous"))).toBe(false);
+        expect(
+          readFileSync(path.join(phDir(), "reactor-storage/base/page"), "utf8"),
+        ).toBe("reactor-storage");
+      },
+    );
 
     // AC 15-14
     it("copies both stores before a newer release opens them, and keeps the copy through its first start", () => {

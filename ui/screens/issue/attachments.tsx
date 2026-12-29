@@ -1,9 +1,8 @@
 import {
-  getAttachmentClient,
   useAttachmentPreview,
   useAttachments,
-  useDefaultDrivesUrl,
-} from "@powerhousedao/reactor-browser";
+} from "../../lib/workspace-attachments.js";
+import { useDefaultDrivesUrl } from "@powerhousedao/reactor-browser";
 import { Issue } from "document-models/issue";
 import {
   Copy,
@@ -81,10 +80,12 @@ export interface AttachmentService {
   prepare(file: File, documentId: string): Promise<Prepared>;
 }
 
-const reactorService = (available: boolean): AttachmentService => ({
+const reactorService = (
+  available: boolean,
+  client: ReturnType<typeof useAttachments>,
+): AttachmentService => ({
   available,
   async prepare(file, documentId) {
-    const client = getAttachmentClient();
     if (!client) throw new Error("AttachmentClient not available");
     const typed = file.type
       ? file
@@ -140,8 +141,9 @@ export function useAttachmentService(): AttachmentService {
       ? replicaOwnerUrl(account.memberships, driveId, local)
       : undefined;
   const ownerReachable = useOwnerReachable(owner);
-  const available = useAttachments() !== undefined && ownerReachable;
-  return provided ?? reactorService(available);
+  const client = useAttachments();
+  const available = client !== undefined && ownerReachable;
+  return provided ?? reactorService(available, client);
 }
 
 type Pending = {

@@ -2,13 +2,14 @@ import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import { actorOf, sameAddress, signerOf } from "../../../shared/rules.js";
 import { initiativeModel } from "../definition.js";
+import {
+  UpdateEmpty,
+  UpdateTooLong,
+  UpdateNotFound,
+  NotAuthor,
+} from "../errors.js";
 
 const BODY_MAX = 10_000;
-
-const UpdateNotFound = { code: "UPDATE_NOT_FOUND" };
-const UpdateEmpty = { code: "UPDATE_EMPTY" };
-const UpdateTooLong = { code: "UPDATE_TOO_LONG" };
-const NotAuthor = { code: "NOT_AUTHOR" };
 
 const updateFields = () => ({
   id: ph.OID({ required: true }),
@@ -20,7 +21,7 @@ export const initiativeUpdates = initiativeModel.module("updates", {
   operations: ({ global }) => ({
     addInitiativeUpdate: global({
       input: ph.input({ fields: updateFields() }),
-      errors: { UpdateEmpty, UpdateTooLong },
+      errors: [UpdateEmpty, UpdateTooLong],
       reduce(state, input, { errors, action }) {
         const body = input.body.trim();
         if (body.length === 0) throw new errors.UpdateEmpty();
@@ -38,7 +39,7 @@ export const initiativeUpdates = initiativeModel.module("updates", {
 
     editInitiativeUpdate: global({
       input: ph.input({ fields: updateFields() }),
-      errors: { UpdateNotFound, NotAuthor, UpdateEmpty, UpdateTooLong },
+      errors: [UpdateNotFound, NotAuthor, UpdateEmpty, UpdateTooLong],
       reduce(state, input, { errors, action }) {
         const update = state.updates.find((item) => item.id === input.id);
         if (!update) throw new errors.UpdateNotFound();
@@ -57,7 +58,7 @@ export const initiativeUpdates = initiativeModel.module("updates", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { UpdateNotFound, NotAuthor },
+      errors: [UpdateNotFound, NotAuthor],
       reduce(state, input, { errors, action }) {
         const update = state.updates.find((item) => item.id === input.id);
         if (!update) throw new errors.UpdateNotFound();

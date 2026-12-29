@@ -90,6 +90,9 @@ async function takeIn(
   now: Date,
   replaces: number | null,
 ): Promise<Taken> {
+  // During recovery two processors can see the same waiting issue. The
+  // counter lock must cover the active-row read too, or both allocate.
+  const counter = await lockCounter(trx, projectId);
   const existing = await activeRow(trx, issueId, projectId);
   if (existing)
     return {
@@ -100,21 +103,12 @@ async function takeIn(
       fresh: false,
       firstFloor: null,
     };
-  // Creates, locks and increments the counter row in one statement. The
-  // partial unique index refuses a second ACTIVE row should two takers of
-  // one issue race past the check above.
-  const counter = await trx
-    .insertInto("project_counters")
-    .values({ project_id: projectId, next_number: 2, floor: 1, shown_floor: 0 })
-    .onConflict((oc) =>
-      oc.column("project_id").doUpdateSet((eb) => ({
-        next_number: eb("project_counters.next_number", "+", 1),
-        floor: eb.fn("greatest", [eb.ref("project_counters.floor"), eb.lit(1)]),
-      })),
-    )
-    .returning(["next_number"])
-    .executeTakeFirstOrThrow();
-  const number = counter.next_number - 1;
+  const number = counter.next_number;
+  await trx
+    .updateTable("project_counters")
+    .set({ next_number: number + 1, floor: Math.max(1, counter.floor) })
+    .where("project_id", "=", projectId)
+    .execute();
   // The floor goes to 1 with the project's first number; a later number 1
   // can't exist, because a floor of n keeps the counter above n.
   const first = number === 1;
@@ -976,7 +970,11 @@ export function planNumberOf(
     );
 }
 
-/** Raises the counter above `number` and marks the dispatch stored. */
+/**
+ * ASSIGN_PLAN_NUMBER and REGISTER_PLAN confirm the same reservation. Either
+ * can arrive first, including on replay. Keep the earliest recorded receipt
+ * and never let a different plan take an already allocated number.
+ */
 export async function recordPlanNumber(
   db: AllocatorDb,
   taken: PlanTaken,
@@ -1004,12 +1002,20 @@ export async function recordPlanNumber(
         dispatched_at: now,
       })
       .onConflict((oc) =>
-        oc.columns(["issue_id", "number"]).doUpdateSet({
-          plan_id: taken.planId,
-          dispatched_at: now,
-        }),
+        oc
+          .columns(["issue_id", "number"])
+          .doUpdateSet((eb) => ({
+            dispatched_at: eb.fn.coalesce(
+              "plan_numbers.dispatched_at",
+              "excluded.dispatched_at",
+            ),
+          }))
+          .where("plan_numbers.plan_id", "=", taken.planId),
       )
-      .execute();
+      .returning("plan_id")
+      .executeTakeFirstOrThrow(
+        () => new Error("This number already belongs to another plan."),
+      );
   });
 }
 

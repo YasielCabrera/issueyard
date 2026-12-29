@@ -3,6 +3,7 @@ import { useDispatch } from "../../lib/reactor.js";
 import { Workspace } from "document-models/workspace";
 import { isImageIcon } from "../../../document-models/shared/rules.js";
 import { ColorInput, CommitInput } from "../../components/commit-input.js";
+import { CopyButton } from "../../components/copy-button.js";
 import { LogoPicker, LogoPreview } from "../../components/logo-picker.js";
 import {
   Select,
@@ -13,8 +14,11 @@ import {
 } from "../../components/ui/select.js";
 import { Switch } from "../../components/ui/switch.js";
 import { at, dispatchAsync, type Dispatch } from "../../lib/dispatch.js";
+import { driveAddress } from "../../lib/organization-owner.js";
 import type { IndexApi } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
+import { localSwitchboardOrigin } from "../../lib/loopback.js";
+import { driveText } from "../../strings/drive.js";
 import {
   atLeast,
   type ProjectDocument,
@@ -22,6 +26,7 @@ import {
   type WorkspaceAction,
   type WorkspaceDocument,
 } from "../../lib/workspace.js";
+import { useDriveSession } from "../../lib/drive-context.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { MoveWorkspaceSection } from "./move-workspace-section.js";
 import { useOwnerIndexApi, type OwnerIndexApi } from "./owner-index-api.js";
@@ -38,12 +43,13 @@ import {
 const NONE = "none";
 
 export function WorkspaceGeneralRoute() {
-  const { workspace, projects, role } = useWorkspace();
+  const { workspace, projects, role, driveId } = useWorkspace();
   const [, dispatch] = useDispatch(workspace);
   const navigate = useNavigate();
   return (
     <WorkspaceGeneral
       workspace={workspace}
+      driveId={driveId}
       projects={projects}
       role={role}
       dispatch={dispatch}
@@ -61,6 +67,7 @@ export function WorkspaceGeneralRoute() {
  */
 export function WorkspaceGeneral(props: {
   workspace: WorkspaceDocument;
+  driveId?: string;
   projects: ProjectDocument[];
   role: Role | null;
   dispatch: Dispatch<WorkspaceAction>;
@@ -69,6 +76,14 @@ export function WorkspaceGeneral(props: {
   owner?: OwnerIndexApi;
   onGone?: () => void;
 }) {
+  const installed = useDriveSession();
+  // A local desktop Switchboard is private to its device. Only share the
+  // hosted origin, never the URL of the desktop's replica.
+  const origin =
+    installed?.owner.origin ??
+    (localSwitchboardOrigin(props.owner?.origin)
+      ? undefined
+      : props.owner?.origin);
   const { save, state } = useSaveState();
   const ws = props.workspace.state.global;
   const canEdit = atLeast(props.role, "admin");
@@ -151,6 +166,34 @@ export function WorkspaceGeneral(props: {
           </div>
         </SettingsRow>
       </SettingsGroup>
+      {origin && props.driveId && (
+        <SettingsGroup
+          title={driveText("drive.setup.sync")}
+          description={driveText("drive.setup.useAddress")}
+        >
+          <SettingsRow
+            label={driveText("drive.setup.driveAddress")}
+            description={driveAddress(origin, props.driveId)}
+          >
+            <CopyButton
+              size="sm"
+              value={driveAddress(origin, props.driveId)}
+              label={driveText("drive.setup.copy")}
+            />
+          </SettingsRow>
+          <details className="text-xs text-muted-foreground">
+            <summary className="cursor-pointer">
+              {driveText("drive.setup.details")}
+            </summary>
+            <dl className="mt-2 grid gap-1">
+              <dt>{driveText("drive.setup.driveId")}</dt>
+              <dd className="font-mono break-all">{props.driveId}</dd>
+              <dt className="mt-1">{driveText("drive.setup.key")}</dt>
+              <dd className="font-mono break-all">{ws.switchboard.appKey}</dd>
+            </dl>
+          </details>
+        </SettingsGroup>
+      )}
       <SettingsGroup
         title={t("settings.workspace.memberDefaults")}
         description={
@@ -218,22 +261,26 @@ export function WorkspaceGeneral(props: {
           </SettingsRow>
         )}
       </SettingsGroup>
-      {props.owner && (
+      {!installed && props.owner && (
         <WorkspaceUpgradesGroup
           workspace={props.workspace}
           role={props.role}
           owner={props.owner}
         />
       )}
-      <MoveWorkspaceSection workspace={props.workspace} role={props.role} />
-      <DeleteWorkspaceGroup
-        api={props.api}
-        workspaceId={props.workspace.header.id}
-        name={ws.name}
-        slug={ws.slug}
-        role={props.role}
-        onGone={props.onGone}
-      />
+      {!installed && (
+        <>
+          <MoveWorkspaceSection workspace={props.workspace} role={props.role} />
+          <DeleteWorkspaceGroup
+            api={props.api}
+            workspaceId={props.workspace.header.id}
+            name={ws.name}
+            slug={ws.slug}
+            role={props.role}
+            onGone={props.onGone}
+          />
+        </>
+      )}
     </SettingsPage>
   );
 }

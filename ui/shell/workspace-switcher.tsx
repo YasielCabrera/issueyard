@@ -5,16 +5,15 @@
 // highlighted workspace, grouped Starred, Recently opened, All and Hidden
 // from the account's preferences. No row shows when anything was last
 // active: the index has no such column.
-import {
-  useDefaultDrivesUrl,
-  useDocumentsByIds,
-  useDrives,
-} from "@powerhousedao/reactor-browser";
+import { driveIcon } from "../../document-models/shared/drive-icon.js";
+import { useDriveSession } from "../lib/drive-context.js";
+import { useDocumentsByIds, useDrives } from "@powerhousedao/reactor-browser";
 import {
   ArrowDownAZ,
   ChevronDown,
   Eye,
   EyeOff,
+  Link2,
   Plus,
   Settings,
   Star,
@@ -52,9 +51,9 @@ import {
   useRecordRecentProject,
   type AccountMembership,
 } from "../lib/account.js";
-import { paths, rememberWorkspace, useGo } from "../lib/links.js";
+import { AppLink, paths, rememberWorkspace, useGo } from "../lib/links.js";
 import { cn } from "../lib/utils.js";
-import { switchboardOrigin, useIndexApi } from "../lib/use-index-api.js";
+import { useServiceOrigin, useIndexApi } from "../lib/use-index-api.js";
 import { useOptionalWorkspace } from "../lib/workspace-context.js";
 import {
   atLeast,
@@ -62,6 +61,7 @@ import {
   type ProjectDocument,
   type Role,
 } from "../lib/workspace.js";
+import { organizationPath } from "../lib/organization-route.js";
 import { beginWorkspaceAttach } from "../lib/workspace-attach.js";
 import {
   attachRemoteDrive,
@@ -69,7 +69,7 @@ import {
 } from "../screens/onboarding/account-step.js";
 import { UnreadMark } from "../screens/inbox/unread-mark.js";
 import { useCreateProject } from "../screens/project/create-project-host.js";
-import { Tile } from "../components/tile.js";
+import { Tile, WorkspaceTile } from "../components/tile.js";
 import { t, type MessageKey } from "../strings/index.js";
 
 const ROLE_LABEL: Record<Role, MessageKey> = {
@@ -78,22 +78,6 @@ const ROLE_LABEL: Record<Role, MessageKey> = {
   member: "role.member",
   guest: "role.guest",
 };
-
-/** A workspace's tile (12 §4.1): its logo, else its icon or first letter on its color. */
-function WorkspaceTile(props: {
-  name: string;
-  icon?: string | null;
-  color?: string | null;
-}) {
-  return (
-    <Tile
-      icon={props.icon}
-      color={props.color}
-      fallback={props.name.slice(0, 1).toUpperCase()}
-      className="size-6 rounded-md bg-primary text-xs font-semibold text-primary-foreground"
-    />
-  );
-}
 
 /** The sidebar header's row and the switcher it opens. */
 export function WorkspaceSwitcher() {
@@ -105,6 +89,31 @@ export function WorkspaceSwitcher() {
   const name = state?.name ?? t("app.name");
   const memberships = account.status === "ready" ? account.memberships : [];
   const usable = memberships.length > 0 || workspace !== null;
+  const drive = useDriveSession();
+  if (drive)
+    return (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton asChild>
+            <AppLink
+              href={paths.workspace(
+                workspace?.slug ?? "~" + drive.owner.driveId,
+              )}
+              data-testid="drive-organization"
+            >
+              <WorkspaceTile
+                name={name}
+                icon={driveIcon(state?.icon)}
+                color={state?.color}
+              />
+              <span className="truncate font-medium">
+                {state?.name ?? drive.owner.name}
+              </span>
+            </AppLink>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    );
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -183,6 +192,8 @@ function SwitcherBody(props: {
   const shown: AccountMembership | undefined =
     rows.find((m) => m.driveId === highlighted) ?? rows.at(0);
 
+  const routeFor = (m: AccountMembership) =>
+    organizationPath(m, rows, drives ?? []);
   const openProject = useCreateProject();
   const openWorkspace = (membership: AccountMembership) => {
     props.onClose();
@@ -190,14 +201,14 @@ function SwitcherBody(props: {
       beginWorkspaceAttach(
         {
           driveId: membership.driveId,
-          slug: membership.slug,
+          slug: routeFor(membership),
           ownerUrl: membership.ownerUrl,
           name: membership.name,
         },
         attachRemoteDrive,
       );
-    rememberWorkspace(membership.slug);
-    go(paths.workspace(membership.slug));
+    rememberWorkspace(routeFor(membership));
+    go(paths.workspace(routeFor(membership)));
   };
   const beginProject = (workspaceId: string, slug: string) => {
     props.onClose();
@@ -245,6 +256,11 @@ function SwitcherBody(props: {
                 )}
                 <span className="min-w-0 flex-1 truncate font-medium">
                   {membership.name}
+                  {routeFor(membership) !== membership.slug && (
+                    <small className="block truncate">
+                      {membership.ownerUrl} · {membership.driveId}
+                    </small>
+                  )}
                 </span>
                 <UnreadMark workspaceId={membership.workspaceId} />
                 {membership.driveId === current?.driveId ? (
@@ -285,16 +301,28 @@ function SwitcherBody(props: {
           <Plus aria-hidden />
           {t("switcher.create")}
         </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="justify-start"
+          onClick={() => {
+            props.onClose();
+            go("/w/join");
+          }}
+        >
+          <Link2 aria-hidden />
+          {t("onboarding.name.join")}
+        </Button>
       </div>
       <div className="flex min-h-64 flex-col gap-2 p-2">
         {shown && (
           <ProjectsColumn
             key={shown.driveId}
-            membership={shown}
+            membership={{ ...shown, slug: routeFor(shown) }}
             attached={attached.has(shown.driveId)}
             onOpen={(href) => {
               props.onClose();
-              rememberWorkspace(shown.slug);
+              rememberWorkspace(routeFor(shown));
               go(href);
             }}
             onCreate={beginProject}
@@ -665,8 +693,8 @@ function CreateWorkspaceDialog(props: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const api = useIndexApi();
-  const origin = switchboardOrigin(useDefaultDrivesUrl());
+  const api = useIndexApi("create");
+  const origin = useServiceOrigin("create");
   const go = useGo();
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>

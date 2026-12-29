@@ -1,3 +1,5 @@
+import { driveText } from "../../strings/drive.js";
+import { useDriveSession } from "../../lib/drive-context.js";
 import { useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -41,6 +43,7 @@ export function CreateProjectDialog(props: {
   const [color, setColor] = useState<string | null>(null);
   const [restricted, setRestricted] = useState(false);
   const trustedTeam = useTrustedTeam(props.api);
+  const drive = useDriveSession();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{
     field: "name" | "key" | "form";
@@ -68,8 +71,10 @@ export function CreateProjectDialog(props: {
         name: name.trim(),
         ...(icon.trim() ? { icon: icon.trim() } : {}),
         ...(color ? { color } : {}),
-        ...(restricted && !trustedTeam ? { restricted: true } : {}),
+        ...(restricted && !trustedTeam && !drive ? { restricted: true } : {}),
       });
+      if (drive && created.driveId !== drive.owner.driveId)
+        throw new Error(driveText("drive.project.wrongDrive"));
       setName("");
       setIcon("");
       setColor(null);
@@ -178,7 +183,7 @@ export function CreateProjectDialog(props: {
               />
             </div>
           </div>
-          {!trustedTeam && (
+          {!trustedTeam && !drive && (
             <div className="flex items-start gap-3">
               <Switch
                 id="project-restricted"

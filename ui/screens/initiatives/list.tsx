@@ -1,3 +1,4 @@
+import { NeedsServer } from "../../embedded/needs-server.js";
 import { useRouterState } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useCallback, useMemo, useState, type DragEvent } from "react";
@@ -10,7 +11,12 @@ import {
   AvatarImage,
 } from "../../components/ui/avatar.js";
 import { Button } from "../../components/ui/button.js";
-import { throttled, useAccount, useSetPreference } from "../../lib/account.js";
+import {
+  usePreferenceQueue,
+  usePreferenceSessionKey,
+  usePreferenceState,
+  useSetPreference,
+} from "../../lib/account.js";
 import { AppLink, paths, useGo } from "../../lib/links.js";
 import { cn } from "../../lib/utils.js";
 import { EmptyState } from "../../shell/empty-state.js";
@@ -76,9 +82,10 @@ function useOpenedTab(
   explicit: unknown,
 ) {
   const api = useInitiativesApi();
-  const account = useAccount();
+  const account = usePreferenceState();
+  const sessionKey = usePreferenceSessionKey(workspaceId);
   const last =
-    sessionTabs.get(workspaceId) ??
+    sessionTabs.get(sessionKey) ??
     (account.status === "ready"
       ? (
           account.preferences["initiatives.lastTab"] as
@@ -113,8 +120,10 @@ function Loaded(props: { data: ViewsWorkspace; projectId?: string }) {
   const go = useGo();
   const location = useRouterState({ select: (s) => s.location });
   const search = useLocationSearch();
-  const account = useAccount();
+  const account = usePreferenceState();
   const setPreference = useSetPreference();
+  const queue = usePreferenceQueue();
+  const sessionKey = usePreferenceSessionKey(data.workspaceId);
   const tab = useOpenedTab(data.workspaceId, projectId, search.status);
   const [sort, setSort] = useState<{
     sort: InitiativeSort;
@@ -182,8 +191,8 @@ function Loaded(props: { data: ViewsWorkspace; projectId?: string }) {
       );
       url.searchParams.set("status", next);
       go(`${url.pathname}${url.search}`, { replace: true });
-      sessionTabs.set(data.workspaceId, next);
-      throttled(`initiatives.lastTab:${data.workspaceId}`, () =>
+      sessionTabs.set(sessionKey, next);
+      queue(`initiatives.lastTab:${data.workspaceId}`, () =>
         setPreference({
           key: "initiatives.lastTab",
           scope: data.workspaceId,
@@ -196,6 +205,8 @@ function Loaded(props: { data: ViewsWorkspace; projectId?: string }) {
       location.pathname,
       location.searchStr,
       setPreference,
+      queue,
+      sessionKey,
       data.workspaceId,
     ],
   );
@@ -259,9 +270,11 @@ function Loaded(props: { data: ViewsWorkspace; projectId?: string }) {
             }
           />
         ) : !first ? (
-          <p className="p-4 text-sm text-muted-foreground" role="status">
-            {t("initiatives.loading")}
-          </p>
+          <NeedsServer>
+            <p className="p-4 text-sm text-muted-foreground" role="status">
+              {t("initiatives.loading")}
+            </p>
+          </NeedsServer>
         ) : rows.length === 0 ? (
           <EmptyState
             art={tab === "all" && !projectId ? "initiatives" : "search"}

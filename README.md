@@ -11,23 +11,27 @@ Built on [Powerhouse](https://www.powerhouse.inc).
 
 ## Status
 
-Pre-release. It runs from source in a browser. The desktop installer doesn't start yet because of a Powerhouse defect, and the hosted server for teams hasn't run on a real deployment.
+Pre-release. Run Issueyard as a desktop app, as a standalone Connect backed by a hosted Switchboard, or as an installed drive app in a compatible Connect. Each organization has one primary drive. Desktop and standalone keep the organization switcher. In Connect, open one organization per drive.
+
+Read the [setup, compatibility and recovery guide](docs/operations/three-hosts.md) before trying the hosted builds. The drive app works in an unmodified Connect. Production rollout still needs a staging rehearsal with the intended services.
+
+## Install in Connect
+
+In Connect 6.3.18 or later, open **Settings → Packages → Available** and install **Issueyard**. Sign in, select **+ → Add Drive** and paste the address from **Settings → General → Copy address** in the organization. Approve its server the first time you open the drive. To create an organization, use **Create Drive** with the Issueyard app. Repeat for each additional organization. One installation serves all of them.
+
+For an existing desktop or cloud organization, join its owner and drive. Creating a new drive with the same name starts a different history. Allow the initial sync to finish before going offline. Keep the profile until the owner confirms your edits.
+
+Operators receiving an npm archive can find the host requirements and installation steps in [Prepare a Connect host](docs/operations/three-hosts.md#prepare-a-connect-host).
 
 ## Run it
 
-You need Node.js 24+, pnpm 12.8.1 and the Powerhouse CLI, `ph`:
+Use Node.js 24+, pnpm 12.8.1 and the project’s pinned Powerhouse CLI.
 
 ```sh
-pnpm add -g ph-cmd@6.3.0-dev.20
-```
-
-Then build and start the app:
-
-```sh
-pnpm install
-ph run connect build
-ph build
-ph run desktop
+pnpm install --frozen-lockfile
+pnpm exec ph-cli run connect build
+pnpm run build
+pnpm exec ph-cli run desktop
 ```
 
 Open http://localhost:6879.

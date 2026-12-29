@@ -164,7 +164,7 @@ jobs:
       - name: Stamp the version
         run: node scripts/stamp-version.ts "$VERSION"
       - run: pnpm exec ph-cli run connect build
-      - run: pnpm exec ph-cli build
+      - run: pnpm run build
       # The agent bridge, bundled into hosts/desktop/bridge/, which the
       # desktop build stages into the app with the rest of hosts/.
       - run: pnpm bridge:build
@@ -202,7 +202,7 @@ jobs:
           done
           npm_config_before="$(git log -1 --format=%cI)"
           export npm_config_before
-          pnpm exec ph-cli run desktop build
+          node scripts/build-desktop.mjs
 
       # The runner only warns when it writes no feed; a release without one
       # never reaches an installed app.

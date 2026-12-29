@@ -45,6 +45,20 @@ describe('a drive in a window that reads through the Switchboard (02 "Read path"
     ).rejects.toThrow(/didn't reach this computer/);
   });
 
+  it("ignores a different drive and stops when setup is cancelled", async () => {
+    const relist = vi.fn(() => Promise.resolve());
+    await expect(
+      untilListed("selected", {
+        relist,
+        current: () => relist.mock.calls.length < 2,
+        listed: () => [drive("other")],
+        pauseMs: 0,
+        timeoutMs: 100,
+      }),
+    ).rejects.toThrow(/account changed/);
+    expect(relist).toHaveBeenCalledTimes(2);
+  });
+
   it("owned elsewhere, becomes a replica on the local Switchboard first", async () => {
     const local = new FakeIndexApi();
     setDrives([drive("drive-1")]);

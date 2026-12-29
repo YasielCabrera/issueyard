@@ -1,4 +1,4 @@
-import { useState, type ComponentProps } from "react";
+import { useRef, useState, type ComponentProps } from "react";
 import { Input } from "./ui/input.js";
 
 /**
@@ -16,6 +16,9 @@ export function CommitInput({
   onCommit: (value: string) => void;
   allowEmpty?: boolean;
 }) {
+  // Enter can be followed by blur before Reactor acknowledges the new value.
+  // Escape also blurs before React has applied the reverted draft.
+  const skipBlur = useRef(false);
   const [draft, setDraft] = useState(value);
   const [shown, setShown] = useState(value);
   if (value !== shown) {
@@ -34,13 +37,21 @@ export function CommitInput({
     <Input
       {...props}
       value={draft}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
+      onChange={(e) => {
+        skipBlur.current = false;
+        setDraft(e.target.value);
+      }}
+      onBlur={() => {
+        if (!skipBlur.current) commit();
+        skipBlur.current = false;
+      }}
       onKeyDown={(e) => {
         if (e.key === "Enter") {
           e.preventDefault();
-          commit();
+          if (!skipBlur.current) commit();
+          skipBlur.current = true;
         } else if (e.key === "Escape") {
+          skipBlur.current = true;
           setDraft(value);
           e.currentTarget.blur();
         }

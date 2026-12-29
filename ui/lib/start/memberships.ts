@@ -1,24 +1,28 @@
 // Owner: lane L2. For each owner the account knows, asks `myMemberships` and adds a missing membership to the home with `addMembership` (04-11).
+import { userKey } from "../browser-profile.js";
 import { readLocal, writeLocal } from "../local-store.js";
+import { storedAddress } from "../organization-owner.js";
 import type { StartContext, StartTask } from "./context.js";
 
 const PENDING = "pending-owners";
 
 /** Owner URLs an accepted invite named before the home registered the workspace (04 "Invitations", step 3). */
 export async function pendingOwners(): Promise<string[]> {
-  return (await readLocal<string[]>(PENDING)) ?? [];
+  return (await readLocal<string[]>(userKey(PENDING))) ?? [];
 }
 
 export async function rememberPendingOwner(url: string): Promise<void> {
+  const key = userKey(PENDING);
   const known = await pendingOwners();
-  if (!known.includes(url)) await writeLocal(PENDING, [...known, url]);
+  if (!known.includes(url)) await writeLocal(key, [...known, url]);
 }
 
 export async function forgetPendingOwner(url: string): Promise<void> {
+  const key = userKey(PENDING);
   const known = await pendingOwners();
   if (known.includes(url))
     await writeLocal(
-      PENDING,
+      key,
       known.filter((entry) => entry !== url),
     );
 }
@@ -63,9 +67,19 @@ async function reconcile(
   } catch {
     return;
   }
+  // An owner can answer before its workspace and drive links have arrived.
+  // Keep our only way to rediscover it until the home can take over.
+  let registered = context.memberships.some(
+    (m) => storedAddress(m.ownerUrl) === owner,
+  );
   let complete = true;
   for (const membership of listed) {
-    if (known.has(membership.workspaceId)) continue;
+    if (context.current && !context.current()) return;
+    if (
+      known.has(membership.workspaceId) ||
+      context.inactiveWorkspaceIds?.includes(membership.workspaceId)
+    )
+      continue;
     try {
       await context.api.addMembership({
         workspaceId: membership.workspaceId,
@@ -75,11 +89,14 @@ async function reconcile(
         name: membership.name,
       });
       known.add(membership.workspaceId);
+      registered = true;
     } catch {
       complete = false;
     }
   }
-  if (complete && pending.some((url) => originOf(url) === owner))
-    for (const url of pending)
-      if (originOf(url) === owner) await forgetPendingOwner(url);
+  if (!complete || !registered) return;
+  for (const url of pending) {
+    if (context.current && !context.current()) return;
+    if (originOf(url) === owner) await forgetPendingOwner(url);
+  }
 }

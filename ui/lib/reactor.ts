@@ -20,13 +20,21 @@ import {
   useSelectedDrive as useSelectedDriveCore,
   useSelectedDriveSafe as useSelectedDriveSafeCore,
 } from "@powerhousedao/reactor-browser";
+import type { Action } from "document-model";
+import { useDriveWrites, type DriveWrites } from "./drive-context.js";
+import { driveText } from "../strings/drive.js";
 import { useMemo } from "react";
+import { expiredBrowserSession } from "./browser-profile.js";
 import { ClientTooOldError, updateRequiredFor } from "./client-gate.js";
 
 /** Throws `ClientTooOldError` while the server's minimum is above this build. */
 export function assertWritable(): void {
   const minimum = updateRequiredFor();
   if (minimum !== undefined) throw new ClientTooOldError(minimum);
+  if (expiredBrowserSession())
+    throw new Error(
+      "Sign in again before saving. Your local work has been kept.",
+    );
 }
 
 /**
@@ -69,8 +77,9 @@ type FullClient = NonNullable<ReturnType<typeof getFullReactorClientCore>>;
 const clients = new WeakMap<object, object>();
 
 /** `client` with every method but the reads in `READS` gated, at any depth. */
-function gateWrites<T extends object>(client: T): T {
-  const known = clients.get(client);
+function gateWrites<T extends object>(client: T, drive?: DriveWrites): T {
+  const cache = drive?.clients ?? clients;
+  const known = cache.get(client);
   if (known) return known as T;
   const proxy = new Proxy(client, {
     get(object, key) {
@@ -80,15 +89,43 @@ function gateWrites<T extends object>(client: T): T {
         if (READS.has(key)) return method.bind(object);
         return (...args: unknown[]) => {
           assertWritable();
+          if (drive) {
+            drive.check();
+            if (
+              (key === "addFile" ||
+                key === "moveNode" ||
+                key === "addRelationship") &&
+              args[0] !== drive.driveId
+            )
+              throw new Error(driveText("drive.scope.outside"));
+            if (key === "addFile") {
+              return Promise.resolve(method.apply(object, args)).then(
+                (result) => {
+                  drive.added((result as { documentId: string }).documentId);
+                  return result;
+                },
+              );
+            }
+            if (key === "execute") {
+              const actions = args[2] as Action[];
+              drive.record(args[0] as string, actions);
+              return Promise.resolve(method.apply(object, args)).catch(
+                (error: unknown) => {
+                  drive.discard(actions);
+                  throw error;
+                },
+              );
+            }
+          }
           return method.apply(object, args);
         };
       }
       return typeof value === "object" && value !== null
-        ? gateWrites(value)
+        ? gateWrites(value, drive)
         : value;
     },
   });
-  clients.set(client, proxy);
+  cache.set(client, proxy);
   return proxy;
 }
 
@@ -99,11 +136,22 @@ type Dispatch = (
 ) => void;
 
 /** A dispatch that reports a refusal through `onErrors` and sends nothing. */
-function guardDispatch<D extends Dispatch>(dispatch: D): D {
+function guardDispatch<D extends Dispatch>(
+  dispatch: D,
+  drive?: DriveWrites,
+  document?: unknown,
+): D {
   return ((actions, onErrors, onSuccess) => {
-    const minimum = updateRequiredFor();
-    if (minimum !== undefined) {
-      onErrors?.([new ClientTooOldError(minimum)]);
+    try {
+      assertWritable();
+      if (drive) {
+        const id = (document as { header?: { id?: string } } | undefined)
+          ?.header?.id;
+        if (!id) throw new Error(driveText("drive.scope.outside"));
+        drive.record(id, Array.isArray(actions) ? actions : [actions]);
+      }
+    } catch (error) {
+      onErrors?.([error as Error]);
       return;
     }
     dispatch(actions, onErrors, onSuccess);
@@ -117,25 +165,32 @@ function guardedHook<A extends unknown[], R extends readonly unknown[]>(
   return (...args) => {
     const result = hook(...args);
     const [first, dispatch] = result;
+    const drive = useDriveWrites();
     return useMemo(
       () =>
         typeof dispatch === "function"
-          ? ([first, guardDispatch(dispatch as Dispatch)] as unknown as R)
+          ? ([
+              first,
+              guardDispatch(dispatch as Dispatch, drive, first),
+            ] as unknown as R)
           : result,
       // oxlint-disable-next-line react-hooks/exhaustive-deps -- `result` follows `first` and `dispatch`.
-      [first, dispatch],
+      [first, dispatch, drive],
     );
   };
 }
 
 export function useReactorClient(): Client | undefined {
   const client = useReactorClientCore();
-  return client && gateWrites(client);
+  const drive = useDriveWrites();
+  return client && gateWrites(client, drive);
 }
 
-export function getFullReactorClient(): FullClient | undefined {
+export function getFullReactorClient(
+  drive?: DriveWrites,
+): FullClient | undefined {
   const client = getFullReactorClientCore();
-  return client && gateWrites(client);
+  return client && gateWrites(client, drive);
 }
 
 /** Like `addDocument`, rejecting with `ClientTooOldError` below the minimum. */
@@ -163,5 +218,6 @@ export const useSelectedDriveSafe = guardedHook(useSelectedDriveSafeCore);
 /** The reactor's client halves, with `write` gated. */
 export const useReactorHalves: typeof useReactorHalvesCore = () => {
   const halves = useReactorHalvesCore();
-  return halves && gateWrites(halves);
+  const drive = useDriveWrites();
+  return halves && gateWrites(halves, drive);
 };

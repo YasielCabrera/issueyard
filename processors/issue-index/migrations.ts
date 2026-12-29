@@ -14,6 +14,7 @@ export const TABLES = [
   "workspaces",
   "document_flags",
   "index_errors",
+  "index_waiting",
   "projects",
   "statuses",
   "labels",
@@ -79,6 +80,19 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("operation_id", "text", (col) => col.notNull())
     .addColumn("error", "text", (col) => col.notNull())
     .addColumn("at", "timestamptz", (col) => col.notNull())
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("index_waiting")
+    .addColumn("drive_id", ID, (col) => col.notNull())
+    .addColumn("document_id", ID, (col) => col.notNull())
+    .addColumn("operation_index", "integer", (col) => col.notNull())
+    .addColumn("entry", "text", (col) => col.notNull())
+    .addPrimaryKeyConstraint("index_waiting_pk", [
+      "document_id",
+      "operation_index",
+    ])
     .ifNotExists()
     .execute();
 

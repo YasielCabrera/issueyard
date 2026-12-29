@@ -12,6 +12,14 @@ import {
   WorkspaceSettingsInput,
   workspaceModel,
 } from "../definition.js";
+import {
+  AlreadyInitialized,
+  NameInvalid,
+  SlugInvalid,
+  ColorInvalid,
+  IconInvalid,
+  SwitchboardUnchanged,
+} from "../errors.js";
 
 const NAME_MAX = 80;
 
@@ -66,11 +74,7 @@ export const workspaceDetails = workspaceModel.module("details", {
           at: at(),
         },
       }),
-      errors: {
-        AlreadyInitialized: { code: "ALREADY_INITIALIZED" },
-        NameInvalid: { code: "NAME_INVALID" },
-        SlugInvalid: { code: "SLUG_INVALID" },
-      },
+      errors: [AlreadyInitialized, NameInvalid, SlugInvalid],
       reduce(state, input, { errors }) {
         if (state.name !== "") throw new errors.AlreadyInitialized();
         if (!isWorkspaceName(input.name)) throw new errors.NameInvalid();
@@ -90,7 +94,7 @@ export const workspaceDetails = workspaceModel.module("details", {
       input: ph.input({
         fields: { name: ph.String({ required: true }), at: at() },
       }),
-      errors: { NameInvalid: { code: "NAME_INVALID" } },
+      errors: [NameInvalid],
       reduce(state, input, { errors }) {
         if (!isWorkspaceName(input.name)) throw new errors.NameInvalid();
         state.name = input.name.trim();
@@ -101,7 +105,7 @@ export const workspaceDetails = workspaceModel.module("details", {
       input: ph.input({
         fields: { slug: ph.String({ required: true }), at: at() },
       }),
-      errors: { SlugInvalid: { code: "SLUG_INVALID" } },
+      errors: [SlugInvalid],
       reduce(state, input, { errors }) {
         if (!isWorkspaceSlug(input.slug)) throw new errors.SlugInvalid();
         state.slug = input.slug;
@@ -112,10 +116,7 @@ export const workspaceDetails = workspaceModel.module("details", {
       input: ph.input({
         fields: { icon: ph.String(), color: ph.String(), at: at() },
       }),
-      errors: {
-        ColorInvalid: { code: "COLOR_INVALID" },
-        IconInvalid: { code: "ICON_INVALID" },
-      },
+      errors: [ColorInvalid, IconInvalid],
       reduce(state, input, { errors }) {
         if (input.color != null && !isHexColor(input.color)) {
           throw new errors.ColorInvalid();
@@ -151,7 +152,7 @@ export const workspaceDetails = workspaceModel.module("details", {
           at: at(),
         },
       }),
-      errors: { SwitchboardUnchanged: { code: "SWITCHBOARD_UNCHANGED" } },
+      errors: [SwitchboardUnchanged],
       reduce(state, input, { errors }) {
         const next = identityOf(input.switchboard);
         const current = identityOf(state.switchboard);

@@ -1,6 +1,11 @@
 import { ph } from "document-model";
 import { SyncMode, at, calendarDate } from "../../../shared/types.js";
 import { projectModel } from "../definition.js";
+import {
+  RepositoryTaken,
+  IntakeStatusInvalid,
+  RepositoryNotFound,
+} from "../errors.js";
 
 /** Newly imported open GitHub issues land in one of these categories (08 "Intake status"). */
 const INTAKE = new Set(["BACKLOG", "UNSTARTED", "STARTED"]);
@@ -20,9 +25,6 @@ const RepositoryInput = ph.input("RepositoryInput", {
     publishNewIssues: ph.Boolean({ required: true }),
   },
 });
-
-const RepositoryNotFound = { code: "REPOSITORY_NOT_FOUND" };
-const IntakeStatusInvalid = { code: "INTAKE_STATUS_INVALID" };
 
 type Statuses = { id: string; category: string }[];
 
@@ -51,10 +53,7 @@ export const projectRepositories = projectModel.module("repositories", {
           at: at(),
         },
       }),
-      errors: {
-        RepositoryTaken: { code: "REPOSITORY_TAKEN" },
-        IntakeStatusInvalid,
-      },
+      errors: [RepositoryTaken, IntakeStatusInvalid],
       reduce(state, input, { errors }) {
         const { repository } = input;
         if (
@@ -105,7 +104,7 @@ export const projectRepositories = projectModel.module("repositories", {
           at: at(),
         },
       }),
-      errors: { RepositoryNotFound, IntakeStatusInvalid },
+      errors: [RepositoryNotFound, IntakeStatusInvalid],
       reduce(state, input, { errors }) {
         const repository = state.repositories.find(
           (item) => item.id === input.id,
@@ -149,7 +148,7 @@ export const projectRepositories = projectModel.module("repositories", {
       }),
       // Shares the catalog row with UPDATE_REPOSITORY, whose changed intake
       // status is what IntakeStatusInvalid rejects. A removal has no intake.
-      errors: { RepositoryNotFound, IntakeStatusInvalid },
+      errors: [RepositoryNotFound, IntakeStatusInvalid],
       reduce(state, input, { errors }) {
         const index = state.repositories.findIndex(
           (item) => item.id === input.id,
@@ -176,7 +175,7 @@ export const projectRepositories = projectModel.module("repositories", {
           at: at(),
         },
       }),
-      errors: { RepositoryNotFound },
+      errors: [RepositoryNotFound],
       reduce(state, input, { errors }) {
         if (
           !state.repositories.some((item) => item.id === input.repositoryId)

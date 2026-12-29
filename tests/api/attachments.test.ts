@@ -7,6 +7,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { expectRejected } from "../../document-models/shared/testing.js";
 import { Issue } from "../../document-models/issue/index.js";
+import { Plan } from "../../document-models/plan/index.js";
+import { planPolicy } from "../../document-models/plan/policy.js";
 import {
   actions,
   apply,
@@ -286,4 +288,34 @@ describe("attachment service", () => {
     expect(history.status).toBe(200);
     expect(await history.text()).toBe("quarterly numbers");
   }, 30_000);
+
+  it("serves an attachment added after a plan, whose schema the attachment index can't read (PH-325)", async () => {
+    const issueId = await tracker.createIssue(workspace, projectId, "Release");
+    const client = tracker.switchboard.client;
+    const policy = planPolicy(workspace.rosters, workspace.botAddress);
+    const draft = await client.read.newDocument("issueyard/plan", {
+      initialState: { auth: policy },
+    });
+    (draft.state as { auth?: unknown }).auth = policy;
+    const added = await client.write.drives.addFile(workspace.driveId, draft);
+    await added.readable;
+    const init = await client.write.execute(added.documentId, "main", [
+      Plan.actions.initPlan({
+        issueId,
+        title: "Release checklist",
+        body: "Publish the notes",
+        actorLabel: "Release editor",
+        revisionId: randomUUID(),
+        at: new Date().toISOString(),
+      }),
+    ]);
+    await init.readable;
+    const plan = await client.read.get(added.documentId);
+    expect(plan.state).toMatchObject({ global: { issueId, revision: 1 } });
+    const bytes = new TextEncoder().encode("Notes attached after the plan");
+    const notes = await attach(bytes, "text/plain", "release.txt");
+    const result = await download(notes, bytes, alice);
+    expect(result.status).toBe(200);
+    expect(await result.text()).toBe("Notes attached after the plan");
+  }, 60_000);
 });

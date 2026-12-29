@@ -247,6 +247,32 @@ describe("routes", () => {
     });
   }, 30_000);
 
+  it("serves only the primary drive and keeps repository controls on its owner", async () => {
+    const status =
+      "github/status?workspaceId=" + workspace.workspaceId + "&primaryDriveId=";
+    const sync =
+      "github/repositories/" + repositoryId + "/sync?primaryDriveId=";
+    const listed = await route("GET", status + workspace.driveId, bob);
+    expect(listed.status).toBe(200);
+    expect(listed.body).toMatchObject({
+      connections: [],
+      deviceFlow: false,
+      repositories: [{ projectId, repositoryId }],
+    });
+    expect((await route("GET", status + "another-drive", alice)).status).toBe(
+      404,
+    );
+    expect((await route("POST", sync + "another-drive", alice)).status).toBe(
+      404,
+    );
+    expect((await route("POST", sync + workspace.driveId, bob)).status).toBe(
+      403,
+    );
+    expect(
+      (await route("POST", sync + workspace.driveId, alice)).body,
+    ).toMatchObject({ queued: true });
+  });
+
   /** The path of a route with real ids, and the workspace in the query or body. */
   const target = (spec: (typeof ROUTES)[number]) => {
     const path = spec.path

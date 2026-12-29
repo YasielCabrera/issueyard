@@ -11,6 +11,7 @@ export const TABLES = [
   "devices",
   "replicas",
   "workspace_moves",
+  "workspace_creations",
 ] as const;
 
 const ID = "varchar(255)";
@@ -51,6 +52,26 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("owner_url", "text", (col) => col.notNull())
     .addColumn("membership_id", ID)
     .addColumn("created_at", "timestamptz", (col) => col.notNull())
+    .ifNotExists()
+    .execute();
+
+  await db.schema
+    .createTable("workspace_creations")
+    .addColumn("owner_key", "text", (c) => c.notNull())
+    .addColumn("caller", "text", (c) => c.notNull())
+    .addColumn("request_id", ID, (c) => c.notNull())
+    .addColumn("name", "text", (c) => c.notNull())
+    .addColumn("slug", "text", (c) => c.notNull())
+    .addColumn("workspace_id", ID, (c) => c.notNull().unique())
+    .addColumn("drive_id", ID, (c) => c.notNull().unique())
+    .addColumn("drafts", "text", (c) => c.notNull())
+    .addColumn("committed", "boolean", (c) => c.notNull().defaultTo(false))
+    .addColumn("registered", "boolean", (c) => c.notNull().defaultTo(false))
+    .addPrimaryKeyConstraint("workspace_creations_pkey", [
+      "owner_key",
+      "caller",
+      "request_id",
+    ])
     .ifNotExists()
     .execute();
 

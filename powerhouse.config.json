@@ -25,6 +25,18 @@
     "home": {
       "background": null
     },
+    "pwa": {
+      "runtimeCaching": [
+        {
+          "urlPattern": "/home.json",
+          "handler": "NetworkFirst",
+          "options": {
+            "cacheName": "issueyard-home",
+            "networkTimeoutSeconds": 5
+          }
+        }
+      ]
+    },
     "ai": {
       "assistantEnabled": false
     },

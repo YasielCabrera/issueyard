@@ -1,4 +1,5 @@
-import { desktopShell, useAttachments } from "@powerhousedao/reactor-browser";
+import { useAttachments } from "../../lib/workspace-attachments.js";
+import { desktopShell } from "@powerhousedao/reactor-browser";
 import {
   Eye,
   ExternalLink,

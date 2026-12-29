@@ -6,6 +6,7 @@ import {
   PREFERENCE_VALUE_MAX_BYTES,
   preferenceRule,
 } from "../../v1/preferences.js";
+import { PreferenceInvalid } from "../errors.js";
 
 type Item = { id: string; at?: string };
 
@@ -38,7 +39,7 @@ export const accountPreferences = accountModel.module("preferences", {
           at: at(),
         },
       }),
-      errors: { PreferenceInvalid: { code: "PREFERENCE_INVALID" } },
+      errors: [PreferenceInvalid],
       reduce(state, input, { errors }) {
         const rule = preferenceRule(input.key);
         const value = parseValue(input.value);

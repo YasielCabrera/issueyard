@@ -52,6 +52,9 @@ export const en = {
   "notFound.title": "Page not found",
   "notFound.body": "Nothing lives at this address.",
   "notFound.home": "Go home",
+  "notFound.signIn.title": "Sign in to open this page",
+  "notFound.signIn.body":
+    "The page may belong to a workspace you’re a member of.",
 
   "onboarding.noWorkspace.title": "No workspace yet",
   "onboarding.noWorkspace.body": "Workspaces arrive in the next milestone.",

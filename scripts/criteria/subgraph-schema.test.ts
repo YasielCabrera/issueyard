@@ -25,7 +25,7 @@ const spec = readFileSync(
 
 function producedSdl(): DocumentNode {
   const read = readSubgraphProtocol(IssueyardSubgraph);
-  if (read.kind !== "code-first") throw new Error(`${read.kind} subgraph`);
+  if (read.kind !== "supported") throw new Error(`${read.kind} subgraph`);
   const { definition, diagnostics } = read.protocol.describe();
   if (!definition) throw new Error(JSON.stringify(diagnostics));
   return parse(print(projectSubgraphGraphQL(definition) as DocumentNode));

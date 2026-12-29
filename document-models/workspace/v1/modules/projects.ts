@@ -1,6 +1,7 @@
 import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import { ProjectEntryInput, workspaceModel } from "../definition.js";
+import { DuplicateKey, DuplicateProject, EntryNotFound } from "../errors.js";
 
 type Entry = { id: string; key?: string | null; restricted: boolean };
 
@@ -23,10 +24,7 @@ export const workspaceProjects = workspaceModel.module("projects", {
           at: at(),
         },
       }),
-      errors: {
-        DuplicateKey: { code: "DUPLICATE_KEY" },
-        DuplicateProject: { code: "DUPLICATE_PROJECT" },
-      },
+      errors: [DuplicateKey, DuplicateProject],
       reduce(state, input, { errors }) {
         const { entry } = input;
         const duplicate = state.projects.some(
@@ -61,10 +59,7 @@ export const workspaceProjects = workspaceModel.module("projects", {
           at: at(),
         },
       }),
-      errors: {
-        EntryNotFound: { code: "ENTRY_NOT_FOUND" },
-        DuplicateKey: { code: "DUPLICATE_KEY" },
-      },
+      errors: [EntryNotFound, DuplicateKey],
       reduce(state, input, { errors }) {
         const entry = state.projects.find((p) => p.id === input.id);
         if (!entry) throw new errors.EntryNotFound();

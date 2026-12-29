@@ -6,7 +6,7 @@
 #   deploy/rehearsal/run.sh --down                   # removes the stack and its volumes
 #
 # The images must exist: `docker compose -p iy6-l9 --env-file deploy/.env
-# -f deploy/compose.yaml -f deploy/rehearsal/compose.yaml build switchboard connect`
+# -f deploy/compose.yaml -f deploy/rehearsal/compose.yaml build switchboard connect backup`
 # (the first run of the suite writes deploy/.env; for the build alone, a file
 # with POSTGRES_PASSWORD, HOME_DOMAIN, APP_DOMAIN and PUBLIC_URL does).
 # The suite brings the stack up itself (tests/staging/rehearsal/stack.ts) and

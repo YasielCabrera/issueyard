@@ -1,3 +1,4 @@
+import { useDriveSession, publicLink } from "../../lib/drive-context.js";
 import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useRouterState } from "@tanstack/react-router";
 import { Issue } from "document-models/issue";
@@ -89,6 +90,7 @@ function Body(props: {
   const data = useViewsWorkspace()!;
   const workspace = useOptionalWorkspace()!;
   const go = useGo();
+  const drive = useDriveSession();
   const index = useIndexApi();
   const writer = useIssueWriter();
   const api = useInitiativesApi();
@@ -256,7 +258,10 @@ function Body(props: {
                 onSelect={() => {
                   void navigator.clipboard
                     .writeText(
-                      `${window.location.origin}${paths.workspace(data.slug)}/initiatives/${id}`,
+                      publicLink(
+                        `${paths.workspace(data.slug)}/initiatives/${id}`,
+                        drive,
+                      ),
                     )
                     .then(() => toast(t("initiatives.detail.linkCopied")));
                 }}

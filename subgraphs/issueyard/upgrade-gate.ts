@@ -376,6 +376,11 @@ export class ModelUpgrades {
     this.unsubscribe = undefined;
   }
 
+  shutdown(): Promise<void> {
+    this.stop();
+    return this.sweeps;
+  }
+
   /** A device registered with `clientVersion`; one that can write an older version makes every workspace stale. */
   deviceReported(clientVersion: string | null | undefined): Promise<void> {
     if (!clientVersion || compareVersions(clientVersion, NEWEST_RELEASE) < 0)

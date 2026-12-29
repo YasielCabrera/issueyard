@@ -24,11 +24,21 @@ import {
   titleOf,
   unique,
 } from "../rules.js";
-
-const SortKeyInvalid = { code: "SORT_KEY_INVALID" };
-const AssigneeInvalid = { code: "ASSIGNEE_INVALID" };
-const AssigneeLimit = { code: "ASSIGNEE_LIMIT" };
-const LabelLimit = { code: "LABEL_LIMIT" };
+import {
+  AlreadyInitialized,
+  TitleInvalid,
+  DescriptionTooLong,
+  SortKeyInvalid,
+  AssigneeInvalid,
+  AssigneeLimit,
+  LabelLimit,
+  EstimateInvalid,
+  DatesOutOfOrder,
+  InvalidInput,
+  StaleRevision,
+  AlreadyArchived,
+  NotArchived,
+} from "../errors.js";
 
 const assigneeFields = () => ({
   address: ph.EthereumAddress(),
@@ -68,18 +78,18 @@ export const issueCore = issueModel.module("core", {
           at: at(),
         },
       }),
-      errors: {
-        AlreadyInitialized: { code: "ALREADY_INITIALIZED" },
-        TitleInvalid: { code: "TITLE_INVALID" },
-        DescriptionTooLong: { code: "DESCRIPTION_TOO_LONG" },
+      errors: [
+        AlreadyInitialized,
+        TitleInvalid,
+        DescriptionTooLong,
         SortKeyInvalid,
         AssigneeInvalid,
         AssigneeLimit,
         LabelLimit,
-        EstimateInvalid: { code: "ESTIMATE_INVALID" },
-        DatesOutOfOrder: { code: "DATES_OUT_OF_ORDER" },
-        InvalidInput: { code: "INVALID_INPUT" },
-      },
+        EstimateInvalid,
+        DatesOutOfOrder,
+        InvalidInput,
+      ],
       reduce(state, input, { errors, action }) {
         if (isInitialized(state)) throw new errors.AlreadyInitialized();
         const title = titleOf(input.title);
@@ -139,7 +149,7 @@ export const issueCore = issueModel.module("core", {
       input: ph.input({
         fields: { title: ph.String({ required: true }), at: at() },
       }),
-      errors: { TitleInvalid: { code: "TITLE_INVALID" } },
+      errors: [TitleInvalid],
       reduce(state, input, { errors }) {
         const title = titleOf(input.title);
         if (title === null) throw new errors.TitleInvalid();
@@ -156,10 +166,7 @@ export const issueCore = issueModel.module("core", {
           at: at(),
         },
       }),
-      errors: {
-        DescriptionTooLong: { code: "DESCRIPTION_TOO_LONG" },
-        StaleRevision: { code: "STALE_REVISION" },
-      },
+      errors: [DescriptionTooLong, StaleRevision],
       reduce(state, input, { errors }) {
         if (input.description.length > DESCRIPTION_MAX) {
           throw new errors.DescriptionTooLong();
@@ -184,7 +191,7 @@ export const issueCore = issueModel.module("core", {
           at: at(),
         },
       }),
-      errors: { SortKeyInvalid },
+      errors: [SortKeyInvalid],
       reduce(state, input, { errors }) {
         if (!isSortKey(input.sortKey)) throw new errors.SortKeyInvalid();
         state.statusId = input.statusId;
@@ -196,7 +203,7 @@ export const issueCore = issueModel.module("core", {
       input: ph.input({
         fields: { sortKey: ph.String({ required: true }), at: at() },
       }),
-      errors: { SortKeyInvalid },
+      errors: [SortKeyInvalid],
       reduce(state, input, { errors }) {
         if (!isSortKey(input.sortKey)) throw new errors.SortKeyInvalid();
         state.sortKey = input.sortKey;
@@ -214,7 +221,7 @@ export const issueCore = issueModel.module("core", {
 
     addAssignee: global({
       input: ph.input({ fields: assigneeFields() }),
-      errors: { AssigneeInvalid, AssigneeLimit },
+      errors: [AssigneeInvalid, AssigneeLimit],
       reduce(state, input, { errors }) {
         const assignee = assigneeOf(input);
         if (assignee === null) throw new errors.AssigneeInvalid();
@@ -228,7 +235,7 @@ export const issueCore = issueModel.module("core", {
 
     removeAssignee: global({
       input: ph.input({ fields: assigneeFields() }),
-      errors: { AssigneeInvalid },
+      errors: [AssigneeInvalid],
       reduce(state, input, { errors }) {
         const assignee = assigneeOf(input);
         if (assignee === null) throw new errors.AssigneeInvalid();
@@ -266,7 +273,7 @@ export const issueCore = issueModel.module("core", {
       input: ph.input({
         fields: { labelId: ph.OID({ required: true }), at: at() },
       }),
-      errors: { LabelLimit },
+      errors: [LabelLimit],
       reduce(state, input, { errors }) {
         if (state.labelIds.includes(input.labelId)) return;
         if (state.labelIds.length >= LABEL_MAX) throw new errors.LabelLimit();
@@ -285,7 +292,7 @@ export const issueCore = issueModel.module("core", {
 
     setEstimate: global({
       input: ph.input({ fields: { estimate: ph.Float(), at: at() } }),
-      errors: { EstimateInvalid: { code: "ESTIMATE_INVALID" } },
+      errors: [EstimateInvalid],
       reduce(state, input, { errors }) {
         if (!isEstimate(input.estimate)) throw new errors.EstimateInvalid();
         state.estimate = input.estimate ?? null;
@@ -300,7 +307,7 @@ export const issueCore = issueModel.module("core", {
           at: at(),
         },
       }),
-      errors: { DatesOutOfOrder: { code: "DATES_OUT_OF_ORDER" } },
+      errors: [DatesOutOfOrder],
       reduce(state, input, { errors }) {
         if (!datesInOrder(input.startDate, input.dueDate)) {
           throw new errors.DatesOutOfOrder();
@@ -382,7 +389,7 @@ export const issueCore = issueModel.module("core", {
           at: at(),
         },
       }),
-      errors: { AlreadyArchived: { code: "ALREADY_ARCHIVED" } },
+      errors: [AlreadyArchived],
       reduce(state, input, { errors }) {
         if (state.archivedAt != null) throw new errors.AlreadyArchived();
         state.archivedAt = input.at;
@@ -391,7 +398,7 @@ export const issueCore = issueModel.module("core", {
 
     restore: global({
       input: ph.input({ fields: { at: at() } }),
-      errors: { NotArchived: { code: "NOT_ARCHIVED" } },
+      errors: [NotArchived],
       reduce(state, _input, { errors }) {
         if (state.archivedAt == null) throw new errors.NotArchived();
         state.archivedAt = null;
@@ -408,7 +415,7 @@ export const issueCore = issueModel.module("core", {
           at: at(),
         },
       }),
-      errors: { InvalidInput: { code: "INVALID_INPUT" }, LabelLimit },
+      errors: [InvalidInput, LabelLimit],
       reduce(state, input, { errors }) {
         if (input.projectId === state.projectId) {
           throw new errors.InvalidInput();

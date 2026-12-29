@@ -3,6 +3,13 @@ import { at } from "../../../shared/types.js";
 import { isHexColor, trimmedLengthWithin } from "../../../shared/rules.js";
 import { projectModel } from "../definition.js";
 import { LABEL_DESCRIPTION_MAX, LABEL_NAME_MAX, sameName } from "../rules.js";
+import {
+  LabelNameTaken,
+  LabelInvalid,
+  GroupNotFound,
+  LabelNotFound,
+  GroupNameTaken,
+} from "../errors.js";
 
 /** 05 "Labels": name 1 to 50 characters, a hex color. */
 const isNamedColor = (input: { name: string; color: string }) =>
@@ -50,11 +57,7 @@ export const projectLabels = projectModel.module("labels", {
   operations: ({ global }) => ({
     createLabel: global({
       input: ph.input({ fields: labelFields() }),
-      errors: {
-        LabelNameTaken: { code: "LABEL_NAME_TAKEN" },
-        LabelInvalid: { code: "LABEL_INVALID" },
-        GroupNotFound: { code: "GROUP_NOT_FOUND" },
-      },
+      errors: [LabelNameTaken, LabelInvalid, GroupNotFound],
       reduce(state, input, { errors }) {
         if (!isLabel(input)) throw new errors.LabelInvalid();
         if (state.labels.some((l) => sameName(l.name, input.name))) {
@@ -72,12 +75,7 @@ export const projectLabels = projectModel.module("labels", {
 
     updateLabel: global({
       input: ph.input({ fields: labelFields() }),
-      errors: {
-        LabelNotFound: { code: "LABEL_NOT_FOUND" },
-        LabelNameTaken: { code: "LABEL_NAME_TAKEN" },
-        LabelInvalid: { code: "LABEL_INVALID" },
-        GroupNotFound: { code: "GROUP_NOT_FOUND" },
-      },
+      errors: [LabelNotFound, LabelNameTaken, LabelInvalid, GroupNotFound],
       reduce(state, input, { errors }) {
         const index = state.labels.findIndex((l) => l.id === input.id);
         if (index === -1) throw new errors.LabelNotFound();
@@ -100,7 +98,7 @@ export const projectLabels = projectModel.module("labels", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { LabelNotFound: { code: "LABEL_NOT_FOUND" } },
+      errors: [LabelNotFound],
       reduce(state, input, { errors }) {
         if (!state.labels.some((l) => l.id === input.id)) {
           throw new errors.LabelNotFound();
@@ -111,10 +109,7 @@ export const projectLabels = projectModel.module("labels", {
 
     createLabelGroup: global({
       input: ph.input({ fields: groupFields() }),
-      errors: {
-        GroupNameTaken: { code: "GROUP_NAME_TAKEN" },
-        LabelInvalid: { code: "LABEL_INVALID" },
-      },
+      errors: [GroupNameTaken, LabelInvalid],
       reduce(state, input, { errors }) {
         if (!isNamedColor(input)) throw new errors.LabelInvalid();
         if (state.labelGroups.some((g) => sameName(g.name, input.name))) {
@@ -130,11 +125,7 @@ export const projectLabels = projectModel.module("labels", {
 
     updateLabelGroup: global({
       input: ph.input({ fields: groupFields() }),
-      errors: {
-        GroupNotFound: { code: "GROUP_NOT_FOUND" },
-        GroupNameTaken: { code: "GROUP_NAME_TAKEN" },
-        LabelInvalid: { code: "LABEL_INVALID" },
-      },
+      errors: [GroupNotFound, GroupNameTaken, LabelInvalid],
       reduce(state, input, { errors }) {
         const group = state.labelGroups.find((g) => g.id === input.id);
         if (!group) throw new errors.GroupNotFound();
@@ -152,7 +143,7 @@ export const projectLabels = projectModel.module("labels", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { GroupNotFound: { code: "GROUP_NOT_FOUND" } },
+      errors: [GroupNotFound],
       reduce(state, input, { errors }) {
         if (!state.labelGroups.some((g) => g.id === input.id)) {
           throw new errors.GroupNotFound();

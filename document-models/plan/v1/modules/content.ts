@@ -2,18 +2,24 @@ import { ph } from "document-model";
 import { PlanStatus, ReviewStatus, at } from "../../../shared/types.js";
 import { actorOf } from "../../../shared/rules.js";
 import { PlanEditInput, actorLabel, planModel } from "../definition.js";
+import {
+  AlreadyInitialized,
+  TitleInvalid,
+  BodyTooLong,
+  InvalidInput,
+  PlanArchived,
+  StaleRevision,
+  EditNotFound,
+  EditAmbiguous,
+  CommentNotFound,
+  CommentIsReply,
+  NumberAlreadyAssigned,
+} from "../errors.js";
 
 const TITLE_MAX = 500;
 const BODY_MAX = 100_000;
 const EDIT_MAX = 50;
 const TEXT_MAX = 100_000;
-
-const InvalidInput = { code: "INVALID_INPUT" };
-const TitleInvalid = { code: "TITLE_INVALID" };
-const BodyTooLong = { code: "BODY_TOO_LONG" };
-const StaleRevision = { code: "STALE_REVISION" };
-const CommentNotFound = { code: "COMMENT_NOT_FOUND" };
-const CommentIsReply = { code: "COMMENT_IS_REPLY" };
 
 type Edit = { find: string; replace: string };
 
@@ -67,11 +73,7 @@ export const planContent = planModel.module("content", {
           at: at(),
         },
       }),
-      errors: {
-        AlreadyInitialized: { code: "ALREADY_INITIALIZED" },
-        TitleInvalid,
-        BodyTooLong,
-      },
+      errors: [AlreadyInitialized, TitleInvalid, BodyTooLong],
       reduce(state, input, { errors, action }) {
         if (state.issueId !== "") throw new errors.AlreadyInitialized();
         const title = input.title.trim();
@@ -110,17 +112,17 @@ export const planContent = planModel.module("content", {
           at: at(),
         },
       }),
-      errors: {
+      errors: [
         InvalidInput,
-        PlanArchived: { code: "PLAN_ARCHIVED" },
+        PlanArchived,
         StaleRevision,
-        EditNotFound: { code: "EDIT_NOT_FOUND" },
-        EditAmbiguous: { code: "EDIT_AMBIGUOUS" },
+        EditNotFound,
+        EditAmbiguous,
         TitleInvalid,
         BodyTooLong,
         CommentNotFound,
         CommentIsReply,
-      },
+      ],
       reduce(state, input, { errors, action }) {
         const edits = input.edits ?? null;
         const editsSet = edits !== null;
@@ -233,7 +235,7 @@ export const planContent = planModel.module("content", {
       input: ph.input({
         fields: { number: ph.Int({ required: true }), at: at() },
       }),
-      errors: { NumberAlreadyAssigned: { code: "NUMBER_ALREADY_ASSIGNED" } },
+      errors: [NumberAlreadyAssigned],
       reduce(state, input, { errors }) {
         if (state.number != null) throw new errors.NumberAlreadyAssigned();
         state.number = input.number;

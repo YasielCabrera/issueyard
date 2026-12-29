@@ -5,11 +5,14 @@
 // both PGlite stores are copied closed, from one point in time.
 import {
   chmodSync,
+  closeSync,
   cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
+  readSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -19,6 +22,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
+import { createHash } from "node:crypto";
 
 /**
  * What a backup copies, relative to `${userData}/.ph`, and nothing else.
@@ -35,6 +39,41 @@ export const BACKUP_ITEMS = [
   "issueyard/version.json",
   "issueyard/kept-credentials.json",
 ];
+
+/** @param {string} root @param {string} file */
+export function fileDigest(root, file) {
+  const target = path.join(root, file);
+  const info = lstatSync(target);
+  if (!info.isFile())
+    throw new Error("Cannot verify a link or special file in this backup.");
+  // Database segments and attachments can be larger than the desktop heap.
+  const buffer = Buffer.allocUnsafe(Math.min(info.size, 1024 * 1024));
+  const hash = createHash("sha256");
+  const fd = openSync(target, "r");
+  try {
+    let bytes;
+    while ((bytes = readSync(fd, buffer)) > 0) {
+      hash.update(buffer.subarray(0, bytes));
+    }
+    return hash.digest("hex");
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * @param {string} copy
+ * @param {Map<string, number>} files
+ * @param {Record<string, string> | undefined} expected
+ */
+export function matchesDigests(copy, files, expected) {
+  if (!expected || Object.keys(expected).length !== files.size) return false;
+  for (const file of files.keys()) {
+    if (fileDigest(copy, file) !== expected[file.split(path.sep).join("/")])
+      return false;
+  }
+  return true;
+}
 
 /** The version of `backup.json`'s shape. */
 export const BACKUP_FORMAT = 1;
@@ -107,6 +146,8 @@ export function backupSources(phDir) {
   const files = new Map();
   for (const item of items) {
     const source = path.join(phDir, item);
+    if (lstatSync(source).isSymbolicLink())
+      throw new Error("Cannot back up a linked data folder.");
     if (statSync(source).isDirectory()) {
       for (const [file, size] of filesUnder(source))
         files.set(path.join(item, file), size);
@@ -225,6 +266,13 @@ export function writeBackupRecords(
     bytes: sources.bytes,
     files: sources.files.size,
     items: sources.items,
+    // An additive field. Earlier readers can still restore format 1.
+    sha256: Object.fromEntries(
+      [...sources.files.keys()].map((file) => [
+        file.split(path.sep).join("/"),
+        fileDigest(path.join(folder, ".ph"), file),
+      ]),
+    ),
   });
   writeFileSync(
     path.join(folder, "RESTORE.txt"),
@@ -272,7 +320,10 @@ export function makeBackup({
     }
     const copied = filesUnder(copyRoot);
     for (const [file, size] of sources.files) {
-      if (copied.get(file) !== size) {
+      if (
+        copied.get(file) !== size ||
+        fileDigest(phDir, file) !== fileDigest(copyRoot, file)
+      ) {
         throw new Error(`The copy of ${file} doesn't match the original.`);
       }
     }

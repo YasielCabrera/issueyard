@@ -36,6 +36,7 @@ import {
 } from "../../processors/sharing/index.js";
 import {
   accountInfo,
+  driveOf,
   requireBot,
   rosterActions,
   rosterAddresses,
@@ -45,6 +46,8 @@ import {
   type WorkspaceState,
 } from "./admin.js";
 import { fail, forbidden, invalid, notFound } from "./errors.js";
+import { registeredProjectDrive } from "./drive-graph.js";
+import { serialized } from "./serialized.js";
 import { forgetWorkspace } from "./move-forget.js";
 import { attachReplica, collectionOf } from "./replicas.js";
 import { syncOwnedNow } from "./roster-sync.js";
@@ -90,6 +93,18 @@ function peerOrigin(
       "A workspace can't move to the Switchboard that owns it.",
     );
   return url.origin;
+}
+
+function requireSameMove(
+  previous: Awaited<ReturnType<typeof moveOf>>,
+  state: "preparing" | "moving",
+  origin: string,
+) {
+  if (previous && (previous.state !== state || previous.targetUrl !== origin))
+    fail(
+      "MOVE_NOT_READY",
+      "Resume the existing move with the same Switchboard.",
+    );
 }
 
 function requireAllowed(context: AdminContext) {
@@ -144,39 +159,37 @@ async function drivesOf(
   workspaceId: string,
   state: WorkspaceState,
 ) {
-  const row = await context.index
-    .selectFrom("workspaces")
-    .select("drive_id")
-    .where("id", "=", workspaceId)
-    .executeTakeFirst();
-  const own = row?.drive_id ?? (await driveFromEdges(context, workspaceId));
-  if (!own) return notFound("workspace");
+  const own = await driveOf(context, workspaceId);
+  const restricted = new Set<string>();
+  for (const project of state.projects) {
+    if (
+      project.restricted === (project.driveId === own) ||
+      (project.restricted &&
+        (restricted.has(project.driveId) ||
+          !(await registeredProjectDrive(
+            context.botRead,
+            workspaceId,
+            own,
+            project,
+          ))))
+    )
+      return invalid(
+        "driveId",
+        "The project drive is inconsistent with its organization.",
+      );
+    if (project.restricted) restricted.add(project.driveId);
+  }
   return {
     workspace: own,
     all: [...new Set([own, ...state.projects.map((p) => p.driveId)])],
   };
 }
 
-async function driveFromEdges(context: AdminContext, workspaceId: string) {
-  const edges = (await context.botRead
-    .getIncomingRelationshipEdges(workspaceId)
-    .catch(() => undefined)) as
-    | { results?: { sourceId: string; relationshipType: string }[] }
-    | undefined;
-  return edges?.results?.find(
-    (edge) =>
-      edge.relationshipType === "child" ||
-      edge.relationshipType === "drive/child",
-  )?.sourceId;
-}
-
 /** Protects the arrived drives and admits the owner, as `createWorkspace` does for a drive it creates (14, AC 14-25). */
 async function admitOwner(
   context: AdminContext,
-  workspaceId: string,
-  state: WorkspaceState,
+  drives: Awaited<ReturnType<typeof drivesOf>>,
 ) {
-  const drives = await drivesOf(context, workspaceId, state);
   const bot = requireBot(context);
   for (const driveId of drives.all) {
     await context.permissions?.setDocumentProtection(driveId, true);
@@ -187,7 +200,6 @@ async function admitOwner(
       bot,
     );
   }
-  return drives;
 }
 
 async function reserveArrivedSlug(
@@ -221,18 +233,20 @@ async function prepare(
   if (!(await accountInfo(context)))
     fail("NOT_HOME", "This Switchboard isn't this account's home.");
   const origin = peerOrigin(context, args.peerUrl, false);
+  const db = await sharing();
+  const known = await moveOf(db, args.workspaceId);
   const state = await heldWorkspace(context, args.workspaceId);
   if (state) {
     await requireOwner(context, state);
     if (state.switchboard.appKey === context.host.key)
       return status("PREPARE", identityOf(context));
-    await reserveArrivedSlug(context, args.workspaceId, state.slug);
-    await admitOwner(context, args.workspaceId, state);
   }
-  const db = await sharing();
-  const known = await moveOf(db, args.workspaceId);
-  if (known?.state === "finalized")
-    return status("PREPARE", identityOf(context));
+  requireSameMove(known, "preparing", origin);
+  if (state) {
+    const drives = await drivesOf(context, args.workspaceId, state);
+    await reserveArrivedSlug(context, args.workspaceId, state.slug);
+    await admitOwner(context, drives);
+  }
   await saveMove(db, {
     workspaceId: args.workspaceId,
     targetUrl: origin,
@@ -332,7 +346,11 @@ async function carryDrives(
       known?.meta.channelConfig.parameters as { url?: unknown } | undefined
     )?.url;
     if (known && knownUrl === url) continue;
-    if (known) await sync.remove(name);
+    if (known)
+      fail(
+        "MOVE_NOT_READY",
+        "The existing drive connection has a different destination.",
+      );
     await sync.add(
       name,
       collectionOf(driveId),
@@ -365,7 +383,8 @@ async function freeze(
   const drives = (await drivesOf(context, args.workspaceId, state)).all;
   const db = await sharing();
   const known = await moveOf(db, args.workspaceId);
-  if (known?.state !== "moving") await requireSettled(host, state, drives);
+  requireSameMove(known, "moving", origin);
+  if (!known) await requireSettled(host, state, drives);
   await saveMove(db, {
     workspaceId: args.workspaceId,
     targetUrl: origin,
@@ -397,7 +416,16 @@ async function cancel(
   )
     moveFinal();
   if (!row) return status("CANCEL");
-  if (row.state === "moving") {
+  const sending = row.state === "moving";
+  requireSameMove(
+    row,
+    sending ? "moving" : "preparing",
+    peerOrigin(context, args.peerUrl, sending),
+  );
+  if (sending) {
+    if (!state || state.switchboard.appKey !== context.host.key)
+      fail("MOVE_NOT_READY", "The local owner could not be confirmed.");
+    await drivesOf(context, args.workspaceId, state);
     await uncarryWorkspace(host, args.workspaceId);
     await clearMove(db, args.workspaceId);
     setWorkspaceMoving(args.workspaceId, false);
@@ -440,9 +468,21 @@ async function finalize(
   if (!state)
     fail("MOVE_NOT_READY", "The workspace hasn't arrived on this Switchboard.");
   await requireOwner(context, state);
-  if (state.switchboard.appKey !== context.host.key)
-    return demote(context, host, args, state);
   const row = await moveOf(await sharing(), args.workspaceId);
+  if (state.switchboard.appKey !== context.host.key) {
+    const origin = peerOrigin(context, args.peerUrl, true);
+    requireSameMove(row, "moving", origin);
+    if (
+      state.switchboard.url &&
+      peerOrigin(context, state.switchboard.url, true) !== origin
+    )
+      fail("MOVE_NOT_READY", "The signed destination differs from the move.");
+    if (!row && handedOver(state, context.host.key))
+      return status("FINALIZE", state.switchboard);
+    return demote(context, host, args, state);
+  }
+  if (row?.state === "preparing")
+    requireSameMove(row, "preparing", peerOrigin(context, args.peerUrl, false));
   if (row?.state !== "preparing" && row?.state !== "finalized")
     fail(
       "MOVE_NOT_READY",
@@ -466,8 +506,9 @@ async function takeOver(
       "MOVE_NOT_READY",
       "The change of bot hasn't reached this Switchboard yet.",
     );
-  const drives = await admitOwner(context, args.workspaceId, state);
+  const drives = await drivesOf(context, args.workspaceId, state);
   await reserveArrivedSlug(context, args.workspaceId, state.slug);
+  await admitOwner(context, drives);
   await syncOwnedNow(context, args.workspaceId, drives.workspace);
   await numberWaitingIssues({ rebuild: true });
   const home = await accountInfo(context);
@@ -510,6 +551,7 @@ async function demote(
       "MOVE_NOT_READY",
       "SET_SWITCHBOARD hasn't named the new Switchboard yet.",
     );
+  const drives = await drivesOf(context, args.workspaceId, state);
   const cloud = state.switchboard.address;
   const ownerUrl = state.switchboard.url ?? args.peerUrl;
   if (!cloud)
@@ -529,7 +571,6 @@ async function demote(
     if (held?.some((entry) => entry.id === botGrant.id)) continue;
     await run(context, rosterId, [setGrant({ grant: botGrant })]);
   }
-  const drives = await drivesOf(context, args.workspaceId, state);
   for (const driveId of drives.all)
     await attachReplica(context, host, { ownerUrl, driveId });
   await uncarryWorkspace(host, args.workspaceId);
@@ -549,14 +590,16 @@ export function moveWorkspace(
   host: SubgraphHost,
   args: Args,
 ): Promise<MoveStatusRow> {
-  switch (args.phase) {
-    case "PREPARE":
-      return prepare(context, args);
-    case "FREEZE":
-      return freeze(context, host, args);
-    case "FINALIZE":
-      return finalize(context, host, args);
-    case "CANCEL":
-      return cancel(context, host, args);
-  }
+  return serialized(args.workspaceId, () => {
+    switch (args.phase) {
+      case "PREPARE":
+        return prepare(context, args);
+      case "FREEZE":
+        return freeze(context, host, args);
+      case "FINALIZE":
+        return finalize(context, host, args);
+      case "CANCEL":
+        return cancel(context, host, args);
+    }
+  });
 }

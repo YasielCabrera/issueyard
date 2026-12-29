@@ -155,6 +155,13 @@ export type IssueGlobal = {
   createdBy?: Actor | null;
 };
 
+/** Empty or partially loaded workspaces have no owner yet. */
+function initialized(
+  state: Partial<WorkspaceGlobal> | undefined,
+): state is WorkspaceGlobal {
+  return !!state?.switchboard?.appKey;
+}
+
 type WorkspaceRow = {
   id: string;
   drive_id: string;
@@ -172,6 +179,9 @@ const BOT_ONLY: Record<string, readonly string[]> = {
 
 const parseJson = <T>(value: unknown): T =>
   (typeof value === "string" ? JSON.parse(value) : value) as T;
+
+/** Incoming Reactor records can arrive before a parent or its drive edge. */
+export class IndexDependencyPending extends Error {}
 
 export class Projection {
   private readonly db: IndexDb;
@@ -199,6 +209,13 @@ export class Projection {
     }
   }
 
+  private async linkedDrive(id: string) {
+    const driveId = await this.resolver.driveOf(id);
+    if (!driveId)
+      throw new IndexDependencyPending(`The drive of ${id} isn't known yet.`);
+    return driveId;
+  }
+
   // ---- Workspaces ----
 
   private async workspace(entry: OperationWithContext): Promise<void> {
@@ -210,10 +227,11 @@ export class Projection {
       .executeTakeFirst();
     if (head && entry.operation.index <= head.head_operation_index) return;
     const state = globalStateOf<WorkspaceGlobal>(entry);
-    if (!state?.switchboard.appKey) return;
+    if (!initialized(state)) return;
     const known = await this.workspaceRow(id);
     if (known && (await this.forged(entry, known, known.drive_id))) return;
     const row = await this.upsertWorkspace(id, state, entry.operation.index);
+    if (!row) return;
     await syncAgents(this.db, id, row.drive_id, state.agents ?? []);
     await this.change(row.drive_id, "member", id, null);
   }
@@ -222,8 +240,8 @@ export class Projection {
     id: string,
     state: WorkspaceGlobal,
     head: number,
-  ): Promise<WorkspaceRow> {
-    const driveId = (await this.resolver.driveOf(id)) ?? id;
+  ): Promise<WorkspaceRow | undefined> {
+    const driveId = await this.linkedDrive(id);
     const former = state.formerSwitchboards ?? [];
     const botAddresses = [
       state.switchboard.address,
@@ -242,29 +260,41 @@ export class Projection {
       rosters: JSON.stringify(state.rosters),
       head_operation_index: head,
     };
-    await this.db
-      .insertInto("workspaces")
-      .values(values)
-      .onConflict((oc) => oc.column("id").doUpdateSet(values))
-      .execute();
-    await this.db
-      .deleteFrom("members")
-      .where("workspace_id", "=", id)
-      .execute();
-    for (const member of state.members ?? [])
-      await this.db
-        .insertInto("members")
-        .values({
-          workspace_id: id,
-          address: member.address.toLowerCase(),
-          drive_id: driveId,
-          handle: member.handle,
-          display_name: member.displayName ?? null,
-          avatar_url: member.avatarUrl ?? null,
-          github_login: member.githubLogin ?? null,
-        })
-        .onConflict((oc) => oc.columns(["workspace_id", "address"]).doNothing())
-        .execute();
+    // A project resolving its workspace writes a provisional (-1) snapshot.
+    // Commit the roster with its head, never over a newer workspace.
+    const saved = await this.db.transaction().execute(async (tx) => {
+      const applied = await tx
+        .insertInto("workspaces")
+        .values(values)
+        .onConflict((oc) =>
+          oc
+            .column("id")
+            .doUpdateSet(values)
+            .where("workspaces.head_operation_index", "<", head),
+        )
+        .returning("id")
+        .executeTakeFirst();
+      if (!applied) return false;
+      await tx.deleteFrom("members").where("workspace_id", "=", id).execute();
+      for (const member of state.members ?? [])
+        await tx
+          .insertInto("members")
+          .values({
+            workspace_id: id,
+            address: member.address.toLowerCase(),
+            drive_id: driveId,
+            handle: member.handle,
+            display_name: member.displayName ?? null,
+            avatar_url: member.avatarUrl ?? null,
+            github_login: member.githubLogin ?? null,
+          })
+          .onConflict((oc) =>
+            oc.columns(["workspace_id", "address"]).doNothing(),
+          )
+          .execute();
+      return true;
+    });
+    if (!saved) return undefined;
     return {
       id,
       drive_id: driveId,
@@ -274,7 +304,9 @@ export class Projection {
     };
   }
 
-  private async workspaceRow(id: string): Promise<WorkspaceRow | undefined> {
+  private async indexedWorkspace(
+    id: string,
+  ): Promise<WorkspaceRow | undefined> {
     const row = await this.db
       .selectFrom("workspaces")
       .selectAll()
@@ -291,10 +323,17 @@ export class Projection {
         botAddresses: parseJson<string[]>(row.bot_addresses),
         rosters: parseJson<RosterIds>(row.rosters),
       };
+    return undefined;
+  }
+
+  private async workspaceRow(id: string): Promise<WorkspaceRow | undefined> {
+    const existing = await this.indexedWorkspace(id);
+    if (existing) return existing;
     const document = await this.resolver.read(id);
     const state = document?.state.global as WorkspaceGlobal | undefined;
-    if (!state?.switchboard.appKey) return undefined;
-    return this.upsertWorkspace(id, state, -1);
+    if (!initialized(state)) return undefined;
+    const saved = await this.upsertWorkspace(id, state, -1);
+    return saved ?? this.indexedWorkspace(id);
   }
 
   // ---- Quarantine and forged operations ----
@@ -382,13 +421,16 @@ export class Projection {
     if (!state?.workspaceId) return;
     const workspace = await this.workspaceRow(state.workspaceId);
     if (!workspace)
-      throw new Error(`The workspace ${state.workspaceId} isn't indexed yet.`);
+      throw new IndexDependencyPending(
+        `The workspace ${state.workspaceId} isn't indexed yet.`,
+      );
     const driveId = state.restricted
-      ? ((await this.resolver.driveOf(id)) ?? workspace.drive_id)
+      ? await this.linkedDrive(id)
       : workspace.drive_id;
     if (!(await this.admit(entry, workspace, driveId))) return;
     if (await this.forged(entry, workspace, driveId)) return;
-    await this.upsertProject(id, state, driveId, entry.operation.index);
+    if (!(await this.upsertProject(id, state, driveId, entry.operation.index)))
+      return;
     await indexCycles(this.db, id, driveId, state.cycles ?? [], (...change) =>
       this.change(...change),
     );
@@ -400,7 +442,7 @@ export class Projection {
     state: ProjectGlobal,
     driveId: string,
     head: number,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const values = {
       id,
       drive_id: driveId,
@@ -412,59 +454,73 @@ export class Projection {
       features: JSON.stringify(state.features),
       head_operation_index: head,
     };
-    await this.db
-      .insertInto("projects")
-      .values(values)
-      .onConflict((oc) => oc.column("id").doUpdateSet(values))
-      .execute();
-    await this.db.deleteFrom("statuses").where("project_id", "=", id).execute();
-    if (state.statuses.length > 0)
-      await this.db
-        .insertInto("statuses")
-        .values(
-          state.statuses.map((status, position) => ({
-            project_id: id,
-            id: status.id,
-            drive_id: driveId,
-            name: status.name,
-            category: status.category,
-            position,
-            color: status.color,
-            is_default: status.isDefault,
-          })),
+    // A first issue can resolve the project before its own operation is
+    // indexed. Serialize those competing snapshots on the project row and
+    // replace its dependent rows in the same transaction. A fallback (-1)
+    // must never rewind a committed project head.
+    return this.db.transaction().execute(async (tx) => {
+      const applied = await tx
+        .insertInto("projects")
+        .values(values)
+        .onConflict((oc) =>
+          oc
+            .column("id")
+            .doUpdateSet(values)
+            .where("projects.head_operation_index", "<", head),
         )
+        .returning("id")
+        .executeTakeFirst();
+      if (!applied) return false;
+      await tx.deleteFrom("statuses").where("project_id", "=", id).execute();
+      if (state.statuses.length > 0)
+        await tx
+          .insertInto("statuses")
+          .values(
+            state.statuses.map((status, position) => ({
+              project_id: id,
+              id: status.id,
+              drive_id: driveId,
+              name: status.name,
+              category: status.category,
+              position,
+              color: status.color,
+              is_default: status.isDefault,
+            })),
+          )
+          .execute();
+      await tx.deleteFrom("labels").where("project_id", "=", id).execute();
+      if (state.labels.length > 0)
+        await tx
+          .insertInto("labels")
+          .values(
+            state.labels.map((label) => ({
+              project_id: id,
+              id: label.id,
+              drive_id: driveId,
+              name: label.name,
+              color: label.color,
+              group_id: label.groupId ?? null,
+            })),
+          )
+          .execute();
+      // A status that changed category, and a key that changed, show on the
+      // project's issues at once.
+      await tx
+        .updateTable("issues")
+        .from("statuses")
+        .set((eb) => ({ status_category: eb.ref("statuses.category") }))
+        .whereRef("statuses.project_id", "=", "issues.project_id")
+        .whereRef("statuses.id", "=", "issues.status_id")
+        .where("issues.project_id", "=", id)
         .execute();
-    await this.db.deleteFrom("labels").where("project_id", "=", id).execute();
-    if (state.labels.length > 0)
-      await this.db
-        .insertInto("labels")
-        .values(
-          state.labels.map((label) => ({
-            project_id: id,
-            id: label.id,
-            drive_id: driveId,
-            name: label.name,
-            color: label.color,
-            group_id: label.groupId ?? null,
-          })),
-        )
+      await tx
+        .updateTable("issues")
+        .set({ key: sql<string>`${state.key} || '-' || number` })
+        .where("project_id", "=", id)
+        .where("number", "is not", null)
         .execute();
-    // A status that changed category, and a key that changed, show on the
-    // project's issues at once.
-    await this.db
-      .updateTable("issues")
-      .from("statuses")
-      .set((eb) => ({ status_category: eb.ref("statuses.category") }))
-      .whereRef("statuses.project_id", "=", "issues.project_id")
-      .whereRef("statuses.id", "=", "issues.status_id")
-      .where("issues.project_id", "=", id)
-      .execute();
-    await this.db
-      .updateTable("issues")
-      .set({ key: sql<string>`${state.key} || '-' || number` })
-      .where("project_id", "=", id)
-      .where("number", "is not", null)
-      .execute();
+      return true;
+    });
   }
 
   private async projectRow(id: string) {
@@ -480,15 +536,14 @@ export class Projection {
     const workspace = await this.workspaceRow(state.workspaceId);
     if (!workspace) return undefined;
     const driveId = state.restricted
-      ? ((await this.resolver.driveOf(id)) ?? workspace.drive_id)
+      ? await this.linkedDrive(id)
       : workspace.drive_id;
     await this.upsertProject(id, state, driveId, -1);
-    return {
-      id,
-      drive_id: driveId,
-      workspace_id: state.workspaceId,
-      key: state.key,
-    };
+    return this.db
+      .selectFrom("projects")
+      .select(["id", "drive_id", "workspace_id", "key"])
+      .where("id", "=", id)
+      .executeTakeFirst();
   }
 
   // ---- Issues ----
@@ -505,10 +560,12 @@ export class Projection {
     if (!state?.projectId) return;
     const project = await this.projectRow(state.projectId);
     if (!project)
-      throw new Error(`The project ${state.projectId} isn't indexed yet.`);
+      throw new IndexDependencyPending(
+        `The project ${state.projectId} isn't indexed yet.`,
+      );
     const workspace = await this.workspaceRow(project.workspace_id);
     if (!workspace)
-      throw new Error(
+      throw new IndexDependencyPending(
         `The workspace ${project.workspace_id} isn't indexed yet.`,
       );
     const driveId = project.drive_id;
@@ -945,13 +1002,17 @@ export class Projection {
           .executeTakeFirst()
       )?.project_id ?? (await issue())?.projectId;
     if (!projectId)
-      throw new Error(`The issue ${issueId} of this plan isn't indexed yet.`);
+      throw new IndexDependencyPending(
+        `The issue ${issueId} of this plan isn't indexed yet.`,
+      );
     const project = await this.projectRow(projectId);
     if (!project)
-      throw new Error(`The project ${projectId} isn't indexed yet.`);
+      throw new IndexDependencyPending(
+        `The project ${projectId} isn't indexed yet.`,
+      );
     const workspace = await this.workspaceRow(project.workspace_id);
     if (!workspace)
-      throw new Error(
+      throw new IndexDependencyPending(
         `The workspace ${project.workspace_id} isn't indexed yet.`,
       );
     const driveId = project.drive_id;
@@ -992,9 +1053,7 @@ export class Projection {
     if (head && entry.operation.index <= head.head_operation_index) return;
     const state = globalStateOf<InitiativeState>(entry);
     if (!state?.title) return;
-    const driveId = await this.resolver.driveOf(id);
-    if (!driveId)
-      throw new Error(`The drive of the initiative ${id} isn't known yet.`);
+    const driveId = await this.linkedDrive(id);
     const row = await this.db
       .selectFrom("workspaces")
       .select("id")
@@ -1002,7 +1061,7 @@ export class Projection {
       .executeTakeFirst();
     const workspace = row ? await this.workspaceRow(row.id) : undefined;
     if (!workspace)
-      throw new Error(
+      throw new IndexDependencyPending(
         `The workspace of the drive ${driveId} isn't indexed yet.`,
       );
     if (!(await this.admit(entry, workspace, driveId))) return;

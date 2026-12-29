@@ -1,7 +1,15 @@
 // Loads a view's groups from the index (06 "What each layout requests"),
 // pages a group on demand, refreshes on `indexChanges`, and overlays the
 // user's own edits until the index reflects them (06 "Live refresh").
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { browserProfile } from "../../../lib/browser-profile.js";
 import {
   IndexApiError,
   type IssueQuery,
@@ -31,13 +39,37 @@ export const firstPerGroup = (query: IssueQuery) =>
 const PAGE = 50;
 const NO_GROUPS: LoadedGroup[] = [];
 const COALESCE_MS = 250;
+// A replica can list the drive before its workspace and roster are indexed.
+// Show the refusal until a fresh authorized read succeeds, even on a drive
+// with no further changes. Leave permanent errors to the Retry button.
+const WORKSPACE_RETRIES_MS = [250, 1000, 3000, 7000];
+
+function watchConnection(change: () => void) {
+  if (!browserProfile()) return () => {};
+  window.addEventListener("offline", change);
+  window.addEventListener("online", change);
+  return () => {
+    window.removeEventListener("offline", change);
+    window.removeEventListener("online", change);
+  };
+}
+const isOffline = () => browserProfile() && navigator.onLine === false;
+
+// Desktop can reach its local index with the network disconnected. A browser
+// should immediately use the local copy, even before /home.json resolves.
+function useListClient() {
+  const api = useIndexApi();
+  return useSyncExternalStore(watchConnection, isOffline, () => false)
+    ? undefined
+    : api;
+}
 
 /** Calls `refresh` for `indexChanges` batches that changed something, coalesced for 250 ms (06 "Live refresh"). */
 export function useChangeFeed(
   workspaceId: string | undefined,
   refresh: () => void,
 ) {
-  const client = useIndexApi();
+  const client = useListClient();
   useEffect(() => {
     if (!client || !workspaceId) return;
     const feed = coalesce(refresh, COALESCE_MS);
@@ -53,34 +85,56 @@ export function useChangeFeed(
 }
 
 export function useIssueList(query: IssueQuery | null) {
-  const client = useIndexApi();
+  const client = useListClient();
   const [groups, setGroups] = useState<LoadedGroup[]>([]);
   // The grouping the loaded groups were fetched for. Their keys name its
   // fields (`status:<id>`), so after a change of grouping they can't be
   // shown under the new one while it loads.
   const [loadedShape, setLoadedShape] = useState("");
-  const shape = query ? `${query.group}/${query.subGroup}` : "";
+  const shape = query
+    ? JSON.stringify([query.workspaceId, query.group, query.subGroup])
+    : "";
   const [status, setStatus] = useState<ListStatus>({ kind: "loading" });
   const [overlays, setOverlays] = useState<Map<string, OverlayRow>>(new Map());
   const queryKey = query ? JSON.stringify(query) : "";
-  const latest = useRef({ queryKey, groups });
-  latest.current = { queryKey, groups };
+  // Under sustained sync another read may already be running by the time
+  // one resolves. Apply results in increasing order without waiting for the
+  // last request of the burst. Even A → B → A starts a fresh sequence.
+  const reads = useMemo(
+    () => ({
+      client,
+      queryKey,
+      issued: 0,
+      applied: 0,
+      active: false,
+      retry: undefined as ReturnType<typeof setTimeout> | undefined,
+    }),
+    [client, queryKey],
+  );
+  const shown = loadedShape === shape ? groups : NO_GROUPS;
+  const latest = useRef({ reads, groups: shown });
+  latest.current = { reads, groups: shown };
   const paused = useRef(false);
   const pendingRefresh = useRef(false);
 
   const load = useCallback(
-    async (keepPages: boolean) => {
-      if (!client || !query) return;
-      const key = JSON.stringify(query);
+    async function fetchGroups(keepPages: boolean, attempt = 0) {
+      if (!client || !query || !reads.active || latest.current.reads !== reads)
+        return;
+      clearTimeout(reads.retry);
+      const turn = ++reads.issued;
+      const stale = () =>
+        !reads.active || latest.current.reads !== reads || turn < reads.applied;
       try {
-        const loaded = latest.current.groups;
         const fetched = await client.issueGroups({
           query,
           firstPerGroup: firstPerGroup(query),
         });
-        if (latest.current.queryKey !== key) return;
+        if (stale()) return;
+        reads.applied = turn;
         const next = fetched.map(loadedFrom);
         if (keepPages) {
+          const loaded = latest.current.groups;
           // Columns scrolled past their first page keep their extra rows.
           for (const group of next) {
             const old = loaded.find(
@@ -100,7 +154,7 @@ export function useIssueList(query: IssueQuery | null) {
           }
         }
         setGroups(next);
-        setLoadedShape(`${query.group}/${query.subGroup}`);
+        setLoadedShape(shape);
         setOverlays((current) =>
           settleOverlays(
             current,
@@ -109,16 +163,37 @@ export function useIssueList(query: IssueQuery | null) {
         );
         setStatus({ kind: "ready" });
       } catch (error) {
-        if (latest.current.queryKey !== key) return;
+        if (stale()) return;
+        reads.applied = turn;
         const code = error instanceof IndexApiError ? error.code : "UNKNOWN";
+        if (
+          code === "NOT_FOUND" ||
+          code === "FORBIDDEN" ||
+          code === "UNAUTHENTICATED"
+        ) {
+          setGroups([]);
+          setOverlays(new Map());
+        }
         setStatus(
           code === "NETWORK" ? { kind: "offline" } : { kind: "error", code },
         );
+        if (
+          turn === reads.issued &&
+          attempt < WORKSPACE_RETRIES_MS.length &&
+          error instanceof IndexApiError &&
+          code === "NOT_FOUND" &&
+          error.extensions.kind === "workspace"
+        ) {
+          reads.retry = setTimeout(
+            () => void fetchGroups(false, attempt + 1),
+            WORKSPACE_RETRIES_MS[attempt],
+          );
+        }
       }
     },
     // queryKey stands for query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [client, queryKey],
+    [client, queryKey, reads, shape],
   );
 
   useEffect(() => {
@@ -127,11 +202,17 @@ export function useIssueList(query: IssueQuery | null) {
       return;
     }
     if (!query) return;
+    reads.active = true;
     setStatus((s) => (s.kind === "ready" ? s : { kind: "loading" }));
     void load(false);
+    return () => {
+      reads.active = false;
+      reads.applied = reads.issued + 1;
+      clearTimeout(reads.retry);
+    };
     // queryKey stands for query.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, queryKey, load]);
+  }, [client, queryKey, load, reads]);
 
   const reload = useCallback(() => void load(false), [load]);
   useReconnect(status.kind === "offline" && !!client && !!query, reload);
@@ -148,7 +229,9 @@ export function useIssueList(query: IssueQuery | null) {
 
   const loadMore = useCallback(
     async (key: string, subKey: string | null) => {
-      if (!client || !query) return;
+      if (!client || !query || !reads.active || latest.current.reads !== reads)
+        return;
+      const applied = reads.applied;
       const group = latest.current.groups.find(
         (g) => cellId(g.key, g.subKey) === cellId(key, subKey),
       );
@@ -160,9 +243,10 @@ export function useIssueList(query: IssueQuery | null) {
         first: query.subGroup === "NONE" ? PAGE : 20,
         after: group.endCursor,
       });
+      if (latest.current.reads !== reads || applied !== reads.applied) return;
       setGroups((current) =>
         current.map((g) => {
-          if (cellId(g.key, g.subKey) !== cellId(key, subKey)) return g;
+          if (g !== group) return g;
           const ids = new Set(g.rows.map((r) => r.id));
           return {
             ...g,
@@ -174,7 +258,7 @@ export function useIssueList(query: IssueQuery | null) {
       );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [client, queryKey],
+    [client, queryKey, reads],
   );
 
   /** Shows `rows` as changed until the index reaches `operations` more operations on each. */
@@ -220,7 +304,6 @@ export function useIssueList(query: IssueQuery | null) {
     [load],
   );
 
-  const shown = loadedShape === shape ? groups : NO_GROUPS;
   const rowsById = useMemo(() => {
     const map = new Map<string, IssueRow>();
     for (const group of shown)

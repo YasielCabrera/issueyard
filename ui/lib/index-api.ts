@@ -155,6 +155,7 @@ export type ServerInfo = {
   minimumClientVersion: string;
   appKey: string;
   trustedTeamMode: boolean;
+  primaryDriveScope?: boolean;
 };
 
 export type CreateWorkspaceResult = {
@@ -360,13 +361,19 @@ export interface IndexApi {
   /** On the old home, after `createAccount` with `import` succeeded on the new one. */
   changeHome(input: { homeUrl: string }): Promise<AccountInfo>;
   addMembership(input: MembershipInput): Promise<AccountInfo>;
-  removeMembership(input: { workspaceId: string }): Promise<AccountInfo>;
+  removeMembership(input: {
+    workspaceId: string;
+    membershipId?: string;
+    driveId?: string;
+    ownerUrl?: string;
+  }): Promise<AccountInfo>;
   /** On the home: the name teammates see, for the whole account. */
   setAccountName(input: { displayName: string }): Promise<AccountInfo>;
   registerDevice(input: DeviceInput): Promise<boolean>;
   revokeDevice(input: { switchboardKey: string }): Promise<boolean>;
   /** On the local Switchboard; `membershipId` is null for the account's home drive. */
   attachReplica(input: {
+    expectedAppKey?: string;
     ownerUrl: string;
     driveId: string;
     membershipId?: string | null;
@@ -375,7 +382,10 @@ export interface IndexApi {
   /** Workspaces this Switchboard owns whose rosters hold the caller. */
   myMemberships(): Promise<OwnerMembership[]>;
   /** Answers a non-member too. */
-  membershipStatus(input: { workspaceId: string }): Promise<MembershipStatus>;
+  membershipStatus(input: {
+    workspaceId: string;
+    driveId?: string;
+  }): Promise<MembershipStatus>;
   /** The caller's rows in this owner's devices table. */
   myDevices(): Promise<OwnerDevice[]>;
   setRole(input: SetRoleInput): Promise<IndexRole>;
@@ -415,6 +425,7 @@ export interface IndexApi {
   invite(input: { token: string }): Promise<InvitePreview>;
   serverInfo(): Promise<ServerInfo>;
   createWorkspace(input: {
+    requestId?: string;
     name: string;
     slug: string;
   }): Promise<CreateWorkspaceResult>;
@@ -521,17 +532,28 @@ export interface IndexApi {
 type OperationName =
   | Exclude<keyof IndexApi, "watchChanges">
   | "indexChanges"
-  | "acceptInviteUnnamed";
+  | "acceptInviteUnnamed"
+  | "removeMembershipLegacy"
+  | "membershipStatusLegacy";
 
 /** The field an operation answers in, where it isn't the operation's name. */
 const FIELD: Partial<Record<OperationName, string>> = {
   acceptInviteUnnamed: "acceptInvite",
+  removeMembershipLegacy: "removeMembership",
+  membershipStatusLegacy: "membershipStatus",
 };
 
 /** An owner from before M9 refused `acceptInvite`'s `displayName` argument as unknown. */
 const unknownDisplayNameArgument = (error: unknown) =>
   error instanceof IndexApiError &&
   /Unknown argument "displayName"/.test(error.message);
+
+/** A Switchboard up to 1.0.17 refuses the drive arguments and `requestId` as unknown. */
+const beforeDrives = (error: unknown) =>
+  error instanceof IndexApiError &&
+  /Unknown argument "(driveId|membershipId|ownerUrl)"|Field "requestId" is not defined/.test(
+    error.message,
+  );
 
 const ROW = `id projectId number key title statusId statusCategory priority sortKey
   assignees { address githubLogin } agentId agentUpdatedAt labelIds estimate startDate dueDate
@@ -553,14 +575,16 @@ export const INDEX_OPERATIONS = {
   createAccount: `mutation CreateAccount($import: AccountImport) { createAccount(import: $import) { ${ACCOUNT} } }`,
   changeHome: `mutation ChangeHome($homeUrl: URL!) { changeHome(homeUrl: $homeUrl) { ${ACCOUNT} } }`,
   addMembership: `mutation AddMembership($input: MembershipInput!) { addMembership(input: $input) { ${ACCOUNT} } }`,
-  removeMembership: `mutation RemoveMembership($workspaceId: PHID!) { removeMembership(workspaceId: $workspaceId) { ${ACCOUNT} } }`,
+  removeMembership: `mutation RemoveMembership($workspaceId: PHID!, $driveId: PHID, $membershipId: OID, $ownerUrl: URL) { removeMembership(workspaceId: $workspaceId, driveId:$driveId,membershipId:$membershipId,ownerUrl:$ownerUrl) { ${ACCOUNT} } }`,
+  removeMembershipLegacy: `mutation RemoveMembership($workspaceId: PHID!) { removeMembership(workspaceId: $workspaceId) { ${ACCOUNT} } }`,
   setAccountName: `mutation SetAccountName($displayName: String!) { setAccountName(displayName: $displayName) { ${ACCOUNT} } }`,
   registerDevice: `mutation RegisterDevice($input: DeviceInput!) { registerDevice(input: $input) }`,
   revokeDevice: `mutation RevokeDevice($switchboardKey: String!) { revokeDevice(switchboardKey: $switchboardKey) }`,
-  attachReplica: `mutation AttachReplica($ownerUrl: URL!, $driveId: PHID!, $membershipId: OID) { attachReplica(ownerUrl: $ownerUrl, driveId: $driveId, membershipId: $membershipId) }`,
+  attachReplica: `mutation AttachReplica($ownerUrl: URL!, $driveId: PHID!, $membershipId: OID, $expectedAppKey:String) { attachReplica(ownerUrl: $ownerUrl, driveId: $driveId, membershipId: $membershipId, expectedAppKey:$expectedAppKey) }`,
   detachReplica: `mutation DetachReplica($driveId: PHID!) { detachReplica(driveId: $driveId) }`,
   myMemberships: `query MyMemberships { myMemberships { ${OWNER_MEMBERSHIP} } }`,
-  membershipStatus: `query MembershipStatus($workspaceId: PHID!) { membershipStatus(workspaceId: $workspaceId) { state slug name } }`,
+  membershipStatus: `query MembershipStatus($workspaceId: PHID!, $driveId: PHID) { membershipStatus(workspaceId: $workspaceId,driveId:$driveId) { state slug name } }`,
+  membershipStatusLegacy: `query MembershipStatus($workspaceId: PHID!) { membershipStatus(workspaceId: $workspaceId) { state slug name } }`,
   myDevices: `query MyDevices { myDevices { switchboardKey label clientVersion registeredAt revokedAt } }`,
   setRole: `mutation SetRole($input: SetRoleInput!) { setRole(input: $input) }`,
   removeMember: `mutation RemoveMember($workspaceId: PHID!, $address: EthereumAddress!) { removeMember(workspaceId: $workspaceId, address: $address) }`,
@@ -641,6 +665,9 @@ export function graphqlIndexApi(options: {
   origin: string;
   token: () => Promise<string | undefined>;
   fetch?: typeof fetch;
+  primaryDriveId?: string;
+  /** Revalidate a browser's first read against the newly attached feed. */
+  refreshOnSubscribe?: boolean;
   /** Polling interval of the change feed's fallback: 1 s on loopback, else 3 s. */
   pollMs?: number;
 }): IndexApi {
@@ -656,10 +683,14 @@ export function graphqlIndexApi(options: {
     let response: Response;
     try {
       response = await fetchFn(`${options.origin}/graphql/issueyard`, {
+        redirect: "error",
         method: "POST",
         headers: {
           "content-type": "application/json",
           ...clientVersionHeaders,
+          ...(options.primaryDriveId
+            ? { "x-issueyard-drive-id": options.primaryDriveId }
+            : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ query: INDEX_OPERATIONS[name], variables }),
@@ -686,13 +717,29 @@ export function graphqlIndexApi(options: {
     }
     return body.data[FIELD[name] ?? name] as T;
   }
+  async function orBeforeDrives<T>(
+    request: () => Promise<T>,
+    legacy: () => Promise<T>,
+  ) {
+    try {
+      return await request();
+    } catch (error) {
+      if (!beforeDrives(error)) throw error;
+      return legacy();
+    }
+  }
   return {
     account: () => call("account"),
     createAccount: (input) =>
       call("createAccount", { import: input?.import ?? null }),
     changeHome: (input) => call("changeHome", input),
     addMembership: (input) => call("addMembership", { input }),
-    removeMembership: (input) => call("removeMembership", input),
+    removeMembership: (input) =>
+      orBeforeDrives(
+        () => call("removeMembership", input),
+        () =>
+          call("removeMembershipLegacy", { workspaceId: input.workspaceId }),
+      ),
     setAccountName: (input) => call("setAccountName", input),
     registerDevice: (input) => call("registerDevice", { input }),
     revokeDevice: (input) => call("revokeDevice", input),
@@ -701,10 +748,18 @@ export function graphqlIndexApi(options: {
         ownerUrl: input.ownerUrl,
         driveId: input.driveId,
         membershipId: input.membershipId ?? null,
+        ...(input.expectedAppKey
+          ? { expectedAppKey: input.expectedAppKey }
+          : {}),
       }),
     detachReplica: (input) => call("detachReplica", input),
     myMemberships: () => call("myMemberships"),
-    membershipStatus: (input) => call("membershipStatus", input),
+    membershipStatus: (input) =>
+      orBeforeDrives(
+        () => call("membershipStatus", input),
+        () =>
+          call("membershipStatusLegacy", { workspaceId: input.workspaceId }),
+      ),
     myDevices: () => call("myDevices"),
     setRole: (input) =>
       call("setRole", {
@@ -739,7 +794,14 @@ export function graphqlIndexApi(options: {
     forceUpgrade: (input) => call("forceUpgrade", input),
     invite: (input) => call("invite", input),
     serverInfo: () => call("serverInfo"),
-    createWorkspace: (input) => call("createWorkspace", { input }),
+    createWorkspace: (input) =>
+      orBeforeDrives(
+        () => call("createWorkspace", { input }),
+        () =>
+          call("createWorkspace", {
+            input: { name: input.name, slug: input.slug },
+          }),
+      ),
     createProject: (input) =>
       call("createProject", {
         input: { ...input, restricted: input.restricted ?? false },
@@ -807,6 +869,8 @@ export function graphqlIndexApi(options: {
       }),
     watchChanges(input, onBatch) {
       return watchChanges({
+        refreshOnSubscribe: options.refreshOnSubscribe,
+        primaryDriveId: options.primaryDriveId,
         origin: options.origin,
         token: options.token,
         pollMs,
@@ -821,6 +885,8 @@ export function graphqlIndexApi(options: {
 const isLoopback = (origin: string) =>
   /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:|$)/.test(origin);
 type WatchOptions = {
+  primaryDriveId?: string;
+  refreshOnSubscribe?: boolean;
   origin: string;
   token: () => Promise<string | undefined>;
   pollMs: number;
@@ -842,39 +908,62 @@ function watchChanges(options: WatchOptions): () => void {
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   let connected = false;
+  // An interruption may span the last change. A fresh subscription with
+  // no cursor starts at the head, so waiting for another event can leave
+  // a view stuck on the read that failed while the index was rebuilding.
+  let interrupted = false;
 
-  const schedulePoll = () => {
-    if (stopped || connected || pollTimer) return;
-    pollTimer = setTimeout(async () => {
+  // On reconnect an offline edit can reach the owner after the first list
+  // read, but before the first cursor. Neither the next poll nor the next
+  // subscription event need ever differ. Recheck once at that boundary.
+  const firstRead = () => cursor === null && options.refreshOnSubscribe;
+  const needsPoll = () => !stopped && !connected;
+  function schedulePoll() {
+    if (!needsPoll() || pollTimer) return;
+    pollTimer = setTimeout(() => void poll(), options.pollMs);
+  }
+
+  async function poll() {
+    try {
+      if (
+        !needsPoll() ||
+        (typeof document !== "undefined" &&
+          document.visibilityState === "hidden")
+      )
+        return;
+      const before = cursor;
+      const status = await options.poll();
+      if (!needsPoll() || cursor !== before) return;
+      const refresh =
+        interrupted ||
+        firstRead() ||
+        (cursor !== null && status.cursor !== cursor);
+      cursor = status.cursor;
+      interrupted = false;
+      if (refresh) options.onBatch({ cursor, changes: [], reset: true });
+    } catch {
+      if (needsPoll()) interrupted = true;
+    } finally {
       pollTimer = undefined;
-      const visible =
-        typeof document === "undefined" ||
-        document.visibilityState !== "hidden";
-      if (visible && !connected) {
-        try {
-          const status = await options.poll();
-          if (cursor !== null && status.cursor !== cursor && !connected)
-            options.onBatch({
-              cursor: status.cursor,
-              changes: [],
-              reset: true,
-            });
-          cursor = status.cursor;
-        } catch {
-          // Polling again is the retry.
-        }
-      }
       schedulePoll();
-    }, options.pollMs);
-  };
+    }
+  }
 
+  const cancelled = () => stopped;
   const connect = async () => {
-    if (stopped) return;
+    if (cancelled()) return;
     if (typeof WebSocket === "undefined") {
       schedulePoll();
       return;
     }
-    const token = await options.token();
+    let token: string | undefined;
+    try {
+      token = await options.token();
+    } catch {
+      schedulePoll();
+      return;
+    }
+    if (cancelled()) return;
     const url = `${options.origin.replace(/^http/, "ws")}/graphql/subscriptions`;
     let ws: WebSocket;
     try {
@@ -894,28 +983,43 @@ function watchChanges(options: WatchOptions): () => void {
       );
     };
     ws.onmessage = (event) => {
+      if (stopped || socket !== ws) return;
       const message = JSON.parse(String(event.data)) as {
         type: string;
         payload?: { data?: { indexChanges?: ChangeBatch }; message?: string };
       };
       if (message.type === "connection_ack") {
         connected = true;
-        backoff = 1000;
         ws.send(
           JSON.stringify({
             id: "index",
             type: "subscribe",
             payload: {
-              query: INDEX_OPERATIONS.indexChanges,
-              variables: { workspaceId: options.workspaceId, cursor },
+              query: options.primaryDriveId
+                ? `subscription PrimaryDriveChanges($workspaceId:PHID!,$cursor:String,$primaryDriveId:PHID!) {
+                  indexChanges(workspaceId:$workspaceId,cursor:$cursor,primaryDriveId:$primaryDriveId) { cursor changes { kind id projectId } reset }
+                }`
+                : INDEX_OPERATIONS.indexChanges,
+              variables: {
+                workspaceId: options.workspaceId,
+                cursor,
+                primaryDriveId: options.primaryDriveId,
+              },
             },
           }),
         );
+        if (interrupted) {
+          interrupted = false;
+          options.onBatch({ cursor: cursor ?? "", changes: [], reset: true });
+        }
       } else if (message.type === "next") {
         const batch = message.payload?.data?.indexChanges;
         if (batch) {
+          backoff = 1000;
+          const refresh = firstRead();
           cursor = batch.cursor;
-          options.onBatch(batch);
+          if (refresh) options.onBatch({ ...batch, reset: true });
+          else if (batch.reset || batch.changes.length) options.onBatch(batch);
         }
       } else if (message.type === "ping") {
         ws.send(JSON.stringify({ type: "pong" }));
@@ -928,8 +1032,10 @@ function watchChanges(options: WatchOptions): () => void {
       connected = false;
       socket = undefined;
       if (stopped) return;
-      if (wasConnected)
+      if (wasConnected) {
+        interrupted = true;
         options.onBatch({ cursor: cursor ?? "", changes: [], reset: true });
+      }
       schedulePoll();
       reconnectTimer = setTimeout(() => void connect(), backoff);
       backoff = Math.min(backoff * 2, 30_000);

@@ -7,6 +7,9 @@ import {
   useWorkspaceAttach,
   type WorkspaceRouteData,
 } from "../lib/workspace-attach.js";
+import { OrganizationChoices } from "./organization-choices.js";
+import { browserProfile } from "../lib/browser-profile.js";
+import { OwnerPreview } from "../lib/owner-preview.js";
 import { WorkspaceGate } from "../lib/workspace-shell.js";
 import { NewIssueHost } from "../screens/issue/new-issue-host.js";
 import { IssuePanelHost } from "../screens/issue/issue-panel.js";
@@ -42,6 +45,7 @@ export function WorkspaceRouteBody(props: {
       void router.invalidate();
   }, [attach, data, router]);
 
+  if ("ambiguous" in data) return <OrganizationChoices slug={props.slug} />;
   if (
     attach?.status === "pending" ||
     (isAttaching(data) && attach?.status !== "error")
@@ -60,6 +64,13 @@ export function WorkspaceRouteBody(props: {
     );
   return (
     <WorkspaceGate
+      loading={
+        browserProfile() && "driveId" in data ? (
+          <OwnerPreview driveId={data.driveId}>
+            <ContentSkeleton />
+          </OwnerPreview>
+        ) : undefined
+      }
       fallback={
         <LayoutOutlet index={<ScreenPlaceholder screen="screen.workspace" />} />
       }

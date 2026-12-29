@@ -18,9 +18,9 @@ CORS, the real Renown, or an alert destination, and the staging criteria stay
 open until those exist (B2-B5).
 
 ```sh
-# once: the two images (a first build takes 10-90 minutes on a loaded machine)
+# once: the images (a first build takes 10-90 minutes on a loaded machine)
 printf 'POSTGRES_PASSWORD=x\nHOME_DOMAIN=home.rehearsal.test\nAPP_DOMAIN=app.rehearsal.test\nPUBLIC_URL=https://home.rehearsal.test\n' > deploy/.env
-docker compose -p iy6-l9 --env-file deploy/.env -f deploy/compose.yaml -f deploy/rehearsal/compose.yaml build switchboard connect
+docker compose -p iy6-l9 --env-file deploy/.env -f deploy/compose.yaml -f deploy/rehearsal/compose.yaml build switchboard connect backup
 
 deploy/rehearsal/run.sh            # the whole suite
 deploy/rehearsal/run.sh --down     # the stack and its volumes
@@ -50,7 +50,7 @@ the same on the real console page).
 
 ```sh
 cp deploy/.env.example deploy/.env           # fill in every blank; deploy/env-example.test.ts keeps the file in step with 15
-docker compose --env-file deploy/.env -f deploy/compose.yaml build switchboard connect
+docker compose --env-file deploy/.env -f deploy/compose.yaml build switchboard connect backup
 docker compose --env-file deploy/.env -f deploy/compose.yaml up -d postgres caddy
 # bot sign-in on a workstation (`ph login --renown-url <the fleet's Renown>`), then into the volume:
 docker run --rm -v issueyard_switchboard-data:/data -v "$PWD/.ph:/src:ro" alpine sh -c \

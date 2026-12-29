@@ -6,6 +6,8 @@ import {
   ReactorClientBuilder,
   type DeadLetterPage,
   type IEventBus,
+  type InProcessReactorModule,
+  type IWriteCache,
   type IReactorClient,
   type ISyncAdmin,
   type ISyncInspector,
@@ -71,6 +73,8 @@ export type ClientPeer = {
   syncManager: SyncManager;
   /** The reactor's event bus, for job timings (`JobExecutorEventTypes`). */
   eventBus: IEventBus;
+  writeCache: IWriteCache;
+  reactor: InProcessReactorModule["reactor"];
   link: Link;
   /** Adds a `gql` remote for the drive, as Connect's `addRemoteDrive` does. */
   attachDrive(driveId: string): Promise<string>;
@@ -140,6 +144,7 @@ export async function startClientPeer(
     .withReactorBuilder(reactorBuilder)
     .buildModule();
   const syncManager = syncManagerOf(module);
+  const inProcess = module.reactorModule as InProcessReactorModule;
   const link = new Link();
   const remotes = new Map<string, string>();
   return {
@@ -147,7 +152,9 @@ export async function startClientPeer(
     identity,
     client: module.client,
     syncManager,
-    eventBus: (module.reactorModule as { eventBus: IEventBus }).eventBus,
+    eventBus: inProcess.eventBus,
+    writeCache: inProcess.writeCache,
+    reactor: inProcess.reactor,
     link,
     async attachDrive(driveId) {
       const remoteName = `${options.name}-${driveId}`;

@@ -7,13 +7,16 @@ import {
 } from "../../../shared/types.js";
 import { actorOf } from "../../../shared/rules.js";
 import { initiativeModel } from "../definition.js";
+import {
+  AlreadyInitialized,
+  TitleInvalid,
+  DescriptionTooLong,
+  InvalidDateRange,
+  StaleRevision,
+} from "../errors.js";
 
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 100_000;
-
-const TitleInvalid = { code: "TITLE_INVALID" };
-const DescriptionTooLong = { code: "DESCRIPTION_TOO_LONG" };
-const InvalidDateRange = { code: "INVALID_DATE_RANGE" };
 
 const cleanTitle = (title: string) => {
   const trimmed = title.trim();
@@ -46,12 +49,12 @@ export const initiativeDetails = initiativeModel.module("details", {
           at: at(),
         },
       }),
-      errors: {
-        AlreadyInitialized: { code: "ALREADY_INITIALIZED" },
+      errors: [
+        AlreadyInitialized,
         TitleInvalid,
         DescriptionTooLong,
         InvalidDateRange,
-      },
+      ],
       reduce(state, input, { errors, action }) {
         if (state.descriptionRevisionId !== "") {
           throw new errors.AlreadyInitialized();
@@ -86,7 +89,7 @@ export const initiativeDetails = initiativeModel.module("details", {
       input: ph.input({
         fields: { title: ph.String({ required: true }), at: at() },
       }),
-      errors: { TitleInvalid },
+      errors: [TitleInvalid],
       reduce(state, input, { errors }) {
         const title = cleanTitle(input.title);
         if (title === null) throw new errors.TitleInvalid();
@@ -103,10 +106,7 @@ export const initiativeDetails = initiativeModel.module("details", {
           at: at(),
         },
       }),
-      errors: {
-        DescriptionTooLong,
-        StaleRevision: { code: "STALE_REVISION" },
-      },
+      errors: [DescriptionTooLong, StaleRevision],
       reduce(state, input, { errors }) {
         if (input.description.length > DESCRIPTION_MAX) {
           throw new errors.DescriptionTooLong();
@@ -158,7 +158,7 @@ export const initiativeDetails = initiativeModel.module("details", {
           at: at(),
         },
       }),
-      errors: { InvalidDateRange },
+      errors: [InvalidDateRange],
       reduce(state, input, { errors }) {
         const startDate =
           input.startDate === undefined ? state.startDate : input.startDate;

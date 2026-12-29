@@ -6,11 +6,14 @@
 // onboarding attaches the home drive), by type and the signed-in address, so
 // reading it needs no request to the Switchboard. Every screen shares one
 // lookup and one subscription.
+import type { Organization } from "./organization-owner.js";
+import { useDriveSession } from "./drive-context.js";
 import { useUser } from "@powerhousedao/reactor-browser";
 import { useReactorClient } from "./reactor.js";
 import { Account } from "document-models/account";
 import { useCallback, useSyncExternalStore } from "react";
 import { at } from "./dispatch.js";
+import { accountDocument } from "./home-store.js";
 
 export const ACCOUNT_TYPE = "issueyard/account";
 
@@ -58,6 +61,7 @@ export type AccountState =
       preferences: Preferences;
       /** The workspaces the account belongs to, left ones excluded. */
       memberships: AccountMembership[];
+      inactiveWorkspaceIds?: string[];
     };
 
 export function parsePreferences(text: string | null | undefined): Preferences {
@@ -77,6 +81,7 @@ type Store = {
   state: AccountState;
   listeners: Set<() => void>;
   stop?: () => void;
+  reload?: () => void;
   /** `displayName` as this Connect's account document holds it. */
   localName?: string | null;
 };
@@ -159,14 +164,45 @@ function storeFor(client: Client, address: string): Store {
     const read = ++latest;
     clearTimeout(retry);
     try {
-      const page = await client.find({ type: ACCOUNT_TYPE });
-      if (read !== latest) return;
-      const document = page.results.find(
-        (d) =>
-          (
-            d.state as { global?: { address?: string | null } }
-          ).global?.address?.toLowerCase() === address,
-      );
+      let page = await client.find({ type: ACCOUNT_TYPE });
+      const candidates = new Map<string, (typeof page.results)[number]>();
+      const cursors = new Set<string>();
+      for (;;) {
+        if (read !== latest) return;
+        for (const d of page.results) {
+          if (
+            (
+              d.state as { global?: { address?: string | null } }
+            ).global?.address?.toLowerCase() === address
+          )
+            candidates.set(d.header.id, d);
+        }
+        if (!page.next) {
+          if (page.nextCursor) throw new Error("Incomplete account listing");
+          break;
+        }
+        if (page.nextCursor && cursors.has(page.nextCursor))
+          throw new Error("Repeated account page");
+        if (page.nextCursor) cursors.add(page.nextCursor);
+        page = await page.next();
+      }
+      const pinned = accountDocument(address);
+      const document = pinned
+        ? candidates.get(pinned)
+        : candidates.size === 1
+          ? [...candidates.values()][0]
+          : undefined;
+      if (!document && (pinned || candidates.size)) {
+        publish({ status: "loading" });
+        retryIn(retryMs);
+        return;
+      }
+      const memberships =
+        (
+          document?.state as
+            | { global?: { memberships?: AccountMembership[] } }
+            | undefined
+        )?.global?.memberships ?? [];
       created.localName =
         (
           document?.state as
@@ -192,23 +228,21 @@ function storeFor(client: Client, address: string): Store {
                 (document.state as { global?: { preferences?: string } }).global
                   ?.preferences,
               ),
-              memberships: (
-                (
-                  document.state as {
-                    global?: { memberships?: AccountMembership[] };
-                  }
-                ).global?.memberships ?? []
-              ).filter((m) => !m.leftAt),
+              memberships: memberships.filter((m) => !m.leftAt),
+              inactiveWorkspaceIds: memberships
+                .filter((m) => m.leftAt)
+                .map((m) => m.workspaceId),
             }
           : MISSING,
       );
     } catch {
       if (read !== latest) return;
-      if (created.state.status !== "ready") publish(MISSING);
+      if (created.state.status !== "ready") publish({ status: "loading" });
       retryIn(retryMs);
     }
   };
   void load();
+  created.reload = () => void load();
   const unsubscribe = client.subscribe(
     { type: ACCOUNT_TYPE },
     () => void load(),
@@ -221,11 +255,18 @@ function storeFor(client: Client, address: string): Store {
   return created;
 }
 
+export function reloadAccount(address: string) {
+  for (const byAddress of stores.values())
+    byAddress.get(address.toLowerCase())?.reload?.();
+}
+
 /** The signed-in person's account document and its preferences. */
 export function useAccount(): AccountState {
   const client = useReactorClient();
   const address = useUser()?.address?.toLowerCase();
-  const store = client && address ? storeFor(client, address) : undefined;
+  const drive = useDriveSession();
+  const store =
+    client && address && !drive ? storeFor(client, address) : undefined;
   return useSyncExternalStore(
     useCallback(
       (listener: () => void) => {
@@ -257,26 +298,111 @@ const setPreferenceAction = (input: PreferenceInput): SetPreference =>
     at: at(),
   });
 
+type PreferenceState =
+  | { status: "loading" | "missing" }
+  | { status: "ready"; preferences: Preferences };
+
+// A drive app cannot open or create a second, private account drive.
+// Reuse the account model's exact validation and merge rules for personal
+// settings stored in this browser. Never write them to the shared workspace.
+export function drivePreferences(address: string, owner: Organization) {
+  const key =
+    "issueyard:drive-preferences:v1:" +
+    JSON.stringify([
+      address.toLowerCase(),
+      owner.origin,
+      owner.appKey,
+      owner.workspaceId,
+      owner.driveId,
+    ]);
+  const listeners = new Set<() => void>();
+  const read = () => {
+    try {
+      return localStorage.getItem(key) ?? "{}";
+    } catch {
+      return "{}";
+    }
+  };
+  let value = read();
+  let state: PreferenceState = {
+    status: "ready",
+    preferences: parsePreferences(value),
+  };
+  function notify() {
+    state = { status: "ready", preferences: parsePreferences(value) };
+    for (const listener of listeners) listener();
+  }
+  function reload() {
+    const saved = read();
+    if (saved !== value) {
+      value = saved;
+      notify();
+    }
+  }
+  function changed(event: StorageEvent) {
+    if (event.key === null || event.key === key) reload();
+  }
+  return {
+    sessionKey: key,
+    snapshot: () => state,
+    subscribe: (listener: () => void) => {
+      if (!listeners.size) {
+        window.addEventListener("storage", changed);
+        reload();
+      }
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+        if (!listeners.size) window.removeEventListener("storage", changed);
+      };
+    },
+    set(input: PreferenceInput) {
+      const initial = Account.utils.createDocument();
+      initial.state.global.preferences = read();
+      const doc = Account.reducer(initial, setPreferenceAction(input));
+      const failure = doc.operations.global.at(-1)?.error;
+      if (failure) throw new Error(failure);
+      const next = doc.state.global.preferences ?? "{}";
+      if (next === value && next === read()) return;
+      localStorage.setItem(key, next);
+      value = next;
+      notify();
+    },
+  };
+}
+
+const noPreferences = () => () => {};
+export function usePreferenceState(): PreferenceState {
+  const account = useAccount();
+  const preferences = useDriveSession()?.preferences;
+  return useSyncExternalStore(
+    preferences?.subscribe ?? noPreferences,
+    preferences?.snapshot ?? (() => account),
+  );
+}
+
 /** Writes one preference to the account; a no-op while there is none. */
 export function useSetPreference() {
   const client = useReactorClient();
   const account = useAccount();
+  const local = useDriveSession()?.preferences;
   const id = account.status === "ready" ? account.id : undefined;
   return useCallback(
     async (input: PreferenceInput) => {
+      if (local) return local.set(input);
       if (!client || !id) return;
       const handle = await client.write.execute(id, "main", [
         setPreferenceAction(input),
       ]);
       await handle.written;
     },
-    [client, id],
+    [client, id, local],
   );
 }
 
 /** The account's preferences and a setter for an account-wide key. */
 export function useAccountPreferences() {
-  const account = useAccount();
+  const account = usePreferenceState();
   const write = useSetPreference();
   const set = useCallback(
     (key: string, value: unknown) => write({ key, value }),
@@ -321,6 +447,22 @@ export function throttled(key: string, send: () => Promise<void>) {
     lastWrite.set(key, Date.now());
     void entry.send().catch(() => undefined);
   }, wait);
+}
+
+// Only writes to the shared account need throttling. Drive preferences
+// must already be durable if Connect closes immediately after navigation.
+const saveLocal = (_key: string, send: () => Promise<void>) => {
+  void send().catch(() => undefined);
+};
+
+export function usePreferenceQueue() {
+  return useDriveSession() ? saveLocal : throttled;
+}
+
+// Keep optimistic session state separate even when another user opens
+// this same workspace without tearing down the host page.
+export function usePreferenceSessionKey(workspaceId: string | undefined) {
+  return useDriveSession()?.preferences.sessionKey ?? workspaceId ?? "";
 }
 
 type Session = {
@@ -371,18 +513,20 @@ export function resetAccountSession() {
 
 /** Records that an issue was opened, for the palette's Recent section. */
 export function useRecordRecentIssue(workspaceId: string | undefined) {
+  const sessionKey = usePreferenceSessionKey(workspaceId);
+  const queue = usePreferenceQueue();
   const write = useSetPreference();
   return useCallback(
     (issueId: string) => {
       if (!workspaceId) return;
       const entry = { id: issueId, at: at() };
-      const list = session.recent.get(workspaceId) ?? [];
+      const list = session.recent.get(sessionKey) ?? [];
       session.recent.set(
-        workspaceId,
+        sessionKey,
         [entry, ...list.filter((r) => r.id !== issueId)].slice(0, RECENT_LIMIT),
       );
       sessionChanged();
-      throttled(`recentIssues:${workspaceId}`, () =>
+      queue(`recentIssues:${workspaceId}`, () =>
         write({
           key: "recentIssues",
           scope: workspaceId,
@@ -391,13 +535,14 @@ export function useRecordRecentIssue(workspaceId: string | undefined) {
         }),
       );
     },
-    [write, workspaceId],
+    [write, workspaceId, queue, sessionKey],
   );
 }
 
 /** The last 10 issues opened in a workspace, newest first. */
 export function useRecentIssues(workspaceId: string | undefined) {
-  const account = useAccount();
+  const sessionKey = usePreferenceSessionKey(workspaceId);
+  const account = usePreferenceState();
   const local = useSession();
   if (!workspaceId) return [];
   const stored =
@@ -409,7 +554,7 @@ export function useRecentIssues(workspaceId: string | undefined) {
         )?.[workspaceId] ?? [])
       : [];
   const merged = new Map<string, RecentIssue>();
-  for (const entry of [...(local.recent.get(workspaceId) ?? []), ...stored])
+  for (const entry of [...(local.recent.get(sessionKey) ?? []), ...stored])
     if (!merged.has(entry.id) || merged.get(entry.id)!.at < entry.at)
       merged.set(entry.id, entry);
   return [...merged.values()]
@@ -417,7 +562,7 @@ export function useRecentIssues(workspaceId: string | undefined) {
     .slice(0, RECENT_LIMIT);
 }
 
-const storedLastProject = (account: AccountState, workspaceId: string) =>
+const storedLastProject = (account: PreferenceState, workspaceId: string) =>
   account.status === "ready"
     ? (account.preferences.lastProject as Record<string, string> | undefined)?.[
         workspaceId
@@ -426,23 +571,25 @@ const storedLastProject = (account: AccountState, workspaceId: string) =>
 
 /** Stores the project last opened in the account (03, 12 §6). */
 export function useRememberProject(workspaceId: string | undefined) {
+  const sessionKey = usePreferenceSessionKey(workspaceId);
+  const queue = usePreferenceQueue();
   const write = useSetPreference();
-  const account = useAccount();
+  const account = usePreferenceState();
   const ready = account.status === "ready";
   const stored = workspaceId ? storedLastProject(account, workspaceId) : null;
   return useCallback(
     (projectId: string) => {
       if (!workspaceId) return;
-      if (session.lastProject.get(workspaceId) !== projectId) {
-        session.lastProject.set(workspaceId, projectId);
+      if (session.lastProject.get(sessionKey) !== projectId) {
+        session.lastProject.set(sessionKey, projectId);
         sessionChanged();
       }
       if (!ready || stored === projectId) return;
-      throttled(`lastProject:${workspaceId}`, () =>
+      queue(`lastProject:${workspaceId}`, () =>
         write({ key: "lastProject", scope: workspaceId, value: projectId }),
       );
     },
-    [write, workspaceId, ready, stored],
+    [write, workspaceId, ready, stored, queue, sessionKey],
   );
 }
 
@@ -450,10 +597,11 @@ export function useRememberProject(workspaceId: string | undefined) {
 export function useLastProject(
   workspaceId: string | undefined,
 ): string | null | undefined {
-  const account = useAccount();
+  const sessionKey = usePreferenceSessionKey(workspaceId);
+  const account = usePreferenceState();
   const local = useSession();
   if (!workspaceId) return null;
-  const mine = local.lastProject.get(workspaceId);
+  const mine = local.lastProject.get(sessionKey);
   if (mine) return mine;
   if (account.status === "loading") return undefined;
   return storedLastProject(account, workspaceId) ?? null;
@@ -461,7 +609,7 @@ export function useLastProject(
 
 /** The recent list `key` under a workspace, this session's entries first. */
 function mergedRecent(
-  account: AccountState,
+  account: PreferenceState,
   local: RecentIssue[] | undefined,
   key: string,
   workspaceId: string,
@@ -495,7 +643,7 @@ export type ProjectLists = {
 };
 
 const nestedList = <T>(
-  account: AccountState,
+  account: PreferenceState,
   key: string,
   workspaceId: string,
 ): T[] =>
@@ -507,7 +655,8 @@ const nestedList = <T>(
 
 /** A workspace's starred, hidden, recently opened and ordered projects (12 §4.1). */
 export function useProjectLists(workspaceId: string | undefined): ProjectLists {
-  const account = useAccount();
+  const sessionKey = usePreferenceSessionKey(workspaceId);
+  const account = usePreferenceState();
   const local = useSession();
   if (!workspaceId)
     return {
@@ -522,7 +671,7 @@ export function useProjectLists(workspaceId: string | undefined): ProjectLists {
     .slice()
     .sort((a, b) => a.position - b.position);
   const storedOrder = nested<string>("projectOrder");
-  const written = local.projectOrder.get(workspaceId);
+  const written = local.projectOrder.get(sessionKey);
   return {
     order:
       written && written.replaced === JSON.stringify(storedOrder)
@@ -533,7 +682,7 @@ export function useProjectLists(workspaceId: string | undefined): ProjectLists {
     hidden: new Set(nested<{ id: string }>("hiddenProjects").map((h) => h.id)),
     recent: mergedRecent(
       account,
-      local.recentProjects.get(workspaceId),
+      local.recentProjects.get(sessionKey),
       "recentProjects",
       workspaceId,
     ).map((r) => r.id),
@@ -542,22 +691,24 @@ export function useProjectLists(workspaceId: string | undefined): ProjectLists {
 
 /** Records that a project was opened, for the switcher's Recently opened. */
 export function useRecordRecentProject(workspaceId: string | undefined) {
+  const sessionKey = usePreferenceSessionKey(workspaceId);
+  const queue = usePreferenceQueue();
   const write = useSetPreference();
   return useCallback(
     (projectId: string) => {
       if (!workspaceId) return;
-      const list = session.recentProjects.get(workspaceId) ?? [];
+      const list = session.recentProjects.get(sessionKey) ?? [];
       if (list[0]?.id === projectId) return;
       const entry = { id: projectId, at: at() };
       session.recentProjects.set(
-        workspaceId,
+        sessionKey,
         [entry, ...list.filter((r) => r.id !== projectId)].slice(
           0,
           RECENT_LIMIT,
         ),
       );
       sessionChanged();
-      throttled(`recentProjects:${workspaceId}`, () =>
+      queue(`recentProjects:${workspaceId}`, () =>
         write({
           key: "recentProjects",
           scope: workspaceId,
@@ -566,7 +717,7 @@ export function useRecordRecentProject(workspaceId: string | undefined) {
         }),
       );
     },
-    [write, workspaceId],
+    [write, workspaceId, queue, sessionKey],
   );
 }
 
@@ -575,8 +726,9 @@ export function useRecordRecentProject(workspaceId: string | undefined) {
  * of a workspace (12 §4.1).
  */
 export function useProjectListEditor(workspaceId: string | undefined) {
+  const sessionKey = usePreferenceSessionKey(workspaceId);
   const write = useSetPreference();
-  const account = useAccount();
+  const account = usePreferenceState();
   const lists = useProjectLists(workspaceId);
   const { starred, hidden, order, nextPosition } = lists;
   const star = useCallback(
@@ -612,16 +764,16 @@ export function useProjectListEditor(workspaceId: string | undefined) {
       const replaced = JSON.stringify(
         nestedList<string>(account, "projectOrder", workspaceId),
       );
-      session.projectOrder.set(workspaceId, { order: value, replaced });
+      session.projectOrder.set(sessionKey, { order: value, replaced });
       sessionChanged();
       return write({ key: "projectOrder", scope: workspaceId, value }).catch(
         () => {
-          session.projectOrder.delete(workspaceId);
+          session.projectOrder.delete(sessionKey);
           sessionChanged();
         },
       );
     },
-    [write, workspaceId, account],
+    [write, workspaceId, account, sessionKey],
   );
   return { starred, hidden, order, star, hide, reorder };
 }

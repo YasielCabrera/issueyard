@@ -17,6 +17,7 @@ import {
   stuckDocuments,
 } from "./api.js";
 import { NotifierEngine } from "./engine.js";
+import { up } from "./migrations.js";
 import { Notifier } from "./processor.js";
 import type { DB } from "./schema.js";
 
@@ -54,6 +55,9 @@ export const notifierFactoryBuilder: ProcessorFactoryBuilder = (
   }
   opened ??= (async () => {
     const db = await module.relationalDb.createNamespace<DB>(NAMESPACE);
+    // The first drives may arrive together. Run all CREATE TABLEs
+    // through this one shared promise before starting the watch.
+    await up(db);
     const indexer = module.getReadModel<DocumentIndexer>("document-indexer");
     const view = documentViewReader(module);
     const engine = new NotifierEngine(
@@ -80,10 +84,11 @@ export const notifierFactoryBuilder: ProcessorFactoryBuilder = (
     stopWatch = startSyncWatch(engine, clock);
     return { db, engine };
   })();
-  opened.catch(() => undefined);
+  const opening = opened;
+  opening.catch(() => undefined);
 
   return async (driveHeader: PHDocumentHeader) => {
-    const { db, engine } = await opened!;
+    const { db, engine } = await opening;
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
@@ -97,7 +102,6 @@ export const notifierFactoryBuilder: ProcessorFactoryBuilder = (
       scope: ["global", "document"],
     };
     const processor = new Notifier(NAMESPACE, filter, db, driveHeader.id);
-    await processor.initAndUpgrade();
     processor.engine = engine;
     return [
       {

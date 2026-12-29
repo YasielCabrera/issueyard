@@ -15,7 +15,12 @@ import { IssueIndex } from "../issue-index/index.js";
 import type { DB as IndexDB } from "../issue-index/index.js";
 import { up } from "./migrations.js";
 import { Allocator } from "./processor.js";
-import { readSnapshot, recoverIfLost, type DeletedKey } from "./recovery.js";
+import {
+  readSnapshot,
+  recoverIfLost,
+  waitingAfterRotation,
+  type DeletedKey,
+} from "./recovery.js";
 import type { AllocatorDB } from "./schema.js";
 import { AllocatorService, REDISPATCH_AFTER_MS } from "./service.js";
 import * as store from "./store.js";
@@ -115,16 +120,19 @@ export async function retryProject(projectId: string) {
 }
 
 let hostModule: IProcessorHostModule | undefined;
+// Multiple Switchboards can be active in one process. Answer discovery with
+// the signer for the database serving the request, even after another starts.
+const hosts = new WeakMap<object, IProcessorHostModule>();
 
 /**
  * This Switchboard's own key and address (`module.host`), the identity the
  * bot signs with: `createWorkspace` records it in `workspace.switchboard`.
  */
-export function hostIdentity():
-  | { key: string; address: string | null }
-  | undefined {
+export function hostIdentity(
+  database?: object,
+): { key: string; address: string | null } | undefined {
   // Read at call time: the host signs in after the factory is built.
-  const host = hostModule?.host;
+  const host = (database ? hosts.get(database) : hostModule)?.host;
   return host ? { key: host.key, address: host.address } : undefined;
 }
 
@@ -207,6 +215,7 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
 ) => {
   const directory = new WorkspaceDirectory(documentViewReader(module));
   hostModule = module;
+  hosts.set(module.relationalDb, module);
   if (openedFor !== module.relationalDb) {
     openedFor = module.relationalDb;
     opened = undefined;
@@ -217,7 +226,17 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
     const db =
       await module.relationalDb.createNamespace<AllocatorDB>(NAMESPACE);
     const service = new AllocatorService(db, module.dispatch, {
-      hostKey: module.host?.key,
+      get hostKey() {
+        return module.host?.key;
+      },
+      waitingAfterRotation: async (workspaceId) => {
+        directory.invalidate(workspaceId);
+        const hostKey = module.host?.key;
+        if (!hostKey) return [];
+        return runRecovery(() =>
+          waitingAfterRotation(module.read, hostKey, workspaceId),
+        );
+      },
       botKeysOfProject: (projectId) => directory.botKeysOfProject(projectId),
       moving: async (projectId) => {
         const workspaceId = await directory.workspaceOfProject(projectId);
@@ -228,8 +247,8 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
     // Before any operation is handled: a lost table would otherwise give a
     // new issue a number another issue carries (02 "Recovery").
     const hostKey = module.host?.key;
+    await up(db);
     if (hostKey) {
-      await up(db);
       const repairs = await runRecovery(() =>
         recoverIfLost(db, module.read, hostKey, () => deletedKeys(module)),
       ).catch((error: unknown) => {
@@ -240,24 +259,36 @@ export const allocatorFactoryBuilder: ProcessorFactoryBuilder = (
     }
     return { db, service };
   })();
-  opened.catch(() => undefined);
+  const opening = opened;
+  opening.catch(() => undefined);
 
   return async (driveHeader: PHDocumentHeader) => {
-    const { db, service } = await opened!;
+    const { db, service } = await opening;
     const filter: ProcessorFilter = {
       branch: ["main"],
       documentId: ["*"],
-      documentType: ["issueyard/project", "issueyard/issue", "issueyard/plan"],
+      documentType: [
+        "issueyard/workspace",
+        "issueyard/project",
+        "issueyard/issue",
+        "issueyard/plan",
+      ],
       scope: ["global", "document"],
     };
     const processor = new Allocator(NAMESPACE, filter, db, driveHeader.id);
-    await processor.initAndUpgrade();
     processor.service = service;
     // One timer per process, started after the tables exist (02 "Processor
     // instances": routes and timers once per process).
-    sweepTimer ??= setInterval(() => {
-      void service.sweep();
-    }, REDISPATCH_AFTER_MS);
+    if (!sweepTimer) {
+      let running = false;
+      sweepTimer = setInterval(() => {
+        if (running) return;
+        running = true;
+        void service.sweep().finally(() => {
+          running = false;
+        });
+      }, REDISPATCH_AFTER_MS);
+    }
     sweepTimer.unref();
     return [
       {

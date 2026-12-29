@@ -572,6 +572,7 @@ The list is complete: the subgraph reads no other table and no column that isn't
 |---|---|
 | `workspaces` | id, slug, name, bot_app_key, former_bot_keys (JSON: each former key with its `replacedAt`), bot_addresses (JSON: the addresses the bot signed in as, for the policy check), rosters (JSON), head_operation_index (from the workspace document; the bot key gives `ActorKind` and the forged-operation check) |
 | `document_flags` | document_id, reason (`OFF_TEMPLATE` or `FORGED_OPERATION`), document_type, operation_id, signer_address, signer_app_key, at. An `OFF_TEMPLATE` row is the quarantine of [04](04-identity-and-access.md#building-and-adopting-a-policy): the document has no other row in any table. A `FORGED_OPERATION` row marks a document that holds a bot-only operation its bot didn't sign ([14 §4](14-security.md#4-authorization-invariants)) |
+| `index_waiting` | document_id, operation_index, entry (exact global delivery awaiting a parent or a drive link, keyed by document and index, drive_id records the delivery instance) |
 | `index_errors` | document_id, operation_id, error, at (an operation the processor couldn't index; `indexStatus.error` reads the newest) |
 | `projects` | id, workspace_id, key, name, restricted, archived_at, features (JSON), head_operation_index |
 | `statuses` | project_id, id, name, category, position (array index), color, is_default |
@@ -659,6 +660,7 @@ Only the owning job reads and writes these. The index subgraph reaches them only
 | MCP server | `agent_pairings`, `agent_calls`, `prepared_writes`, `agent_external_refs` (the `externalRef` of the issues agents create, and the `origin` an import claims for one, which the issue model doesn't hold, [10](10-agent-api.md#external-refs)) |
 | invitations | `invites` (token hash, role, projects, expiry, maximum uses, uses, created by, revoked at) |
 | devices | `devices` (account address, device key, label, registered at, revoked at, client version), written by `registerDevice` and `revokeDevice` on each owner. Sign-out and the upgrade gate read it ([04](04-identity-and-access.md#devices), [15](15-deployment-and-operations.md#upgrades-and-version-skew)) |
+| organization creation | `workspace_creations` holds the IDs and drafts reserved by an owner, caller and request ID, with creation and account registration progress for retries. Preserve it in backups. |
 | replicas | remotes to add again at start (owner URL, drive id, membership id) |
 | workspace move | `workspace_moves` (workspace id, target URL, state, started at); a row in state `moving` is the flag that stops the authoritative jobs ([02](02-architecture.md#moving-a-workspace-to-a-cloud-home)) |
 

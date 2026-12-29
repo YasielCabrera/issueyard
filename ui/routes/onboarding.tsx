@@ -36,7 +36,7 @@ import {
 } from "../screens/onboarding/home-choice.js";
 import { HomeAccountStep } from "../screens/onboarding/home-account-step.js";
 import { chooseHome } from "../lib/home-store.js";
-import { switchboardOrigin } from "../lib/use-index-api.js";
+import { useHostedHome } from "../lib/hosted-home.js";
 import { t } from "../strings/index.js";
 import { signOut } from "../lib/sign-in.js";
 import { SignInNoticeProvider } from "../lib/sign-in-notice.js";
@@ -57,21 +57,32 @@ function Onboarding() {
   const auth = useRenownAuthAsync();
   const drivesUrl = useDefaultDrivesUrl();
   const switchboard = localSwitchboardOrigin(drivesUrl);
-  const home = switchboardOrigin(drivesUrl) ?? "";
+  const hosted = useHostedHome(!switchboard);
+  const home = switchboard ?? hosted.origin;
   let step: ReactNode;
-  if (auth.state === "resolving") {
+  if (auth.state === "resolving" || hosted.loading) {
     step = <Progress label={t("onboarding.signingIn")} />;
+  } else if (hosted.failed && !home) {
+    step = (
+      <div role="alert">
+        <p>{t("onboarding.home.unavailable")}</p>
+        <Button onClick={() => location.reload()}>
+          {t("onboarding.retry")}
+        </Button>
+      </div>
+    );
   } else if (auth.state === "unauthenticated") {
     step = (
       <SignInStep
         hasLocal={switchboard !== undefined}
+        initialHome={home}
         onSignIn={() => auth.login()}
       />
     );
   } else if (switchboard && auth.address) {
     step = <ClaimStep switchboard={switchboard} address={auth.address} />;
   } else {
-    step = <HomeAccountStep fallback={home} />;
+    step = home ? <HomeAccountStep fallback={home} /> : <MissingHome />;
   }
   return (
     <SceneryPage
@@ -105,9 +116,38 @@ function Progress(props: { label: string }) {
  * Sign-in needs Renown once. A first run that can't reach it offers nothing
  * but Retry, and creates nothing.
  */
-function SignInStep(props: { hasLocal: boolean; onSignIn: () => void }) {
+function MissingHome() {
+  const [selection, setSelection] = useState<HomeSelection>({
+    kind: "home",
+    url: "",
+  });
+  return (
+    <>
+      <HomeChoice hasLocal={false} value={selection} onChange={setSelection} />
+      <Button
+        disabled={!homeSelectionReady(selection)}
+        onClick={() => {
+          if (selection.kind === "home") {
+            chooseHome(new URL(selection.url).origin);
+            location.reload();
+          }
+        }}
+      >
+        {t("onboarding.retry")}
+      </Button>
+    </>
+  );
+}
+
+function SignInStep(props: {
+  hasLocal: boolean;
+  initialHome?: string;
+  onSignIn: () => void;
+}) {
   const [selection, setSelection] = useState<HomeSelection>(
-    props.hasLocal ? { kind: "device" } : { kind: "home", url: "" },
+    props.hasLocal
+      ? { kind: "device" }
+      : { kind: "home", url: props.initialHome ?? "" },
   );
   const renownUrl = useRenownUrl();
   const [reach, setReach] = useState<"checking" | "online" | "offline">(

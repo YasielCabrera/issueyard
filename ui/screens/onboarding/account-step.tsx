@@ -1,7 +1,22 @@
-import { addRemoteDrive, useRenownAuth } from "@powerhousedao/reactor-browser";
+import { finishHomeSelection } from "../../lib/home-store.js";
+import { browserProfile, sessionAddress } from "../../lib/browser-profile.js";
+import {
+  OwnerPreview,
+  type OpeningOrganization,
+} from "../../lib/owner-preview.js";
+import { attachStandaloneDrive } from "../../lib/standalone-drive.js";
+import { useRenownAuth } from "@powerhousedao/reactor-browser";
 import { useRouterState } from "@tanstack/react-router";
 import { LoaderCircle, RotateCw } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { Failure } from "../../components/failure.js";
+import { setupFailure } from "../../embedded/organization-picker.js";
 import { Button } from "../../components/ui/button.js";
 import { Input } from "../../components/ui/input.js";
 import { Label } from "../../components/ui/label.js";
@@ -12,7 +27,13 @@ import {
   type IndexApi,
   type Membership,
 } from "../../lib/index-api.js";
-import { quietNameGate, showSavedNameUntilSynced } from "../../lib/account.js";
+import { drivePath, organizationPath } from "../../lib/organization-route.js";
+import { rememberAccount } from "../../lib/home-store.js";
+import {
+  reloadAccount,
+  quietNameGate,
+  showSavedNameUntilSynced,
+} from "../../lib/account.js";
 import { lastWorkspace, rememberWorkspace, useGo } from "../../lib/links.js";
 import { ownerApi, saveAccountName } from "../../lib/member-names.js";
 import { signOut } from "../../lib/sign-in.js";
@@ -32,9 +53,7 @@ export type AttachDrive = (origin: string, driveId: string) => Promise<void>;
 
 export const attachRemoteDrive: AttachDrive = async (origin, driveId) => {
   if (!keepsLocalCopy()) return attachOnSwitchboard(origin, driveId);
-  await addRemoteDrive(`${origin}/d/${driveId}`, driveId, {
-    awaitInitialSync: true,
-  });
+  await attachStandaloneDrive(origin, driveId);
 };
 
 const liveMemberships = (account: AccountInfo) =>
@@ -49,7 +68,17 @@ export function workspaceToOpen(
 ): Membership | undefined {
   if (memberships.length === 0) return undefined;
   const last = lastWorkspace();
-  return memberships.find((m) => m.slug === last) ?? memberships[0];
+  const direct = memberships.find((m) => drivePath(m.driveId) === last);
+  const matches = memberships.filter((m) => m.slug === last);
+  if (
+    matches.length > 1 ||
+    (!direct &&
+      !matches.length &&
+      memberships.filter((m) => m.slug === memberships[0].slug).length > 1)
+  )
+    return undefined;
+  const target = direct ?? matches.at(0) ?? memberships[0];
+  return { ...target, slug: organizationPath(target, memberships) };
 }
 
 /**
@@ -95,7 +124,7 @@ export function AccountStep(props: {
   /** The index client of an owner, for the name. */
   apiFor?: (url: string) => IndexApi;
 }) {
-  const fromContext = useIndexApi();
+  const fromContext = useIndexApi("account");
   const api = props.api ?? fromContext;
   const attach = props.attach ?? attachRemoteDrive;
   const apiFor = props.apiFor ?? ownerApi;
@@ -109,10 +138,31 @@ export function AccountStep(props: {
     | { kind: "ready"; account: AccountInfo }
   >({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [choiceError, setChoiceError] =
+    useState<ReturnType<typeof setupFailure>>();
+  const [chosen, setChosen] = useState<string>();
+  const [opening, setOpening] = useState<OpeningOrganization>();
 
   const open = useCallback(
-    async (membership: { slug: string; driveId: string; ownerUrl: string }) => {
-      await attach(membership.ownerUrl, membership.driveId);
+    async (membership: {
+      slug: string;
+      driveId: string;
+      ownerUrl: string;
+      workspaceId?: string;
+    }) => {
+      if (attach === attachRemoteDrive && keepsLocalCopy()) {
+        try {
+          await attachStandaloneDrive(
+            membership.ownerUrl,
+            membership.driveId,
+            false,
+            membership.workspaceId,
+            setOpening,
+          );
+        } finally {
+          setOpening(undefined);
+        }
+      } else await attach(membership.ownerUrl, membership.driveId);
       rememberWorkspace(membership.slug);
       go(
         nextInWorkspace(window.location.search, membership.slug) ??
@@ -124,30 +174,54 @@ export function AccountStep(props: {
 
   useEffect(() => {
     if (!api) return;
-    const alive = { current: true };
+    let active = true;
+    const alive = () => active;
     void (async () => {
       try {
         const account = (await api.account()) ?? (await api.createAccount());
-        await attach(props.origin, account.driveId).catch(() => undefined);
+        if (!alive()) return;
+        if (!props.attach && keepsLocalCopy())
+          await attachStandaloneDrive(props.origin, account.driveId, true);
+        // A desktop opens its workspaces without the account's own drive.
+        else await attach(props.origin, account.driveId).catch(() => undefined);
+        if (!alive()) return;
+        finishHomeSelection();
+        rememberAccount(account);
+        reloadAccount(account.address);
         const memberships = liveMemberships(account);
-        if (!alive.current) return;
+        if (!alive()) return;
         const target = workspaceToOpen(memberships);
         if (!account.displayName) {
           setState({ kind: "naming", account, target });
           return;
         }
         quietNameGate();
-        if (target) await open(target);
-        else setState({ kind: "ready", account });
+        if (target) {
+          try {
+            await open(target);
+          } catch (error) {
+            if (!alive()) return;
+            if (memberships.length < 2 && !browserProfile()) throw error;
+            setChoiceError(setupFailure(error));
+            setState({ kind: "ready", account });
+          }
+        } else setState({ kind: "ready", account });
       } catch (error) {
-        if (alive.current) setState({ kind: "failed", code: errorCode(error) });
+        if (alive()) setState({ kind: "failed", code: errorCode(error) });
       }
     })();
     return () => {
-      alive.current = false;
+      active = false;
     };
-  }, [api, attach, open, props.origin, attempt]);
+  }, [api, attach, open, props.origin, props.attach, attempt]);
 
+  const preview = opening && (
+    <OwnerPreview driveId={opening.organization.driveId} opening={opening}>
+      <p role="status">
+        {t("onboarding.home.syncing", { name: opening.organization.name })}
+      </p>
+    </OwnerPreview>
+  );
   if (state.kind === "failed") {
     const skipTo = skipNameTo(search);
     return (
@@ -192,10 +266,12 @@ export function AccountStep(props: {
     );
   }
   if (state.kind === "loading" || !api) {
+    if (preview) return preview;
     return <Pending label={t("onboarding.account.loading")} />;
   }
   if (state.kind === "naming") {
     const { account, target } = state;
+    if (preview) return preview;
     return (
       <NameStep
         context={
@@ -221,17 +297,63 @@ export function AccountStep(props: {
       />
     );
   }
+  const organizations = liveMemberships(state.account);
+  // The form stays mounted under the preview: when a new workspace can't be
+  // opened, it still knows that the workspace exists and offers to retry.
   return (
-    <CreateWorkspaceForm
-      api={api}
-      onCreated={(created) =>
-        open({
-          slug: created.slug,
-          driveId: created.driveId,
-          ownerUrl: props.origin,
-        })
-      }
-    />
+    <>
+      {preview}
+      <div hidden={!!preview} className="flex flex-col gap-6">
+        {organizations.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-sm font-medium">{t("onboarding.home.open")}</h2>
+            {choiceError && (
+              <Failure title={choiceError.text} details={choiceError.details} />
+            )}
+            {organizations.map((m) => (
+              <Button
+                key={m.id}
+                variant="outline"
+                className="h-auto min-h-9 min-w-0 flex-col items-start gap-0 py-2 whitespace-normal"
+                disabled={!!chosen}
+                onClick={() => {
+                  setChoiceError(undefined);
+                  setChosen(m.id);
+                  void open({
+                    ...m,
+                    slug: organizationPath(m, organizations),
+                  })
+                    .catch((error) => setChoiceError(setupFailure(error)))
+                    .finally(() => setChosen(undefined));
+                }}
+              >
+                <span className="wrap-anywhere">
+                  {chosen === m.id
+                    ? t("onboarding.home.opening", { name: m.name })
+                    : m.name}
+                </span>
+                <span className="text-xs font-normal wrap-anywhere text-muted-foreground">
+                  {new URL(m.ownerUrl).host}
+                </span>
+              </Button>
+            ))}
+          </section>
+        )}
+        <CreateWorkspaceForm
+          api={api}
+          onCreated={(created) =>
+            open({
+              slug: created.slug,
+              driveId: created.driveId,
+              ownerUrl: props.origin,
+            })
+          }
+        />
+        <Button variant="ghost" onClick={() => go("/w/join")}>
+          {t("onboarding.name.join")}
+        </Button>
+      </div>
+    </>
   );
 }
 
@@ -257,6 +379,11 @@ export function CreateWorkspaceForm(props: {
 }) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
+  const creation = useRef<{
+    identity: string;
+    id: string;
+    key?: string;
+  } | null>(null);
   const [slugEdited, setSlugEdited] = useState(false);
   const [phase, setPhase] = useState<"idle" | "creating" | "opening">("idle");
   // A workspace created before its drive failed to open: Retry opens it
@@ -281,7 +408,18 @@ export function CreateWorkspaceForm(props: {
     if (!workspace) {
       setPhase("creating");
       try {
+        const identity = JSON.stringify([name.trim(), shownSlug]);
+        if (creation.current?.identity !== identity) {
+          const key = browserProfile()
+            ? "issueyard:create-hosted:" +
+              JSON.stringify([sessionAddress(), location.origin, identity])
+            : undefined;
+          const id = (key && localStorage.getItem(key)) || crypto.randomUUID();
+          if (key) localStorage.setItem(key, id);
+          creation.current = { identity, key, id };
+        }
         workspace = await props.api.createWorkspace({
+          requestId: creation.current.id,
           name: name.trim(),
           slug: shownSlug,
         });
@@ -303,6 +441,7 @@ export function CreateWorkspaceForm(props: {
     setPhase("opening");
     try {
       await props.onCreated(workspace);
+      if (creation.current?.key) localStorage.removeItem(creation.current.key);
     } catch (failure) {
       setError({ field: "form", code: errorCode(failure) });
       setPhase("idle");

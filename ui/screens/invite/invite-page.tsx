@@ -1,3 +1,4 @@
+import { organizationPath } from "../../lib/organization-route.js";
 import { LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui/button.js";
@@ -138,7 +139,12 @@ export function InvitePage(props: InvitePageProps) {
       await props.attach(owner, membership.driveId).catch(() => undefined);
       // Whoever signed in here before, this account opens the app now.
       forgetAccount();
-      props.go(`/${membership.slug}`);
+      props.go(
+        `/${organizationPath(
+          membership,
+          account.memberships.filter((m) => !m.leftAt),
+        )}`,
+      );
     } catch (error) {
       setStep({ kind: "failed", code: errorCodeOf(error as Error) });
     } finally {

@@ -1,5 +1,5 @@
 import { useDispatch } from "../../../../../../lib/reactor.js";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { useOptionalWorkspace } from "../../../../../../lib/workspace-context.js";
 import {
   findIssue,
@@ -49,6 +49,7 @@ function Ready(props: {
   plan: PlanDocument;
 }) {
   const scope = useIssueScope(props.issue);
+  const search = useLocation({ select: (l) => l.searchStr });
   const [live, dispatch] = useDispatch(props.plan);
   const operations = useIssueOperations(props.plan.header.id);
   return (
@@ -57,9 +58,7 @@ function Ready(props: {
       plan={(live as PlanDocument | undefined) ?? props.plan}
       dispatch={dispatch as never}
       operations={operations}
-      initialEditing={
-        new URLSearchParams(window.location.search).get("edit") === "1"
-      }
+      initialEditing={new URLSearchParams(search).get("edit") === "1"}
     />
   );
 }

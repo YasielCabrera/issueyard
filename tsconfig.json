@@ -14,11 +14,7 @@
       "scalars/*": ["./scalars/*/index.ts"],
       "subgraphs": ["./subgraphs/index.ts"],
       "subgraphs/*": ["./subgraphs/*/index.ts"],
-      "@issueyard/plan-anchors": ["./packages/plan-anchors/src/index.ts"],
-      // Connect's routes plus hosts/connect/routes/, once Vetra, a build or npm run tsc
-      // generates the tree; until then the imports fall back to core's own tree.
-      "@powerhousedao/connect-core/route-tree": ["./.ph/connect-routes.gen.ts"],
-      "@powerhousedao/connect/route-tree": ["./.ph/connect-routes.gen.ts"]
+      "@issueyard/plan-anchors": ["./packages/plan-anchors/src/index.ts"]
     },
     "module": "nodenext",
     "moduleDetection": "force",
@@ -39,12 +35,8 @@
     "noUncheckedSideEffectImports": true,
     "skipLibCheck": true
   },
-  // **/* skips dot folders, so of .ph only the route tree is checked: it types hosts/connect/routes/.
-  "include": [
-    "**/*",
-    "./powerhouse.manifest.json",
-    ".ph/connect-routes.gen.ts"
-  ],
+  // Each Connect has its own TanStack router type. Check each route tree independently.
+  "include": ["**/*", "./powerhouse.manifest.json"],
   // hosts/desktop/tauri-shell: the generated desktop shell, whose dist-stack/
   // stages a copy of the project.
   "exclude": [

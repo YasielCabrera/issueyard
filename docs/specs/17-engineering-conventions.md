@@ -14,7 +14,7 @@ subgraphs/          issueyard/, issueyard-public/
 editors/            issue/, plan/, workspace-app/
 ui/                 routes/ (shell, pages, Connect overrides, tsconfig.json), style.css (the host theme),
                     components/ (shadcn), shell/, screens/, strings/
-hosts/              connect/ (host.js, an empty routes/), switchboard/ (host.js, plugins/reactor-writes.js,
+hosts/              connect/ (host.js), switchboard/ (host.js, plugins/reactor-writes.js,
                     plugins/protect-drives.js), desktop/ (host.js, app.json, plugins/bootstrap.js),
                     dev/ (the scaffold's cli, renamed), vetra/, assistant/
 packages/
@@ -39,7 +39,7 @@ docs/spikes/        qNN/ (one README per spike, with its recorded output)
 | `editors/workspace-app/` | The drive app. It is the `preferredEditor` of every workspace drive, so a Connect link to `/d/<drive>` lands inside our routes. Every Connect that opens a workspace loads it | `ui/` |
 | `editors/issue/`, `editors/plan/` | Editor modules for one issue or plan document. The `dev` host opens documents in them; our own routes render issues and plans from `ui/screens/` | `ui/`, `document-models/` |
 | `ui/` | Everything the product shows. `ui/routes/` is what the `connect` host's `runner.routes` points at | `document-models/`, `packages/*` |
-| `hosts/` | One folder per host. `hosts/connect/routes/` stays empty, because `ph build` offers every file in it to other Connects | A host file imports only `powerhouse.config.json` and sibling host files, and never reads `process` |
+| `hosts/` | One folder per host. `hosts/connect/routes/` does not exist, because `ph build` offers every file in it to other Connects, and the package must not add pages or navigation to a Connect it shares with other packages. Keep the custom shell, global theme, startup and desktop integrations in the standalone tree | A host file imports only `powerhouse.config.json` and sibling host files, and never reads `process` |
 | `packages/*` | Logic shared by client and server, the agent client and the bridge | Each other. Never the root |
 | `tests/` | The layers of [16](16-testing-and-verification.md) that span folders; reducer and processor tests sit beside their code. `tests/harness/spike-model/` holds the throwaway model of [16 "Spikes"](16-testing-and-verification.md#spikes), and `tests/spikes/qNN/` a spike's script until its result is recorded | Anything; nothing outside `tests/` imports the throwaway model |
 | `scripts/` | CI checks and the seed generator (`pnpm seed`) | Anything |
@@ -55,10 +55,10 @@ The scaffold's `Dockerfile` and `docker/` folder are removed in M0 ([02](02-arch
 
 | Tool | Version | Where it is pinned |
 |---|---|---|
-| Node | 24 or later | Powerhouse `6.3.0-dev.20` needs Node 24 or later, and so does this repository: `engines.node` and `devEngines.runtime` in `package.json` both say `>=24`. `devEngines.runtime.onFail: "error"` makes `pnpm install` fail on an older Node; pnpm 12 doesn't fail an install on `engines.node`, with or without `engine-strict`. CI and the base image in `deploy/Dockerfile` run the oldest supported major, 24, from `.node-version` |
+| Node | 24 or later | Powerhouse `6.3.18` needs Node 24 or later, and so does this repository: `engines.node` and `devEngines.runtime` in `package.json` both say `>=24`. `devEngines.runtime.onFail: "error"` makes `pnpm install` fail on an older Node; pnpm 12 doesn't fail an install on `engines.node`, with or without `engine-strict`. CI runs the oldest supported major, 24, from `.node-version`. The images of `deploy/Dockerfile` run Node 26 |
 | pnpm | One exact version | `packageManager` in `package.json`. Node 25 and later ship no corepack, so a developer installs that pnpm version directly, and CI installs it with `pnpm/action-setup`, which reads `packageManager`. No other package manager writes the lockfile |
-| Powerhouse | `6.3.0-dev.20`, exact | `package.json` ([02](02-architecture.md#versioning)) |
-| Rust and the Tauri CLI | Stable | Needed only for `ph run desktop dev` and `ph run desktop build`; CI installs them in the desktop job |
+| Powerhouse | `6.3.18`, exact | `package.json` ([02](02-architecture.md#versioning)) |
+| Rust and the Tauri CLI | Stable | Needed only for `ph run desktop dev` and `node scripts/build-desktop.mjs`. CI installs them in the desktop job |
 
 A new checkout runs `pnpm install`, then `pnpm tsc` (which also type-checks `hosts/` and, after a Connect build has written the route tree, `ui/routes/`), `pnpm lint`, `pnpm format:check`, `ph model check`, `pnpm test:coverage` and `pnpm test:unit`, which is what the `check` and `unit` jobs run.
 

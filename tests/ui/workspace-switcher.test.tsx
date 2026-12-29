@@ -51,6 +51,10 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
   const mock = await import("../views/reactor-mock.js");
   const lists = new Map<string, unknown[]>();
   const full = Object.assign(Object.create(mock.reactor) as object, {
+    getIncomingRelationshipEdges: () =>
+      Promise.resolve({
+        results: [{ sourceId: other.driveId, relationshipType: "drive/child" }],
+      }),
     getOutgoingRelationshipEdges: (driveId: string) =>
       Promise.resolve({
         results:
@@ -66,13 +70,18 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
             : [],
       }),
   });
-  const getDocuments = () => Promise.resolve([]);
+  const getDocuments = (ids: string[]) =>
+    Promise.resolve(ids.map((id) => otherDocs.get(id)));
+  const cache = {
+    getBatch: getDocuments,
+    get: (id: string) => getDocuments([id]).then(([doc]) => doc),
+  };
   const drives = [{ header: { id: "drive-1" } }, { header: { id: "drive-2" } }];
   return {
     ...base,
     getFullReactorClient: () => full,
     useDrives: () => drives,
-    useGetDocuments: () => getDocuments,
+    useDocumentCache: () => cache,
     useRenownAuth: () => ({ address: mock.reactor.user }),
     useDocumentById: (id: string | undefined) => [
       id ? otherDocs.get(id) : undefined,

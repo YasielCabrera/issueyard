@@ -14,13 +14,8 @@
 // worker (the caller's reactor owns its executor), the reactor-drive node
 // view, keyframes, catch-up priority and processor timing.
 
-import {
-  ChannelScheme,
-  GqlResponseChannelFactory,
-  POLLING_CHANNEL_TYPE,
-  ReactorBuilder,
-  ReactorClientBuilder,
-} from "@powerhousedao/reactor";
+import { ReactorBuilder, ReactorClientBuilder } from "@powerhousedao/reactor";
+import { ReplicaSync, replicaStatistics } from "./replica-sync.js";
 import { ImportPackageLoader } from "@powerhousedao/reactor-api";
 import { defaultStoreDirs } from "@powerhousedao/shared/clis/ph-dir";
 import {
@@ -189,6 +184,8 @@ export default () => {
         const unlock = postgres ? () => {} : lockStore(reactorPath);
         /** @type {Awaited<ReturnType<typeof createReactorKysely>> | undefined} */
         let storage;
+        /** @type {ReturnType<typeof replicaStatistics> | undefined} */
+        let statistics;
         try {
           const { documentModels, upgradeManifests } =
             await loadProject(config);
@@ -209,6 +206,7 @@ export default () => {
             logger,
           });
           const opened = storage;
+          if (!postgres) statistics = replicaStatistics(opened.kysely, logger);
           const reactorBuilder = new ReactorBuilder()
             .withKysely(opened.kysely)
             .withStorageFacts(opened.storageFacts)
@@ -218,15 +216,16 @@ export default () => {
             .withUnsupportedStoredDocuments(
               config.protocol.unsupportedStoredDocuments,
             )
-            .withJwtHandler(async () =>
-              renown?.user ? renown.getBearerToken({}) : undefined,
-            )
-            .withAdditionalChannelFactory(
-              POLLING_CHANNEL_TYPE,
-              new GqlResponseChannelFactory(logger),
+            .withSync(
+              new ReplicaSync(
+                async () =>
+                  renown?.user ? renown.getBearerToken({}) : undefined,
+                statistics,
+              ),
             )
             .withShutdownHook(drainApi)
             .withShutdownHook(async () => {
+              await statistics?.close();
               await opened.kysely.destroy().catch(() => undefined);
               unlock();
             });
@@ -242,7 +241,7 @@ export default () => {
           applySwitchboardReactorDefaults(reactorBuilder, clientBuilder, {
             documentModels,
             upgradeManifests,
-            channelScheme: ChannelScheme.CONNECT,
+            channelScheme: false,
             signalHandlers: options.signalHandlers,
             executorConfig: { featureFlags: config.protocol.featureFlags },
             logger,
@@ -254,6 +253,7 @@ export default () => {
             await drainApi();
             const reactorModule = /** @type {any} */ (module).reactorModule;
             await reactorModule?.shutdown?.().catch(() => undefined);
+            await statistics?.close();
             await opened.kysely.destroy().catch(() => undefined);
             unlock();
           };
@@ -270,6 +270,7 @@ export default () => {
           );
           return { ...options, reactor: module };
         } catch (error) {
+          await statistics?.close();
           await storage?.kysely.destroy().catch(() => undefined);
           unlock();
           throw error;

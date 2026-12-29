@@ -1,10 +1,11 @@
+import { useDriveSession } from "../lib/drive-context.js";
 import { useTheme } from "@powerhousedao/reactor-browser";
 import { Toaster } from "../components/ui/sonner.js";
 import { ClientOnly } from "../lib/client-only.js";
 import { InboxSignals } from "../screens/inbox/signals.js";
 import { NewInitiativeHost } from "../screens/initiatives/new-initiative-host.js";
 import { CreateProjectHost } from "../screens/project/create-project-host.js";
-import { ShellWorkspace } from "../lib/workspace-shell.js";
+import { ShellWorkspace, Recovery } from "../lib/workspace-shell.js";
 import { CommandLayer } from "./command-palette.js";
 import type { ReactNode } from "react";
 import { SidebarProvider } from "../components/ui/sidebar.js";
@@ -36,6 +37,7 @@ export function Shell(props: { children: ReactNode }) {
   // useTheme() applies the stored theme and follows other tabs' choices; the
   // header's menu mounts only once drives arrive, so the shell calls it too.
   useTheme();
+  const installed = !!useDriveSession();
   return (
     <ShellWorkspace>
       <GitHubStatePreference>
@@ -52,9 +54,14 @@ export function Shell(props: { children: ReactNode }) {
               >
                 <Header />
                 <UpdateRequired />
-                <HostKeyNotice>
+                <Recovery />
+                {installed ? (
                   <CredentialBanner />
-                </HostKeyNotice>
+                ) : (
+                  <HostKeyNotice>
+                    <CredentialBanner />
+                  </HostKeyNotice>
+                )}
                 <main className="relative min-h-0 flex-1">
                   {props.children}
                 </main>
@@ -65,14 +72,18 @@ export function Shell(props: { children: ReactNode }) {
               mounted, and a toast's content can hold a tooltip. */}
             <Toaster position="bottom-right" visibleToasts={3} />
             <ClientOnly>
-              <RememberAccount />
-              <UpdateTakeOver />
               <InboxSignals />
               <NewInitiativeHost />
-              <StartTasks />
-              <NameGate />
-              <PairAgentArrival />
-              <AgentRequestsHost />
+              {!installed && (
+                <>
+                  <RememberAccount />
+                  <UpdateTakeOver />
+                  <StartTasks />
+                  <NameGate />
+                  <PairAgentArrival />
+                  <AgentRequestsHost />
+                </>
+              )}
             </ClientOnly>
           </TooltipProvider>
         </CreateProjectHost>

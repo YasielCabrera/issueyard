@@ -3,6 +3,17 @@ import { CloseReason, StatusCategory, at } from "../../../shared/types.js";
 import { isHexColor, trimmedLengthWithin } from "../../../shared/rules.js";
 import { projectModel } from "../definition.js";
 import { STATUS_NAME_MAX, sameName } from "../rules.js";
+import {
+  StatusNameInvalid,
+  StatusNameTaken,
+  ColorInvalid,
+  StatusNotFound,
+  CategoryChangeRefused,
+  CloseReasonNotAllowed,
+  ReorderIncomplete,
+  LastStatus,
+  ReassignCategoryMismatch,
+} from "../errors.js";
 
 const isStatusName = (name: string) =>
   trimmedLengthWithin(name, 1, STATUS_NAME_MAX);
@@ -19,11 +30,7 @@ export const projectStatuses = projectModel.module("statuses", {
           at: at(),
         },
       }),
-      errors: {
-        StatusNameInvalid: { code: "STATUS_NAME_INVALID" },
-        StatusNameTaken: { code: "STATUS_NAME_TAKEN" },
-        ColorInvalid: { code: "COLOR_INVALID" },
-      },
+      errors: [StatusNameInvalid, StatusNameTaken, ColorInvalid],
       reduce(state, input, { errors }) {
         if (!isStatusName(input.name)) throw new errors.StatusNameInvalid();
         if (state.statuses.some((s) => sameName(s.name, input.name))) {
@@ -55,14 +62,14 @@ export const projectStatuses = projectModel.module("statuses", {
           at: at(),
         },
       }),
-      errors: {
-        StatusNotFound: { code: "STATUS_NOT_FOUND" },
-        StatusNameInvalid: { code: "STATUS_NAME_INVALID" },
-        StatusNameTaken: { code: "STATUS_NAME_TAKEN" },
-        ColorInvalid: { code: "COLOR_INVALID" },
-        CategoryChangeRefused: { code: "CATEGORY_CHANGE_REFUSED" },
-        CloseReasonNotAllowed: { code: "CLOSE_REASON_NOT_ALLOWED" },
-      },
+      errors: [
+        StatusNotFound,
+        StatusNameInvalid,
+        StatusNameTaken,
+        ColorInvalid,
+        CategoryChangeRefused,
+        CloseReasonNotAllowed,
+      ],
       reduce(state, input, { errors }) {
         const status = state.statuses.find((s) => s.id === input.id);
         if (!status) throw new errors.StatusNotFound();
@@ -114,10 +121,7 @@ export const projectStatuses = projectModel.module("statuses", {
           at: at(),
         },
       }),
-      errors: {
-        StatusNotFound: { code: "STATUS_NOT_FOUND" },
-        ReorderIncomplete: { code: "REORDER_INCOMPLETE" },
-      },
+      errors: [StatusNotFound, ReorderIncomplete],
       reduce(state, input, { errors }) {
         const inCategory = state.statuses.filter(
           (s) => s.category === input.category,
@@ -149,11 +153,7 @@ export const projectStatuses = projectModel.module("statuses", {
           at: at(),
         },
       }),
-      errors: {
-        StatusNotFound: { code: "STATUS_NOT_FOUND" },
-        LastStatus: { code: "LAST_STATUS" },
-        ReassignCategoryMismatch: { code: "REASSIGN_CATEGORY_MISMATCH" },
-      },
+      errors: [StatusNotFound, LastStatus, ReassignCategoryMismatch],
       reduce(state, input, { errors }) {
         const status = state.statuses.find((s) => s.id === input.id);
         const target = state.statuses.find(

@@ -2,8 +2,11 @@ import { ph } from "document-model";
 import { EPOCH, at } from "../../../shared/types.js";
 import { normalizeAddress } from "../../../shared/rules.js";
 import { accountModel } from "../definition.js";
-
-const MembershipNotFound = { code: "MEMBERSHIP_NOT_FOUND" };
+import {
+  AlreadyInitialized,
+  DuplicateMembership,
+  MembershipNotFound,
+} from "../errors.js";
 
 type Memberships = { workspaceId: string; leftAt?: string | null }[];
 
@@ -23,7 +26,7 @@ export const accountRegistry = accountModel.module("registry", {
           at: at(),
         },
       }),
-      errors: { AlreadyInitialized: { code: "ALREADY_INITIALIZED" } },
+      errors: [AlreadyInitialized],
       reduce(state, input, { errors }) {
         if (state.createdAt !== EPOCH) throw new errors.AlreadyInitialized();
         state.address = normalizeAddress(input.address);
@@ -53,7 +56,7 @@ export const accountRegistry = accountModel.module("registry", {
           at: at(),
         },
       }),
-      errors: { DuplicateMembership: { code: "DUPLICATE_MEMBERSHIP" } },
+      errors: [DuplicateMembership],
       reduce(state, input, { errors }) {
         if (activeMembership(state.memberships, input.workspaceId)) {
           throw new errors.DuplicateMembership();
@@ -86,7 +89,7 @@ export const accountRegistry = accountModel.module("registry", {
           at: at(),
         },
       }),
-      errors: { MembershipNotFound },
+      errors: [MembershipNotFound],
       reduce(state, input, { errors }) {
         const membership = activeMembership(
           state.memberships,
@@ -103,7 +106,7 @@ export const accountRegistry = accountModel.module("registry", {
       input: ph.input({
         fields: { workspaceId: ph.PHID({ required: true }), at: at() },
       }),
-      errors: { MembershipNotFound },
+      errors: [MembershipNotFound],
       reduce(state, input, { errors }) {
         const membership = activeMembership(
           state.memberships,

@@ -32,9 +32,9 @@ export interface NotifierIssueTable {
   workspace_id: string;
   project_id: string;
   status_id: string;
-  assignees: string[];
+  assignees: ColumnType<string[], string, string>;
   agent_id: string | null;
-  watchers: string[];
+  watchers: ColumnType<string[], string, string>;
   /** The index of the newest operation folded in; an older one is a redelivery. */
   head_index: number;
 }

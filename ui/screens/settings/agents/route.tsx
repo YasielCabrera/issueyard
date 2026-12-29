@@ -1,6 +1,5 @@
 import {
   ambientRenownTokenProvider,
-  useDefaultDrivesUrl,
   useRenownUrl,
 } from "@powerhousedao/reactor-browser";
 import { useMemo } from "react";
@@ -10,7 +9,7 @@ import {
 } from "../../../lib/desktop-agents.js";
 import { useWorkspace } from "../../../lib/workspace-context.js";
 import { openPage } from "../../../lib/open-page.js";
-import { switchboardOrigin } from "../../../lib/use-index-api.js";
+import { useServiceOrigin } from "../../../lib/use-index-api.js";
 import { httpAgentsApi } from "./api.js";
 import { MyAgentsSettings } from "./my-agents.js";
 import { AgentsSettings } from "./screen.js";
@@ -20,14 +19,8 @@ import { AgentsSettings } from "./screen.js";
  * the workspace names one, else the Switchboard this Connect talks to.
  */
 function useAgentsApi() {
-  const { workspace } = useWorkspace();
-  const local = switchboardOrigin(useDefaultDrivesUrl());
   const renownUrl = useRenownUrl();
-  const owner = workspace.state.global.switchboard.url;
-  const origin =
-    owner && !/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(owner)
-      ? new URL(owner).origin
-      : local;
+  const origin = useServiceOrigin("owner");
   const api = useMemo(
     () =>
       origin

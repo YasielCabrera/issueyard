@@ -1,8 +1,7 @@
 import { ph } from "document-model";
 import { at } from "../../../shared/types.js";
 import { accountModel } from "../definition.js";
-
-const DeviceNotFound = { code: "DEVICE_NOT_FOUND" };
+import { DuplicateDevice, DeviceNotFound } from "../errors.js";
 
 type Devices = { id: string; switchboardKey: string }[];
 
@@ -20,7 +19,7 @@ export const accountDevices = accountModel.module("devices", {
           at: at(),
         },
       }),
-      errors: { DuplicateDevice: { code: "DUPLICATE_DEVICE" } },
+      errors: [DuplicateDevice],
       reduce(state, input, { errors }) {
         if (
           state.devices.some(
@@ -46,7 +45,7 @@ export const accountDevices = accountModel.module("devices", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { DeviceNotFound },
+      errors: [DeviceNotFound],
       reduce(state, input, { errors }) {
         const device = deviceOf(state.devices, input.id);
         if (!device) throw new errors.DeviceNotFound();
@@ -58,7 +57,7 @@ export const accountDevices = accountModel.module("devices", {
       input: ph.input({
         fields: { id: ph.OID({ required: true }), at: at() },
       }),
-      errors: { DeviceNotFound },
+      errors: [DeviceNotFound],
       reduce(state, input, { errors }) {
         const device = deviceOf(state.devices, input.id);
         if (!device) throw new errors.DeviceNotFound();

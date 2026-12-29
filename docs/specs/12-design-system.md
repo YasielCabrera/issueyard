@@ -264,6 +264,8 @@ The burn-up caption ("Projected Dec 18, 5 days after the cycle ends") is `text-x
 
 ## 4. App shell
 
+All three hosts use this shell and the same workspace screens. Inside Connect the shell fits the selected drive’s content area. Keep Connect’s outer rail. In place of the workspace switcher, the header row shows the one organization and opens its Home. Both that row and the Connect drive icon show the organization’s image logo when set and the Issueyard mark otherwise. Desktop and standalone retain the switcher and its existing tile rules. Browser hosts expose offline file status from the cloud button. The installed editor also says when its server can’t be reached and how many changes have not synced. While online it mentions a change only after ten seconds, because most sync sooner.
+
 ```text
 ┌────────────────────┬────────────────────────────────────────────────────────────────────┐
 │ [▣] Acme        ⌄  │ [◧] │ issueyard › Bugs     [⌕ Search or run a command…  ⌘K] [+] [◐] (A) │ 48px

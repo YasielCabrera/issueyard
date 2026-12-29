@@ -9,7 +9,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "../../components/ui/tooltip.js";
-import { throttled, useAccount, useSetPreference } from "../../lib/account.js";
+import {
+  usePreferenceQueue,
+  usePreferenceState,
+  useSetPreference,
+} from "../../lib/account.js";
 import {
   atLeast,
   type ProjectAction,
@@ -46,8 +50,9 @@ export function CyclesRoute() {
   const workspace = useWorkspace();
   const [, dispatch] = useDispatch(project);
   const api = useCyclesApi(workspace.workspace.header.id);
-  const account = useAccount();
+  const account = usePreferenceState();
   const write = useSetPreference();
+  const queue = usePreferenceQueue();
   const stored =
     account.status === "ready"
       ? (
@@ -69,7 +74,7 @@ export function CyclesRoute() {
       layout={layout}
       onLayout={(next) => {
         setLocal(next);
-        throttled(`cycles.layout:${project.header.id}`, () =>
+        queue(`cycles.layout:${project.header.id}`, () =>
           write({
             key: "cycles.layout",
             scope: project.header.id,
