@@ -5,6 +5,7 @@
 // index.html reads this record too, before any script loads.
 import { useSyncExternalStore } from "react";
 import { lastWorkspace } from "./links.js";
+import { readStored, writeStored } from "./storage.js";
 
 export type LastAccount = {
   /** The lowercase wallet address. */
@@ -23,13 +24,7 @@ export type EndReason = "expired" | "signed-out";
 const KEY = "issueyard:last-account";
 const listeners = new Set<() => void>();
 
-function readText(): string | null {
-  try {
-    return localStorage.getItem(KEY);
-  } catch {
-    return null;
-  }
-}
+const readText = () => readStored(KEY) ?? null;
 
 function parse(text: string | null): LastAccount | undefined {
   if (!text) return undefined;
@@ -42,12 +37,7 @@ function parse(text: string | null): LastAccount | undefined {
 }
 
 function write(account: LastAccount | undefined) {
-  try {
-    if (account) localStorage.setItem(KEY, JSON.stringify(account));
-    else localStorage.removeItem(KEY);
-  } catch {
-    // Without storage the login page shows no account.
-  }
+  writeStored(KEY, account && JSON.stringify(account));
   for (const listener of [...listeners]) listener();
 }
 

@@ -25,20 +25,22 @@ test(
     const tab = page.getByRole("tab").filter({ hasText: "Hot" });
     await expect(tab.getByLabel(t("views.tabs.private"))).toBeVisible();
 
-    const stored = await page.evaluate(async (id) => {
-      const ph = (
-        window as unknown as {
-          ph: {
-            reactorClient: {
-              get(
-                id: string,
-              ): Promise<{ state: { global: { filters: string } } }>;
+    const storedFilters = () =>
+      page.evaluate(async (id) => {
+        const ph = (
+          window as unknown as {
+            ph: {
+              reactorClient: {
+                get(
+                  id: string,
+                ): Promise<{ state: { global: { filters: string } } }>;
+              };
             };
-          };
-        }
-      ).ph;
-      return (await ph.reactorClient.get(id)).state.global.filters;
-    }, viewId);
+          }
+        ).ph;
+        return (await ph.reactorClient.get(id)).state.global.filters;
+      }, viewId);
+    const stored = await storedFilters();
     await page
       .getByTestId("filter-pill")
       .getByRole("button", {
@@ -47,21 +49,7 @@ test(
       .click();
     await expect(card(page, "Todo item 02")).toBeVisible();
     await expect(tab.getByTestId("unsaved-dot")).toBeVisible();
-    const during = await page.evaluate(async (id) => {
-      const ph = (
-        window as unknown as {
-          ph: {
-            reactorClient: {
-              get(
-                id: string,
-              ): Promise<{ state: { global: { filters: string } } }>;
-            };
-          };
-        }
-      ).ph;
-      return (await ph.reactorClient.get(id)).state.global.filters;
-    }, viewId);
-    expect(during).toBe(stored);
+    expect(await storedFilters()).toBe(stored);
     await page.getByRole("button", { name: t("views.edit.discard") }).click();
     await expect(card(page, "Todo item 02")).toHaveCount(0);
     await expect(tab.getByTestId("unsaved-dot")).toHaveCount(0);

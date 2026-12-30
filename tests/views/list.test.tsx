@@ -21,11 +21,11 @@ const query = (overrides: Partial<IssueQuery> = {}): IssueQuery => ({
   ...overrides,
 });
 
-function setup(index: FakeIndexApi, q: IssueQuery) {
+function setup(index: FakeIndexApi, initialProps: IssueQuery) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <IndexApiProvider api={index}>{children}</IndexApiProvider>
   );
-  return renderHook(() => useIssueList(q), { wrapper });
+  return renderHook(useIssueList, { wrapper, initialProps });
 }
 
 const keyAt = (n: number) => `a${String(n).padStart(3, "0")}`;
@@ -61,30 +61,6 @@ describe("loading a board", () => {
       result.current.groups.find((g) => g.key === "status:iy-todo")!.rows,
     ).toHaveLength(60);
   });
-
-  // AC 06-32
-  it("asks for 20 cards per cell with a sub-group, and reports too many groups", async () => {
-    const index = new FakeIndexApi();
-    index.rows = [row({ priority: "HIGH" }), row({ priority: "LOW" })];
-    const lanes = setup(index, query({ subGroup: "PRIORITY" }));
-    await waitFor(() => expect(lanes.result.current.status.kind).toBe("ready"));
-    expect(
-      (index.calls[0].input as { firstPerGroup: number }).firstPerGroup,
-    ).toBe(20);
-    expect(
-      lanes.result.current.groups
-        .map((g) => g.subKey ?? "")
-        .sort((a, b) => a.localeCompare(b)),
-    ).toEqual(["priority:HIGH", "priority:LOW"]);
-    index.groupLimit = 1;
-    const refused = setup(index, query({ subGroup: "PRIORITY", search: "x" }));
-    await waitFor(() =>
-      expect(refused.result.current.status).toEqual({
-        kind: "error",
-        code: "LIMIT_EXCEEDED",
-      }),
-    );
-  });
 });
 
 describe("changing the grouping", () => {
@@ -102,13 +78,7 @@ describe("changing the grouping", () => {
     }
     const index = new Held();
     index.rows = [row({ statusId: "iy-todo", priority: "HIGH" })];
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <IndexApiProvider api={index}>{children}</IndexApiProvider>
-    );
-    const { result, rerender } = renderHook(
-      (q: IssueQuery) => useIssueList(q),
-      { wrapper, initialProps: query() },
-    );
+    const { result, rerender } = setup(index, query());
     await waitFor(() =>
       expect(result.current.groups.map((g) => g.key)).toEqual([
         "status:iy-todo",

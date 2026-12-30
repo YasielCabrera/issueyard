@@ -10,22 +10,24 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import {
   agentCrypto,
   AgentClient,
   claimPairing,
   CLIENT_VERSION,
   CLIENT_VERSION_HEADER,
-  fingerprint,
+  fingerprintOf,
   loadConnections,
   outputErrors,
   pollPairing,
-  toolNamed,
   saveConnection,
+  tools,
   WORKSPACE_HEADER,
   type Connection,
   type ToolResult,
 } from "../../../packages/agent-client/src/index.js";
+import type { DB as GatewayDB } from "../../../processors/agent-gateway/schema.js";
 import type { TestIdentity } from "../renown/index.js";
 
 export { fakeClient } from "./fake-client.js";
@@ -37,6 +39,22 @@ export const TEST_PACKAGE = "issueyard-test-package";
 
 export function serverUrl(tracker: Tracker): string {
   return `${tracker.switchboard.url}/api/${TEST_PACKAGE}`;
+}
+
+/** The agent gateway's own tables. */
+export async function gatewayDb(tracker: Tracker) {
+  const { api } = tracker.switchboard.handle as unknown as {
+    api: { relationalDb: IRelationalDb };
+  };
+  return api.relationalDb.createNamespace<GatewayDB>("AgentGateway");
+}
+
+export async function operationCount(tracker: Tracker, id: string) {
+  const { results } = await tracker.switchboard.client.read.getOperations(id, {
+    branch: "main",
+    scopes: ["global"],
+  });
+  return results.length;
 }
 
 export async function memberFetch(
@@ -150,7 +168,7 @@ export async function approve(
     {
       input: {
         pairingId,
-        fingerprint: fingerprint(did),
+        fingerprint: fingerprintOf(did),
         grants: grantsOf(workspace, options),
       },
     },
@@ -285,7 +303,7 @@ export function checkResult(name: string, result: ToolResult): ToolResult {
       );
     return result;
   }
-  if (!toolNamed(name)) return result;
+  if (!tools.some((tool) => tool.name === name)) return result;
   const problems = outputErrors(name, result.structuredContent);
   if (problems.length > 0)
     throw new Error(
@@ -321,10 +339,16 @@ export type BridgeEvent = { event: string; [field: string]: unknown };
 /**
  * Runs `issueyard-mcp` with arguments; `input` is written to its stdin, and
  * `env` is added to this process's environment (PATH, HOME for `--install`).
+ * `bin` replaces the checkout's script.
  */
 export function runBridge(
   args: string[],
-  options: { cwd?: string; input?: string; env?: NodeJS.ProcessEnv } = {},
+  options: {
+    bin?: string;
+    cwd?: string;
+    input?: string;
+    env?: NodeJS.ProcessEnv;
+  } = {},
 ): {
   child: ChildProcessWithoutNullStreams;
   stdout: () => string;
@@ -335,7 +359,7 @@ export function runBridge(
   events(): BridgeEvent[];
   event(name: string, ms?: number): Promise<BridgeEvent>;
 } {
-  const child = spawn(process.execPath, [BIN, ...args], {
+  const child = spawn(process.execPath, [options.bin ?? BIN, ...args], {
     cwd: options.cwd ?? REPO_ROOT,
     stdio: "pipe",
     env: {
@@ -367,46 +391,40 @@ export function runBridge(
       .split("\n")
       .filter((line) => line.trim())
       .map((line) => JSON.parse(line) as BridgeEvent);
+  const wait = <T>(
+    find: () => T | null | undefined,
+    what: string,
+    ms = 20_000,
+  ) =>
+    new Promise<T>((resolve, reject) => {
+      const check = () => {
+        const found = find();
+        if (!found) return;
+        waiters.delete(check);
+        clearTimeout(timer);
+        resolve(found);
+      };
+      const timer = setTimeout(() => {
+        waiters.delete(check);
+        reject(new Error(`no ${what} in ${ms} ms:\n${out}\n${err}`));
+      }, ms);
+      waiters.add(check);
+      check();
+    });
   return {
     child,
     stdout: () => out,
     stderr: () => err,
     exited,
     events,
-    event(name, ms = 20_000) {
-      return new Promise((resolve, reject) => {
-        const check = () => {
-          const found = events().find((entry) => entry.event === name);
-          if (!found) return;
-          waiters.delete(check);
-          clearTimeout(timer);
-          resolve(found);
-        };
-        const timer = setTimeout(() => {
-          waiters.delete(check);
-          reject(new Error(`no ${name} event in ${ms} ms:\n${out}\n${err}`));
-        }, ms);
-        waiters.add(check);
-        check();
-      });
-    },
-    waitFor(pattern, ms = 20_000) {
-      return new Promise((resolve, reject) => {
-        const check = () => {
-          const match = (out + err).match(pattern);
-          if (!match) return;
-          waiters.delete(check);
-          clearTimeout(timer);
-          resolve(match);
-        };
-        const timer = setTimeout(() => {
-          waiters.delete(check);
-          reject(new Error(`no ${pattern} in ${ms} ms:\n${out}\n${err}`));
-        }, ms);
-        waiters.add(check);
-        check();
-      });
-    },
+    event: (name, ms) =>
+      wait(
+        () => events().find((entry) => entry.event === name),
+        `${name} event`,
+        ms,
+      ),
+    waitFor: (pattern, ms) =>
+      wait(() => (out + err).match(pattern), String(pattern), ms),
   };
 }
 

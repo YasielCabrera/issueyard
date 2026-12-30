@@ -6,7 +6,7 @@ import { Worker } from "node:worker_threads";
 import { RenownDouble } from "../harness/renown/index.js";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, it } from "vitest";
 import { startTracker, type Tracker } from "../harness/tracker/index.js";
 import { readOperations } from "../harness/two-reactors/index.js";
@@ -15,6 +15,7 @@ import {
   addDrive,
   installAndOpen,
   observe,
+  pageText,
   packFixture,
   reconnect,
   requireOfflineFiles,
@@ -160,14 +161,9 @@ it.skipIf(!host)(
           for (const site of sites) {
             const embedded = site === installed;
             const start = (offline = false) =>
-              chromium.launchPersistentContext(
+              site.launch(
                 join(tmp, embedded ? "installed" : "standalone"),
-                {
-                  headless: true,
-                  channel: "chromium",
-                  serviceWorkers: "allow",
-                  ...site.network.profile(offline),
-                },
+                offline,
               );
             let browser = await start();
             let page = await browser.newPage();
@@ -333,10 +329,7 @@ it.skipIf(!host)(
               console.error(
                 "Selecting organization",
                 new URL(page.url()).pathname,
-                await page
-                  .locator("body")
-                  .innerText({ timeout: 2000 })
-                  .catch(() => ""),
+                await pageText(page),
                 output.slice(-10),
               );
               throw error;

@@ -14,6 +14,7 @@ import { Account } from "document-models/account";
 import { useCallback, useSyncExternalStore } from "react";
 import { at } from "./dispatch.js";
 import { accountDocument } from "./home-store.js";
+import { readStored } from "./storage.js";
 
 export const ACCOUNT_TYPE = "issueyard/account";
 
@@ -197,37 +198,30 @@ function storeFor(client: Client, address: string): Store {
         retryIn(retryMs);
         return;
       }
-      const memberships =
-        (
-          document?.state as
-            | { global?: { memberships?: AccountMembership[] } }
-            | undefined
-        )?.global?.memberships ?? [];
-      created.localName =
-        (
-          document?.state as
-            | { global?: { displayName?: string | null } }
-            | undefined
-        )?.global?.displayName ?? null;
+      const global = (
+        document?.state as
+          | {
+              global?: {
+                memberships?: AccountMembership[];
+                displayName?: string | null;
+                homeUrl?: string | null;
+                devices?: AccountDevice[];
+                preferences?: string;
+              };
+            }
+          | undefined
+      )?.global;
+      const memberships = global?.memberships ?? [];
+      created.localName = global?.displayName ?? null;
       publish(
         document
           ? {
               status: "ready",
               id: document.header.id,
               displayName: shownName(address, created.localName),
-              homeUrl:
-                (document.state as { global?: { homeUrl?: string | null } })
-                  .global?.homeUrl ?? null,
-              devices:
-                (
-                  document.state as {
-                    global?: { devices?: AccountDevice[] };
-                  }
-                ).global?.devices ?? [],
-              preferences: parsePreferences(
-                (document.state as { global?: { preferences?: string } }).global
-                  ?.preferences,
-              ),
+              homeUrl: global?.homeUrl ?? null,
+              devices: global?.devices ?? [],
+              preferences: parsePreferences(global?.preferences),
               memberships: memberships.filter((m) => !m.leftAt),
               inactiveWorkspaceIds: memberships
                 .filter((m) => m.leftAt)
@@ -316,13 +310,7 @@ export function drivePreferences(address: string, owner: Organization) {
       owner.driveId,
     ]);
   const listeners = new Set<() => void>();
-  const read = () => {
-    try {
-      return localStorage.getItem(key) ?? "{}";
-    } catch {
-      return "{}";
-    }
-  };
+  const read = () => readStored(key) ?? "{}";
   let value = read();
   let state: PreferenceState = {
     status: "ready",
@@ -475,12 +463,13 @@ type Session = {
    */
   projectOrder: Map<string, { order: string[]; replaced: string }>;
 };
-let session: Session = {
+const emptySession = (): Session => ({
   recent: new Map(),
   lastProject: new Map(),
   recentProjects: new Map(),
   projectOrder: new Map(),
-};
+});
+let session = emptySession();
 const sessionListeners = new Set<() => void>();
 const subscribeSession = (listener: () => void) => {
   sessionListeners.add(listener);
@@ -496,12 +485,7 @@ const useSession = () => useSyncExternalStore(subscribeSession, () => session);
 
 /** Forgets this session's values, write times and lookups, for tests. */
 export function resetAccountSession() {
-  session = {
-    recent: new Map(),
-    lastProject: new Map(),
-    recentProjects: new Map(),
-    projectOrder: new Map(),
-  };
+  session = emptySession();
   lastWrite.clear();
   pending.clear();
   savedNames.clear();
@@ -511,33 +495,41 @@ export function resetAccountSession() {
   stores.clear();
 }
 
-/** Records that an issue was opened, for the palette's Recent section. */
-export function useRecordRecentIssue(workspaceId: string | undefined) {
+function useRecordRecent(
+  workspaceId: string | undefined,
+  key: "recentIssues" | "recentProjects",
+) {
   const sessionKey = usePreferenceSessionKey(workspaceId);
   const queue = usePreferenceQueue();
   const write = useSetPreference();
   return useCallback(
-    (issueId: string) => {
+    (id: string) => {
       if (!workspaceId) return;
-      const entry = { id: issueId, at: at() };
-      const list = session.recent.get(sessionKey) ?? [];
-      session.recent.set(
+      const recent =
+        key === "recentIssues" ? session.recent : session.recentProjects;
+      const list = recent.get(sessionKey) ?? [];
+      if (key === "recentProjects" && list[0]?.id === id) return;
+      const entry = { id, at: at() };
+      recent.set(
         sessionKey,
-        [entry, ...list.filter((r) => r.id !== issueId)].slice(0, RECENT_LIMIT),
+        [entry, ...list.filter((r) => r.id !== id)].slice(0, RECENT_LIMIT),
       );
       sessionChanged();
-      queue(`recentIssues:${workspaceId}`, () =>
-        write({
-          key: "recentIssues",
-          scope: workspaceId,
-          itemId: entry.id,
-          value: entry,
-        }),
+      queue(`${key}:${workspaceId}`, () =>
+        write({ key, scope: workspaceId, itemId: id, value: entry }),
       );
     },
-    [write, workspaceId, queue, sessionKey],
+    [write, workspaceId, queue, sessionKey, key],
   );
 }
+
+/** Records that an issue was opened, for the palette's Recent section. */
+export const useRecordRecentIssue = (workspaceId: string | undefined) =>
+  useRecordRecent(workspaceId, "recentIssues");
+
+/** Records that a project was opened, for the switcher's Recently opened. */
+export const useRecordRecentProject = (workspaceId: string | undefined) =>
+  useRecordRecent(workspaceId, "recentProjects");
 
 /** The last 10 issues opened in a workspace, newest first. */
 export function useRecentIssues(workspaceId: string | undefined) {
@@ -545,21 +537,12 @@ export function useRecentIssues(workspaceId: string | undefined) {
   const account = usePreferenceState();
   const local = useSession();
   if (!workspaceId) return [];
-  const stored =
-    account.status === "ready"
-      ? ((
-          account.preferences.recentIssues as
-            | Record<string, RecentIssue[]>
-            | undefined
-        )?.[workspaceId] ?? [])
-      : [];
-  const merged = new Map<string, RecentIssue>();
-  for (const entry of [...(local.recent.get(sessionKey) ?? []), ...stored])
-    if (!merged.has(entry.id) || merged.get(entry.id)!.at < entry.at)
-      merged.set(entry.id, entry);
-  return [...merged.values()]
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .slice(0, RECENT_LIMIT);
+  return mergedRecent(
+    account,
+    local.recent.get(sessionKey),
+    "recentIssues",
+    workspaceId,
+  );
 }
 
 const storedLastProject = (account: PreferenceState, workspaceId: string) =>
@@ -614,12 +597,7 @@ function mergedRecent(
   key: string,
   workspaceId: string,
 ) {
-  const stored =
-    account.status === "ready"
-      ? ((
-          account.preferences[key] as Record<string, RecentIssue[]> | undefined
-        )?.[workspaceId] ?? [])
-      : [];
+  const stored = nestedList<RecentIssue>(account, key, workspaceId);
   const merged = new Map<string, RecentIssue>();
   for (const entry of [...(local ?? []), ...stored])
     if (!merged.has(entry.id) || merged.get(entry.id)!.at < entry.at)
@@ -687,38 +665,6 @@ export function useProjectLists(workspaceId: string | undefined): ProjectLists {
       workspaceId,
     ).map((r) => r.id),
   };
-}
-
-/** Records that a project was opened, for the switcher's Recently opened. */
-export function useRecordRecentProject(workspaceId: string | undefined) {
-  const sessionKey = usePreferenceSessionKey(workspaceId);
-  const queue = usePreferenceQueue();
-  const write = useSetPreference();
-  return useCallback(
-    (projectId: string) => {
-      if (!workspaceId) return;
-      const list = session.recentProjects.get(sessionKey) ?? [];
-      if (list[0]?.id === projectId) return;
-      const entry = { id: projectId, at: at() };
-      session.recentProjects.set(
-        sessionKey,
-        [entry, ...list.filter((r) => r.id !== projectId)].slice(
-          0,
-          RECENT_LIMIT,
-        ),
-      );
-      sessionChanged();
-      queue(`recentProjects:${workspaceId}`, () =>
-        write({
-          key: "recentProjects",
-          scope: workspaceId,
-          itemId: entry.id,
-          value: entry,
-        }),
-      );
-    },
-    [write, workspaceId, queue, sessionKey],
-  );
 }
 
 /**

@@ -2,14 +2,21 @@
  * What the New cycle dialog fills in so a cycle can be created without
  * typing (09 "Create and edit").
  */
-import { occupiedEnd, utcDay, type CycleDates } from "./cycles.js";
-
-const DAY_MS = 86_400_000;
-const dayMs = (day: string) => Date.parse(`${day}T00:00:00.000Z`);
+import {
+  DAY_MS,
+  dayMs,
+  occupiedEnd,
+  utcDay,
+  type CycleDates,
+} from "./cycles.js";
 
 export function addDays(day: string, days: number): string {
   return utcDay(new Date(dayMs(day) + days * DAY_MS));
 }
+
+/** Days from `from` to `to`, negative when `to` is earlier. */
+export const daysBetween = (from: string, to: string) =>
+  Math.round((dayMs(to) - dayMs(from)) / DAY_MS);
 
 /** The first Monday strictly after `day`. */
 function nextMonday(day: string): string {
@@ -52,7 +59,7 @@ export function cycleLength(
   startDate: string,
   endDate: string,
 ): { unit: "weeks" | "days"; count: number } {
-  const days = Math.round((dayMs(endDate) - dayMs(startDate)) / DAY_MS) + 1;
+  const days = daysBetween(startDate, endDate) + 1;
   return days % 7 === 0
     ? { unit: "weeks", count: days / 7 }
     : { unit: "days", count: days };

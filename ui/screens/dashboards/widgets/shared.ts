@@ -8,10 +8,8 @@ export type WidgetContext = {
   workspaceId: string;
   projectId: string | null;
   slug: string;
-  projectKey: string | null;
   today: string;
   timeZone: string;
-  cyclesOn: boolean;
 };
 
 /** What a body can ask the page to do; absent while editing or without the rights. */
@@ -59,7 +57,3 @@ export function useSize() {
   }, [node]);
   return [setNode, size] as const;
 }
-
-/** Whole days from `from` to `to`, both `YYYY-MM-DD`. */
-export const daysFrom = (from: string, to: string) =>
-  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);

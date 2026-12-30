@@ -1,12 +1,11 @@
 // How every screen says that something failed (12 §4.8): what failed and what
 // to do next. The raw error is never on screen, only copied for a bug report.
-import { TriangleAlert, X } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import packageJson from "../../package.json" with { type: "json" };
 import { cn } from "../lib/utils.js";
 import { t } from "../strings/index.js";
 import { CopyButton } from "./copy-button.js";
-import { Button } from "./ui/button.js";
 
 /** A labelled line of the report; a line with no value is left out. */
 export type FailureDetail = readonly [
@@ -42,7 +41,6 @@ export function Failure(props: {
   /** What "Copy error details" copies, the raw error first. It is never shown. */
   details?: readonly FailureDetail[] | undefined;
   action?: ReactNode;
-  onDismiss?: () => void;
   size?: Size;
   /** `status` for a failure that was already there when the screen opened. */
   role?: "alert" | "status";
@@ -107,19 +105,6 @@ export function Failure(props: {
             </p>
           )}
         </div>
-        {props.onDismiss && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t("failure.dismiss")}
-            title={t("failure.dismiss")}
-            className="text-muted-foreground"
-            onClick={props.onDismiss}
-          >
-            <X aria-hidden />
-          </Button>
-        )}
       </div>
     );
   return (

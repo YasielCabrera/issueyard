@@ -8,32 +8,9 @@ import { useRecentIssues } from "../../lib/recent-issues.js";
 import { useServiceOrigin } from "../../lib/use-index-api.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { Skeleton } from "../../components/ui/skeleton.js";
-import { Spot, type SpotName } from "../../shell/art.js";
+import { EmptyState } from "../../shell/empty-state.js";
 import { t } from "../../strings/index.js";
 import type { ListStatus } from "./data/use-issue-list.js";
-
-function Empty(props: {
-  art: SpotName;
-  title: string;
-  body?: string;
-  action?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <div
-      role="status"
-      className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center"
-    >
-      <Spot name={props.art} size="lg" className="mb-1" />
-      <p className="text-sm font-medium">{props.title}</p>
-      {props.body && (
-        <p className="text-xs text-muted-foreground">{props.body}</p>
-      )}
-      <div className="mt-2 flex gap-2">{props.action}</div>
-      {props.children}
-    </div>
-  );
-}
 
 /** The index is out of reach: the connection message, and the issues opened recently, which open from the local reactor. */
 function Offline({
@@ -79,10 +56,11 @@ function Offline({
     /* retain the fallback */
   }
   return (
-    <Empty
+    <EmptyState
+      role="status"
       art="offline"
       title={t("views.state.offline", { host })}
-      body={t("views.state.offlineBody")}
+      description={t("views.state.offlineBody")}
     >
       {data && recent.length > 0 && (
         <section
@@ -168,7 +146,7 @@ function Offline({
           )}
         </section>
       )}
-    </Empty>
+    </EmptyState>
   );
 }
 
@@ -213,9 +191,16 @@ export function ListState(props: {
     return <Offline search={props.search} projectId={props.projectId} />;
   if (status.kind === "error") {
     if (status.code === "LIMIT_EXCEEDED")
-      return <Empty art="search" title={t("views.state.tooManyGroups")} />;
+      return (
+        <EmptyState
+          role="status"
+          art="search"
+          title={t("views.state.tooManyGroups")}
+        />
+      );
     return (
-      <Empty
+      <EmptyState
+        role="status"
         art="error"
         title={t("views.state.error")}
         action={
@@ -229,7 +214,8 @@ export function ListState(props: {
   if (status.kind === "loading") return <Loading />;
   if (props.empty && props.search)
     return (
-      <Empty
+      <EmptyState
+        role="status"
         art="search"
         title={t("views.state.noSearch", { term: props.search })}
         action={
@@ -243,15 +229,20 @@ export function ListState(props: {
     );
   if (props.empty && props.myIssuesEmpty)
     return (
-      <Empty art="rest" title={t(`views.state.my.${props.myIssuesEmpty}`)} />
+      <EmptyState
+        role="status"
+        art="rest"
+        title={t(`views.state.my.${props.myIssuesEmpty}`)}
+      />
     );
   if (props.empty && props.filtered)
     return (
-      <Empty
+      <EmptyState
+        role="status"
         art="search"
         title={t("views.state.noMatch")}
         action={
-          <>
+          <div className="flex gap-2">
             <Button size="sm" onClick={props.onClear}>
               {t("views.filter.clear")}
             </Button>
@@ -260,7 +251,7 @@ export function ListState(props: {
                 {t("views.edit.discard")}
               </Button>
             )}
-          </>
+          </div>
         }
       />
     );

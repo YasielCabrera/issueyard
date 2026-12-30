@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { makeRepo } from "./fixture.ts";
 
 type Runtime = { name: string; version: string; onFail: string };
@@ -12,14 +12,8 @@ type Manifest = {
 
 const manifest = JSON.parse(readFileSync("package.json", "utf8")) as Manifest;
 
-let cleanups: (() => void)[] = [];
-afterEach(() => {
-  for (const cleanup of cleanups) cleanup();
-  cleanups = [];
-});
-
 function install(runtime: Runtime): { status: number | null; output: string } {
-  const made = makeRepo({
+  const cwd = makeRepo({
     "package.json": JSON.stringify({
       name: "toolchain-probe",
       version: "0.0.0",
@@ -27,9 +21,8 @@ function install(runtime: Runtime): { status: number | null; output: string } {
       devEngines: { runtime },
     }),
   });
-  cleanups.push(made.cleanup);
   const run = spawnSync("pnpm", ["install", "--offline"], {
-    cwd: made.root,
+    cwd,
     encoding: "utf8",
   });
   return { status: run.status, output: run.stdout + run.stderr };

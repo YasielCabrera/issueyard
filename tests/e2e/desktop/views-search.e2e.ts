@@ -15,12 +15,7 @@ test(
     await page.keyboard.press("Escape");
     await expect(card(page, "Polish the board cards")).toBeVisible();
 
-    const key = (await card(page, "Fix label sync").getAttribute(
-      "data-issue",
-    ))!;
-    await expect
-      .poll(() => card(page, "Fix label sync").getAttribute("data-issue"))
-      .toMatch(/^IY-\d+$/);
+    const { key } = world.issues["Fix label sync"];
     await page.keyboard.press("ControlOrMeta+k");
     const palette = page.getByRole("dialog", { name: t("palette.title") });
     await palette.getByRole("combobox").fill(key.toLowerCase());

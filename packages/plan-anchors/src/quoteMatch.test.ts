@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PLAN_ANCHOR_SOURCE_CONTEXT_MAX_CHARS as ASSISTANT_CITATION_CONTEXT_LENGTH } from "./planAnchors.ts";
+import { SOURCE_CONTEXT_MAX_CHARS } from "./planAnchors.ts";
 
 import {
   matchQuote,
@@ -63,16 +63,12 @@ describe("matchQuote", () => {
   function selector(
     text: string,
     overrides: Partial<{
-      start: number;
-      end: number;
       prefix: string;
       suffix: string;
     }> = {},
   ) {
     return {
       text,
-      start: 0,
-      end: text.replace(/\s+/g, " ").length,
       prefix: "",
       suffix: "",
       ...overrides,
@@ -83,13 +79,11 @@ describe("matchQuote", () => {
     return matchQuote([{ text: normalizeWhitespace(text) }], quote);
   }
 
-  it("resolves an exact selection with its saved position and context", () => {
+  it("resolves an exact selection with its context", () => {
     expect(
       matchDocument(
         "Before the selected text after.",
         selector("selected text", {
-          start: 11,
-          end: 24,
           prefix: "Before the ",
           suffix: " after.",
         }),
@@ -97,27 +91,11 @@ describe("matchQuote", () => {
     ).toEqual({ start: 11, end: 24 });
   });
 
-  it("finds a unique quote when insertion before it shifts its offsets", () => {
-    expect(
-      matchDocument(
-        "An inserted paragraph. Before the selected text after.",
-        selector("selected text", {
-          start: 11,
-          end: 24,
-          prefix: "Before the ",
-          suffix: " after.",
-        }),
-      ),
-    ).toEqual({ start: 34, end: 47 });
-  });
-
   it("still finds a unique quote after its surrounding text changes", () => {
     expect(
       matchDocument(
         "New selected text nearby.",
         selector("selected text", {
-          start: 11,
-          end: 24,
           prefix: "Before the ",
           suffix: " after.",
         }),
@@ -131,8 +109,6 @@ describe("matchQuote", () => {
       matchDocument(
         text,
         selector("quote", {
-          start: 5,
-          end: 10,
           prefix: "left ",
           suffix: " two",
         }),
@@ -140,43 +116,11 @@ describe("matchQuote", () => {
     ).toEqual({ start: 38, end: 43 });
   });
 
-  it("does not trust stale offsets that now point at another occurrence", () => {
-    expect(
-      matchDocument(
-        "wrong quote here; right quote there",
-        selector("quote", {
-          start: 6,
-          end: 11,
-          prefix: "right ",
-          suffix: " there",
-        }),
-      ),
-    ).toEqual({ start: 24, end: 29 });
-  });
-
-  it.each([
-    { prefix: "first ", suffix: "", expected: { start: 6, end: 11 } },
-    { prefix: "", suffix: " last", expected: { start: 14, end: 19 } },
-  ])(
-    "allows a single context side to disambiguate: $prefix / $suffix",
-    ({ expected, ...context }) => {
-      expect(
-        matchDocument("first quote / quote last", selector("quote", context)),
-      ).toEqual(expected);
-    },
-  );
-
-  it("does not guess between quotes without context, even at the saved position", () => {
-    expect(matchDocument("quote / quote", selector("quote"))).toBeNull();
-  });
-
-  it("does not use distance or saved offsets to break a context tie", () => {
+  it("does not guess when two occurrences fit the context", () => {
     expect(
       matchDocument(
         "same quote end / same quote end",
         selector("quote", {
-          start: 5,
-          end: 10,
           prefix: "same ",
           suffix: " end",
         }),
@@ -194,9 +138,7 @@ describe("matchQuote", () => {
   });
 
   it("counts overlapping occurrences when checking ambiguity", () => {
-    expect(
-      matchDocument("banana", selector("ana", { start: 1, end: 4 })),
-    ).toBeNull();
+    expect(matchDocument("banana", selector("ana"))).toBeNull();
   });
 
   it("matches multiline code after indentation, tabs, and line endings change", () => {
@@ -235,8 +177,8 @@ describe("matchQuote", () => {
   });
 
   it("uses up to 32 UTF-16 context units without requiring the entire surrounding text", () => {
-    const prefix = "x".repeat(ASSISTANT_CITATION_CONTEXT_LENGTH - 1) + " ";
-    const suffix = " " + "y".repeat(ASSISTANT_CITATION_CONTEXT_LENGTH - 1);
+    const prefix = "x".repeat(SOURCE_CONTEXT_MAX_CHARS - 1) + " ";
+    const suffix = " " + "y".repeat(SOURCE_CONTEXT_MAX_CHARS - 1);
     const text = `unrelated quote / ${prefix}quote${suffix} changed further away`;
     const start = text.lastIndexOf("quote");
     expect(matchDocument(text, selector("quote", { prefix, suffix }))).toEqual({
@@ -252,30 +194,14 @@ describe("matchQuote", () => {
     },
   );
 
-  it.each([
-    { start: -1, end: 4 },
-    { start: 2.5, end: 7.5 },
-    { start: Number.NaN, end: Number.NaN },
-    { start: Number.POSITIVE_INFINITY, end: Number.POSITIVE_INFINITY },
-    { start: 8, end: 3 },
-  ])(
-    "treats invalid stored offsets as unusable hints: $start / $end",
-    (offsets) => {
-      expect(matchDocument("a quote", selector("quote", offsets))).toEqual({
-        start: 2,
-        end: 7,
-      });
-    },
-  );
-
   it("preserves multiline quotes and their matching location", () => {
     const quote = "selected\r\n  code 🚀";
-    const prefix = "x".repeat(ASSISTANT_CITATION_CONTEXT_LENGTH - 1);
-    const suffix = "y".repeat(ASSISTANT_CITATION_CONTEXT_LENGTH - 1);
+    const prefix = "x".repeat(SOURCE_CONTEXT_MAX_CHARS - 1);
+    const suffix = "y".repeat(SOURCE_CONTEXT_MAX_CHARS - 1);
     const text = `${quote} elsewhere\n😀${prefix}${quote}${suffix}🚀`;
     const start = "selected code 🚀 elsewhere 😀".length + prefix.length;
     const end = start + "selected code 🚀".length;
-    const parsed = selector(quote, { start, end, prefix, suffix });
+    const parsed = selector(quote, { prefix, suffix });
     expect(matchDocument(text, parsed)).toEqual({ start, end });
     expect(matchDocument(`Inserted paragraph.\n${text}`, parsed)).toEqual({
       start: "Inserted paragraph. ".length + start,
@@ -287,20 +213,16 @@ describe("matchQuote", () => {
     "does not relocate to a replacement-character decoy after clipping the %s",
     (side) => {
       const prefix = "x".repeat(
-        ASSISTANT_CITATION_CONTEXT_LENGTH - (side === "prefix" ? 1 : 0),
+        SOURCE_CONTEXT_MAX_CHARS - (side === "prefix" ? 1 : 0),
       );
       const suffix = "y".repeat(
-        ASSISTANT_CITATION_CONTEXT_LENGTH - (side === "suffix" ? 1 : 0),
+        SOURCE_CONTEXT_MAX_CHARS - (side === "suffix" ? 1 : 0),
       );
       const occurrence = (character: string) =>
         `${side === "prefix" ? character : ""}${prefix}quote${suffix}${side === "suffix" ? character : ""}`;
       const text = `${occurrence("😀")} / ${occurrence("\uFFFD")}`;
-      const start = side === "prefix" ? 33 : 32;
       expect(
-        matchDocument(
-          text,
-          selector("quote", { start, end: start + 5, prefix, suffix }),
-        ),
+        matchDocument(text, selector("quote", { prefix, suffix })),
       ).toBeNull();
     },
   );

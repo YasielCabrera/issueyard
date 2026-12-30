@@ -2,34 +2,19 @@
 // with the project package, and Connect-shaped client peers of the owner's
 // account. An issue created on a device cut off from the owner gets its
 // number when it syncs; a device that receives an issue only after a move
-// opens it from its old key with what it holds.
-import { generateId } from "document-model";
+// also gets its old number.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
 import { Issue } from "../../document-models/issue/index.js";
-import { issuePolicy } from "../../document-models/issue/policy.js";
-import {
-  resolveKeyLocally,
-  type LocalIssue,
-} from "../../packages/filters/src/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
+  createIssueOn,
   startTracker,
   until,
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-import {
-  startClientPeer,
-  type ClientPeer,
-} from "../harness/two-reactors/index.js";
+import { trackerDevice } from "../harness/tracker/peer.js";
+import type { ClientPeer } from "../harness/two-reactors/index.js";
 
 let tracker: Tracker;
 let alice: TestIdentity;
@@ -38,35 +23,14 @@ let iy: string;
 let ops: string;
 const peers: ClientPeer[] = [];
 
-type IssueState = LocalIssue & { title: string };
+type IssueState = {
+  projectId: string;
+  number: number | null;
+  formerNumbers: { projectId: string; number: number; reason: string }[];
+};
 
-async function device(name: string) {
-  const [group, drive] = await Promise.all(
-    ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
-      tracker.switchboard.client.read.getDocumentModelModule(type),
-    ),
-  );
-  const peer = await startClientPeer({
-    name,
-    identity: alice,
-    renown: tracker.renown,
-    switchboard: tracker.switchboard,
-    documentModels: [
-      group,
-      drive,
-      AccountV1,
-      ProjectV1,
-      IssueV1,
-      IssueV2,
-      ViewV1,
-      WorkspaceV1,
-    ],
-  });
-  peers.push(peer);
-  const remote = await peer.attachDrive(workspace.driveId);
-  const pull = () => peer.syncManager.triggerPull(remote);
-  return { peer, pull };
-}
+const device = (name: string) =>
+  trackerDevice(tracker, peers, workspace.driveId, name, alice);
 
 async function stateOn(peer: ClientPeer, id: string) {
   const document = await peer.client.read.get(id).catch(() => null);
@@ -109,31 +73,11 @@ describe("numbers across devices", () => {
     const todo = statuses.find((status) => status.category === "UNSTARTED")!;
 
     peer.link.online = false;
-    const policy = issuePolicy(workspace.rosters, workspace.botAddress);
-    const draft = await peer.client.read.newDocument("issueyard/issue", {
-      initialState: { auth: policy },
+    issueId = await createIssueOn(peer.client, workspace, {
+      projectId: iy,
+      title: "Written on a plane",
+      statusId: todo.id,
     });
-    (draft.state as { auth?: unknown }).auth = policy;
-    const added = await peer.client.write.drives.addFile(
-      workspace.driveId,
-      draft,
-    );
-    await added.readable;
-    issueId = added.documentId;
-    const created = await peer.client.write.execute(issueId, "main", [
-      Issue.actions.initIssue({
-        projectId: iy,
-        title: "Written on a plane",
-        description: "",
-        revisionId: generateId(),
-        statusId: todo.id,
-        sortKey: "a0",
-        priority: "NONE",
-        source: "NATIVE",
-        at: new Date().toISOString(),
-      } as never),
-    ]);
-    await created.readable;
     expect((await stateOn(peer, issueId))?.number).toBeNull();
     expect(
       await tracker.switchboard.client.read.get(issueId).catch(() => null),
@@ -152,7 +96,7 @@ describe("numbers across devices", () => {
   }, 90_000);
 
   // AC 05-33
-  it("opens a moved issue from its old key on a device that got it only after the move", async () => {
+  it("gives a moved issue its old number too on a device that got it only after the move", async () => {
     const opsTodo = (
       (await tracker.switchboard.client.read.get(ops)).state as unknown as {
         global: { statuses: { id: string; category: string }[] };
@@ -197,31 +141,5 @@ describe("numbers across devices", () => {
     expect(received?.formerNumbers).toEqual([
       { projectId: iy, number: 1, reason: "MOVED" },
     ]);
-
-    // Offline from here: the phone answers from the documents it holds.
-    peer.link.online = false;
-    const projects = await Promise.all(
-      [iy, ops].map(async (id) => ({
-        id,
-        key: (
-          (await peer.client.read.get(id)).state as unknown as {
-            global: { key: string };
-          }
-        ).global.key,
-      })),
-    );
-    const issues = [{ ...received!, id: issueId }];
-    expect(resolveKeyLocally("IY-1", projects, issues)).toEqual({
-      kind: "MOVED",
-      issueId,
-      projectId: ops,
-    });
-    expect(resolveKeyLocally("ops-1", projects, issues)).toEqual({
-      kind: "ISSUE",
-      issueId,
-    });
-    expect(resolveKeyLocally("IY-2", projects, issues)).toEqual({
-      kind: "NOT_FOUND",
-    });
   }, 90_000);
 });

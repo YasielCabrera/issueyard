@@ -4,12 +4,19 @@ import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addV1Home, versionOf } from "../harness/device/accounts.js";
 import type { TestIdentity } from "../harness/renown/index.js";
+import { permissionTables } from "../harness/restricted/index.js";
 import {
   ownerStatusForToken,
   post,
+  REGISTER_DEVICE as REGISTER,
+  REVOKE_DEVICE as REVOKE,
   startOwner,
 } from "../harness/device/index.js";
-import type { Tracker, TrackerWorkspace } from "../harness/tracker/index.js";
+import {
+  codeOf,
+  type Tracker,
+  type TrackerWorkspace,
+} from "../harness/tracker/index.js";
 
 let owner: Tracker;
 let alice: TestIdentity;
@@ -20,8 +27,6 @@ let phone: TestIdentity;
 let workspace: TrackerWorkspace;
 let tables: DocumentPermissionService;
 
-const REGISTER = `mutation ($input: DeviceInput!) { registerDevice(input: $input) }`;
-const REVOKE = `mutation ($key: String!) { revokeDevice(switchboardKey: $key) }`;
 const MINE = `{ myDevices { switchboardKey label clientVersion registeredAt revokedAt } }`;
 const ACCOUNT = `{ account { documentId homeUrl devices { id label switchboardKey registeredAt lastSeenAt revokedAt } } }`;
 
@@ -33,10 +38,6 @@ const input = (id: string, who: TestIdentity, version = "1.0.0") => ({
     clientVersion: version,
   },
 });
-
-const codeOf = (result: {
-  errors: { extensions?: Record<string, unknown> }[];
-}) => result.errors[0]?.extensions?.code;
 
 type Row = {
   switchboardKey: string;
@@ -54,11 +55,7 @@ beforeAll(async () => {
   laptop = await owner.renown.identity("alice", "device");
   phone = await owner.renown.identity("alice", "device");
   workspace = await owner.createWorkspace(alice, "team");
-  tables = (
-    owner.switchboard.handle as unknown as {
-      api: { documentPermissionService: DocumentPermissionService };
-    }
-  ).api.documentPermissionService;
+  tables = permissionTables(owner);
   await owner.addMember(workspace, bob);
 }, 120_000);
 

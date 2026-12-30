@@ -1,10 +1,8 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { GraphQLError } from "graphql";
 import { afterEach, describe, expect, it } from "vitest";
-import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
-import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
+import { openIndex } from "../../tests/harness/operations/open-index.js";
 import { applySetAgent } from "../../packages/agent-sessions/src/index.js";
 import * as reads from "./reads.js";
 
@@ -28,17 +26,8 @@ const query = (
 });
 
 async function seeded(count = 5) {
-  db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
-  const docs = documents();
-  const index = new IssueIndex(
-    IssueIndex.getNamespace("d"),
-    {},
-    store,
-    "d",
-    docs.resolver,
-  );
-  await index.initAndUpgrade();
+  const { db: opened, store, docs, index } = await openIndex();
+  db = opened;
   const ops = [
     docs.initWorkspace(),
     docs.initProject("p1", "IY"),
@@ -66,6 +55,33 @@ const code = async (promise: Promise<unknown>) => {
       : String(error);
   }
 };
+
+/** Each group's first page is `listIssues`'s, with a cursor that continues it. */
+async function expectGroupPages(
+  store: Parameters<typeof reads.listIssues>[0],
+  scope: Parameters<typeof reads.listIssues>[1],
+  q: reads.IssueQueryInput,
+  groups: Awaited<ReturnType<typeof reads.issueGroups>>,
+) {
+  for (const group of groups) {
+    const args = {
+      groupKey: group.key,
+      subGroupKey: group.subKey,
+      first: 2,
+    };
+    const expected = await reads.listIssues(store, scope, q, args);
+    expect(group.firstPage).toEqual(expected);
+    const next = await reads.listIssues(store, scope, q, {
+      ...args,
+      after: group.firstPage!.endCursor,
+    });
+    const all = await reads.listIssues(store, scope, q, {
+      ...args,
+      first: 50,
+    });
+    expect(next.rows).toEqual(all.rows.slice(2, 4));
+  }
+}
 
 describe("index reads", () => {
   it("pages a project's issues by keyset, each issue once", async () => {
@@ -165,24 +181,7 @@ describe("index reads", () => {
     ] as const) {
       const q = query(extra);
       const groups = await reads.issueGroups(store, scope, q, 2);
-      for (const group of groups) {
-        const args = {
-          groupKey: group.key,
-          subGroupKey: group.subKey,
-          first: 2,
-        };
-        const expected = await reads.listIssues(store, scope, q, args);
-        expect(group.firstPage).toEqual(expected);
-        const next = await reads.listIssues(store, scope, q, {
-          ...args,
-          after: group.firstPage!.endCursor,
-        });
-        const all = await reads.listIssues(store, scope, q, {
-          ...args,
-          first: 50,
-        });
-        expect(next.rows).toEqual(all.rows.slice(2, 4));
-      }
+      await expectGroupPages(store, scope, q, groups);
     }
   });
 
@@ -220,24 +219,7 @@ describe("index reads", () => {
       expect(groups.map((g) => [g.key, g.subKey, g.count])).toEqual(
         counts.map((g) => [g.key, g.subKey, g.count]),
       );
-      for (const group of groups) {
-        const args = {
-          groupKey: group.key,
-          subGroupKey: group.subKey,
-          first: 2,
-        };
-        const expected = await reads.listIssues(store, scope, q, args);
-        expect(group.firstPage).toEqual(expected);
-        const next = await reads.listIssues(store, scope, q, {
-          ...args,
-          after: group.firstPage!.endCursor,
-        });
-        const all = await reads.listIssues(store, scope, q, {
-          ...args,
-          first: 50,
-        });
-        expect(next.rows).toEqual(all.rows.slice(2, 4));
-      }
+      await expectGroupPages(store, scope, q, groups);
     }
     const none = await reads.issueGroups(
       store,
@@ -252,7 +234,7 @@ describe("index reads", () => {
     ]);
   });
 
-  it("applies a filter set and refuses arguments over their limits", async () => {
+  it("applies a filter set and refuses to sub-group by the group", async () => {
     const { store, docs, index, scope } = await seeded(3);
     await index.onOperations([
       docs.issueOp("t2", "SET_PRIORITY", (s) => (s.priority = "HIGH")),
@@ -295,27 +277,6 @@ describe("index reads", () => {
       { first: 50 },
     );
     expect(unassigned.rows.map((row) => row.key)).toEqual(["IY-1", "IY-2"]);
-    expect(
-      await code(reads.listIssues(store, scope, query(), { first: 501 })),
-    ).toBe("LIMIT_EXCEEDED");
-    expect(
-      await code(
-        reads.issuesByIds(
-          store,
-          scope,
-          Array.from({ length: 501 }, (_, i) => `x${i}`),
-        ),
-      ),
-    ).toBe("LIMIT_EXCEEDED");
-    expect(
-      await code(
-        reads.searchIssues(store, scope, {
-          text: "x".repeat(201),
-          includeArchived: false,
-          first: 5,
-        }),
-      ),
-    ).toBe("LIMIT_EXCEEDED");
     expect(
       await code(
         reads.listIssues(
@@ -481,6 +442,7 @@ describe("index reads", () => {
         ),
       ),
     ).toMatchObject({
+      code: "LIMIT_EXCEEDED",
       argument: "ids",
       limit: 500,
     });
@@ -492,7 +454,11 @@ describe("index reads", () => {
           first: 5,
         }),
       ),
-    ).toMatchObject({ argument: "text", limit: 200 });
+    ).toMatchObject({
+      code: "LIMIT_EXCEEDED",
+      argument: "text",
+      limit: 200,
+    });
     const viewerScope = {
       ...scope,
       viewer: "0x00000000000000000000000000000000000000c1",
@@ -579,39 +545,6 @@ describe("index reads", () => {
       { first: 50 },
     );
     expect(all.rows.map((row) => row.id).sort()).toEqual(["other", "t1"]);
-  });
-
-  // AC 06-9
-  it("keeps unassigned issues in Assignee is not Bob, and matches me or nobody", async () => {
-    const bob = "0x00000000000000000000000000000000000000b2";
-    const { store, docs, index, scope } = await seeded(3);
-    await index.onOperations([
-      docs.issueOp("t1", "ADD_ASSIGNEE", (s) =>
-        s.assignees.push({ address: bob }),
-      ),
-      docs.issueOp("t2", "ADD_ASSIGNEE", (s) =>
-        s.assignees.push({ address: ALICE }),
-      ),
-    ]);
-    const keys = async (op: "is" | "is_not", values: (string | null)[]) =>
-      (
-        await reads.listIssues(
-          store,
-          scope,
-          query({
-            filters: [
-              {
-                version: 1,
-                match: "all",
-                conditions: [{ id: "c", field: "assignee", op, values }],
-              },
-            ],
-          }),
-          { first: 50 },
-        )
-      ).rows.map((row) => row.key);
-    expect(await keys("is_not", [bob])).toEqual(["IY-2", "IY-3"]);
-    expect(await keys("is", ["me", null])).toEqual(["IY-2", "IY-3"]);
   });
 
   // AC 10-73

@@ -18,21 +18,14 @@ import {
   signed,
   issue,
   workspace,
+  AT,
 } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
 import { journal, matchFailures } from "./journal.js";
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 pinClock();
 beforeEach(() => journal.reset());
-afterEach(cleanup);
 
-const AT = "2026-12-01T10:00:00.000Z";
 const edit = (description: string, revisionId: string) =>
   Issue.actions.setDescription({
     description,

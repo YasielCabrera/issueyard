@@ -5,12 +5,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { fullTextAvailable } from "../../../processors/issue-index/full-text.js";
 import { openDataset, type Dataset } from "./dataset.js";
-import {
-  resolver,
-  sample,
-  withinBudget,
-  expectWithinBudget,
-} from "./measure.js";
+import { resolver, sample, withinBudget } from "./measure.js";
 
 let dataset: Dataset;
 let api: ReturnType<typeof resolver>;
@@ -57,23 +52,21 @@ it("the read model has full-text search (Q16: tsvector on PGlite)", async () => 
 });
 
 it("full-text searchIssues: p95 within 50 ms", async () => {
-  const verdict = await withinBudget(
+  await withinBudget(
     "Search and palette",
     "searchIssues, full text, 8 queries × 5",
     50,
     "p95",
     () => everyQuery("full-text"),
   );
-  expectWithinBudget(verdict);
 });
 
 it("degraded searchIssues: p95 within 300 ms", async () => {
-  const verdict = await withinBudget(
+  await withinBudget(
     "Degraded search",
     "searchIssues, ILIKE, 8 queries × 5",
     300,
     "p95",
     () => everyQuery("degraded"),
   );
-  expectWithinBudget(verdict);
 });

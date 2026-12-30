@@ -1,22 +1,17 @@
 // @vitest-environment happy-dom
 // 05 "Delete" from a view: a selection made only of GitHub-linked issues is
 // offered no Delete in the bulk bar, while a mixed one still is.
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { t } from "../../ui/strings/index.js";
 import { row } from "../views/fixture.js";
-import { renderView, stubLayout } from "../views/harness.js";
-import { resetReactor } from "../views/reactor-mock.js";
+import { renderView, setupViews } from "../views/harness.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("../views/reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
 
 async function bulkBar(titles: string[]) {
   for (const title of titles) {

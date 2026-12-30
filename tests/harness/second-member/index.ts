@@ -8,14 +8,14 @@
  */
 import { generateId } from "document-model";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
+import { postGraphql } from "../graphql.js";
 import type { TestIdentity } from "../renown/index.js";
 import type { SeedTimeline } from "../seed/timeline.js";
+import type { Role } from "../tracker/index.js";
 
 const EXECUTE = `mutation ($id: String!, $actions: [ActionInput!]!) {
   execute(documentIdOrSlug: $id, actions: $actions) { id }
 }`;
-
-export type MemberRole = "owners" | "admins" | "members" | "guests";
 
 async function execute(
   switchboardUrl: string,
@@ -32,29 +32,23 @@ async function execute(
     input,
     scope: "global",
   }) ?? { id: crypto.randomUUID(), timestampUtcMs: new Date().toISOString() };
-  const response = await fetch(`${switchboardUrl}/graphql/r`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${await admin.bearerToken()}`,
+  const { body } = await postGraphql(
+    `${switchboardUrl}/graphql/r`,
+    EXECUTE,
+    {
+      id: documentId,
+      actions: [
+        {
+          id: stamp.id,
+          type,
+          timestampUtcMs: stamp.timestampUtcMs,
+          input,
+          scope: "global",
+        },
+      ],
     },
-    body: JSON.stringify({
-      query: EXECUTE,
-      variables: {
-        id: documentId,
-        actions: [
-          {
-            id: stamp.id,
-            type,
-            timestampUtcMs: stamp.timestampUtcMs,
-            input,
-            scope: "global",
-          },
-        ],
-      },
-    }),
-  });
-  const body = (await response.json()) as { errors?: { message: string }[] };
+    { token: await admin.bearerToken() },
+  );
   if (body.errors?.length)
     throw new Error(`${type} on ${documentId}: ${body.errors[0].message}`);
 }
@@ -66,7 +60,7 @@ export async function addSecondMember(options: {
   workspaceId: string;
   rosters: RosterIds;
   member: TestIdentity;
-  role?: MemberRole;
+  role?: Role;
   /** A seeded run's timeline, for the ids and times written. */
   timeline?: SeedTimeline;
 }): Promise<void> {

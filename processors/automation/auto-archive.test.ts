@@ -3,15 +3,13 @@
 // later of entering the status and its last RESTORE. The index and the
 // automation service share one store, as they do in a Switchboard, and the
 // test clock stands in for the days.
-import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
-import type { Action } from "document-model";
 import { afterEach, describe, expect, it } from "vitest";
 import { TestClock } from "../../tests/harness/clock/index.js";
 import {
-  documents,
-  ROSTERS,
-} from "../../tests/harness/operations/documents.js";
+  automationService,
+  testDb,
+} from "../../tests/harness/operations/automation-world.js";
+import { documents } from "../../tests/harness/operations/documents.js";
 import {
   BOT_ADDRESS,
   BOT_KEY,
@@ -21,30 +19,21 @@ import {
   IssueIndex,
   type DB,
 } from "../issue-index/index.js";
-import { up } from "./processor.js";
-import {
-  AutomationService,
-  FIRST_ARCHIVE_DELAY_MS,
-  type AutomationDB,
-} from "./service.js";
+import { FIRST_ARCHIVE_DELAY_MS } from "./service.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const START = Date.parse("2026-03-02T09:00:00.000Z");
 const day = (n: number) => new Date(START + n * DAY).toISOString();
 
-let db: IRelationalDb | undefined;
 let stop: (() => void) | undefined;
 
-afterEach(async () => {
+afterEach(() => {
   stop?.();
   stop = undefined;
-  await db?.destroy();
-  db = undefined;
 });
 
 async function world() {
-  db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(IssueIndex.getNamespace(""));
+  const store = await testDb().createNamespace<DB>(IssueIndex.getNamespace(""));
   const docs = documents();
   const index = new IssueIndex(
     IssueIndex.getNamespace(""),
@@ -54,39 +43,10 @@ async function world() {
     docs.resolver,
   );
   await index.initAndUpgrade();
-  const automationStore = await db.createNamespace<AutomationDB>("Automation");
-  await up(automationStore);
   const clock = new TestClock(START);
-  const sent: { issueId: string; action: Action }[] = [];
-  const service = new AutomationService(
-    automationStore,
-    {
-      execute: (issueId: string, _branch: string, actions: Action[]) => {
-        for (const action of actions) sent.push({ issueId, action });
-        return Promise.resolve();
-      },
-    },
-    {
-      hostKey: BOT_KEY,
-      workspaceOfProject: () => Promise.resolve("w1"),
-      info: () =>
-        Promise.resolve({
-          bot: { current: BOT_KEY, former: [] },
-          botAddresses: [BOT_ADDRESS.toLowerCase()],
-          rosters: ROSTERS,
-          agentKeys: [],
-        }),
-    },
-    {
-      issuesInStatus: () => Promise.resolve([]),
-      issuesWithLabel: () => Promise.resolve([]),
-      relationsTo: () => Promise.resolve([]),
-      childrenOf: () => Promise.resolve([]),
-      archiveCandidates: () => archiveCandidates(store),
-      issuesInCycle: () => Promise.resolve([]),
-      issuesInInitiative: () => Promise.resolve([]),
-    },
-    {
+  const { sent, service } = await automationService({
+    lookups: { archiveCandidates: () => archiveCandidates(store) },
+    documents: {
       // The project's defaults (03 "Project"): 28 days done, 7 canceled.
       project: () =>
         Promise.resolve({
@@ -94,12 +54,9 @@ async function world() {
           deletedStatuses: [],
           autoArchive: { completedDays: 28, canceledDays: 7 },
         }),
-      parentOf: () => Promise.resolve(undefined),
-      lastParentChange: () => Promise.resolve(undefined),
-      agentWasSet: () => Promise.resolve(false),
     },
     clock,
-  );
+  });
   await index.onOperations([
     docs.initWorkspace(),
     docs.initProject("p1", "IY"),
@@ -108,17 +65,22 @@ async function world() {
   ]);
   /** The bot's ARCHIVE reaching the index, as its delivery would. */
   const deliverArchives = async () => {
-    for (const { issueId, action } of sent.splice(0)) {
+    for (const action of sent.splice(0)) {
       expect(action).toMatchObject({
         type: "ARCHIVE",
         input: { reason: "AUTO_ARCHIVE" },
       });
       await index.onOperations([
-        docs.issueOp(issueId, "ARCHIVE", (s) => (s.archivedAt = clock.iso()), {
-          input: action.input,
-          signer: { address: BOT_ADDRESS, appKey: BOT_KEY },
-          at: clock.iso(),
-        }),
+        docs.issueOp(
+          action.documentId,
+          "ARCHIVE",
+          (s) => (s.archivedAt = clock.iso()),
+          {
+            input: action.input,
+            signer: { address: BOT_ADDRESS, appKey: BOT_KEY },
+            at: clock.iso(),
+          },
+        ),
       ]);
     }
   };
@@ -129,7 +91,7 @@ async function world() {
       clock.advance(DAY);
       // The timer's run is async; let it finish before the next morning.
       await new Promise((resolve) => setTimeout(resolve, 20));
-      archived.push(...sent.map((s) => s.issueId));
+      archived.push(...sent.map((s) => s.documentId));
       await deliverArchives();
     }
     return archived;

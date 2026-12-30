@@ -26,11 +26,8 @@ import { Project } from "../../../document-models/project/index.js";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
 import { Issue } from "../../../document-models/issue/index.js";
 import { issuePolicy } from "../../../document-models/issue/policy.js";
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../../packages/agent-client/src/version.js";
 import { t } from "../../../ui/strings/index.js";
+import { postGraphql } from "../../harness/graphql.js";
 import { type Desktop, expect, finishFirstRun } from "./fixture.js";
 
 export type IssueSeed = {
@@ -58,8 +55,6 @@ export type WorldSpec = {
   projects: ProjectSeed[];
   /** BLOCKS relations, by issue title. */
   blocks?: { blocker: string; blocked: string }[];
-  /** RELATES relations, stored on `from`, by issue title. */
-  relates?: { from: string; to: string }[];
 };
 
 export type SeededProject = {
@@ -86,35 +81,20 @@ type Graphql = <T>(
 /** Calls the Switchboard at `url`'s issueyard or reactor subgraph. */
 export function graphql(url: string, token: () => Promise<string>): Graphql {
   return async (path, query, variables = {}) => {
-    const response = await fetch(`${url}/graphql/${path}`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${await token()}`,
-        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-      },
-      body: JSON.stringify({ query, variables }),
-    });
-    const body = (await response.json()) as {
-      data?: never;
-      errors?: { message: string }[];
-    };
+    const { body } = await postGraphql<never>(
+      `${url}/graphql/${path}`,
+      query,
+      variables,
+      { token: await token() },
+    );
     if (!body.data || body.errors?.length)
       throw new Error(`${query.slice(0, 60)}: ${JSON.stringify(body.errors)}`);
     return body.data;
   };
 }
 
-/**
- * Signs the owner in, seeds `spec`, and leaves `page` in the workspace
- * once Connect holds every project and every issue with its number.
- */
-export async function seedWorld(
-  page: Page,
-  desktop: Desktop,
-  spec: WorldSpec,
-): Promise<World> {
-  await finishFirstRun(page, "owner");
+/** The Switchboard as the owner: any call, and a document's write and read. */
+export async function ownerReactor(desktop: Desktop) {
   const owner = await desktop.renown.identity("owner");
   const call = graphql(desktop.stack.switchboardUrl, () => owner.bearerToken());
   const execute = (id: string, actions: Action[]) =>
@@ -140,6 +120,20 @@ export async function seedWorld(
         { id },
       )
     ).document.document.state.global;
+  return { call, execute, read };
+}
+
+/**
+ * Signs the owner in, seeds `spec`, and leaves `page` in the workspace
+ * once Connect holds every project and every issue with its number.
+ */
+export async function seedWorld(
+  page: Page,
+  desktop: Desktop,
+  spec: WorldSpec,
+): Promise<World> {
+  await finishFirstRun(page, "owner");
+  const { call, execute, read } = await ownerReactor(desktop);
   const at = () => new Date().toISOString();
 
   const { createWorkspace } = await call<{
@@ -221,7 +215,7 @@ export async function seedWorld(
         priority: issue.priority ?? "NONE",
         source: "NATIVE",
         at: at(),
-      } as never);
+      });
       const id = await writeInConnect(page, {
         driveId,
         name: issue.title,
@@ -241,16 +235,7 @@ export async function seedWorld(
         kind: "BLOCKS",
         targetIssueId: issues[blocked].id,
         at: at(),
-      } as never),
-    ]);
-  for (const { from, to } of spec.relates ?? [])
-    await executeInConnect(page, issues[from].id, [
-      Issue.actions.addRelation({
-        id: generateId(),
-        kind: "RELATES",
-        targetIssueId: issues[to].id,
-        at: at(),
-      } as never),
+      }),
     ]);
   return { slug: spec.slug, driveId, workspaceId, projects, issues };
 }

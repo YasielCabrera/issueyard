@@ -2,49 +2,37 @@
 // the bot's imports. A member who sends them gets neither: the index and
 // the activity show the signer as the creator and the operation's time as
 // the creation time. The member creates the issue on their own device and
-// it syncs to the owner; the activity is read from the index's store after
-// the Switchboard stops, since no API field serves it before M5.
-import { PGlite } from "@electric-sql/pglite";
-import { existsSync, readdirSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { generateId } from "document-model";
+// it syncs to the owner.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
-import { Issue } from "../../document-models/issue/index.js";
-import { issuePolicy } from "../../document-models/issue/policy.js";
 import { testWallet, type TestIdentity } from "../harness/renown/index.js";
-import { freshDataDir } from "../harness/switchboard/index.js";
 import {
+  createIssueOn,
   startTracker,
   until,
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
+import { trackerDevice } from "../harness/tracker/peer.js";
 import {
   readOperations,
-  startClientPeer,
   type ClientPeer,
 } from "../harness/two-reactors/index.js";
 
-const dataDir = freshDataDir("created-by");
-let tracker: Tracker | undefined;
+let tracker: Tracker;
 let alice: TestIdentity;
 let bob: TestIdentity;
 let workspace: TrackerWorkspace;
 let projectId: string;
-let peer: ClientPeer | undefined;
+const peers: ClientPeer[] = [];
 
 const LIST = `query ($w: PHID!, $p: PHID) {
   listIssues(query: { workspaceId: $w, projectId: $p, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
     rows { id createdBy createdByKind createdAt }
   }
+}`;
+
+const ACTIVITY = `query ($w: PHID!, $i: PHID!) {
+  planActivity(workspaceId: $w, issueId: $i, first: 50) { rows { type actor { kind address } at } }
 }`;
 
 type Row = {
@@ -55,7 +43,7 @@ type Row = {
 };
 
 beforeAll(async () => {
-  tracker = await startTracker({ dataDir, keepData: true });
+  tracker = await startTracker();
   alice = await tracker.identity("alice");
   bob = await tracker.identity("bob");
   workspace = await tracker.createWorkspace(alice, "authors");
@@ -64,44 +52,26 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await peer?.stop();
+  for (const peer of peers) await peer.stop();
   await tracker?.stop();
-  rmSync(dataDir, { recursive: true, force: true });
 });
 
 describe("a member's INIT_ISSUE with creator overrides", () => {
   // AC 03-7
   it("shows the signer and the operation time in the index and the activity", async () => {
-    const owner = tracker!.switchboard.client;
-    const [group, drive] = await Promise.all(
-      ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
-        owner.read.getDocumentModelModule(type),
-      ),
+    const owner = tracker.switchboard.client;
+    const { peer, pull } = await trackerDevice(
+      tracker,
+      peers,
+      workspace.driveId,
+      "bob-laptop",
+      bob,
     );
-    peer = await startClientPeer({
-      name: "bob-laptop",
-      identity: bob,
-      renown: tracker!.renown,
-      switchboard: tracker!.switchboard,
-      documentModels: [
-        group,
-        drive,
-        AccountV1,
-        ProjectV1,
-        IssueV1,
-        IssueV2,
-        ViewV1,
-        WorkspaceV1,
-      ],
-    });
-    const remote = await peer.attachDrive(workspace.driveId);
     type Statuses = { statuses: { id: string; category: string }[] };
     const statuses = await until(
       async () => {
-        peer!.syncManager.triggerPull(remote);
-        const project = await peer!.client.read
-          .get(projectId)
-          .catch(() => null);
+        pull();
+        const project = await peer.client.read.get(projectId).catch(() => null);
         return (
           (project?.state as unknown as { global?: Statuses } | undefined)
             ?.global?.statuses ?? []
@@ -112,40 +82,19 @@ describe("a member's INIT_ISSUE with creator overrides", () => {
     );
     const todo = statuses.find((status) => status.category === "UNSTARTED")!;
 
-    const policy = issuePolicy(workspace.rosters, workspace.botAddress);
-    const draft = await peer.client.read.newDocument("issueyard/issue", {
-      initialState: { auth: policy },
-    });
-    (draft.state as { auth?: unknown }).auth = policy;
-    const added = await peer.client.write.drives.addFile(
-      workspace.driveId,
-      draft,
-    );
-    await added.readable;
-    const issueId = added.documentId;
     const someoneElse = testWallet("carol").address.toLowerCase();
-    await (
-      await peer.client.write.execute(issueId, "main", [
-        Issue.actions.initIssue({
-          projectId,
-          title: "Claimed as someone else's",
-          description: "",
-          revisionId: generateId(),
-          statusId: todo.id,
-          sortKey: "a0",
-          priority: "NONE",
-          source: "NATIVE",
-          createdBy: { address: someoneElse, appKey: null, label: null },
-          createdAt: "2020-01-01T00:00:00.000Z",
-          at: new Date().toISOString(),
-        } as never),
-      ])
-    ).readable;
+    const issueId = await createIssueOn(peer.client, workspace, {
+      projectId,
+      title: "Claimed as someone else's",
+      statusId: todo.id,
+      createdBy: { address: someoneElse, appKey: null, label: null },
+      createdAt: "2020-01-01T00:00:00.000Z",
+    });
 
     const row = await until(
       async () => {
-        peer!.syncManager.triggerPull(remote);
-        const listed = await tracker!.call<{ listIssues: { rows: Row[] } }>(
+        pull();
+        const listed = await tracker.call<{ listIssues: { rows: Row[] } }>(
           LIST,
           { w: workspace.workspaceId, p: projectId },
           alice,
@@ -168,49 +117,26 @@ describe("a member's INIT_ISSUE with creator overrides", () => {
     expect(new Date(row!.createdAt).toISOString()).toBe(operationTime);
 
     // The activity's creation entry: the signer, at the operation's time.
-    await peer.stop();
-    peer = undefined;
-    await tracker!.stop();
-    tracker = undefined;
-    const created = (await activityOf(issueId)).find(
-      (entry) => entry.type === "issue_created",
+    type Entry = {
+      type: string;
+      actor: { kind: string; address: string | null };
+      at: string;
+    };
+    const created = await until(
+      async () => {
+        const activity = await tracker.call<{
+          planActivity: { rows: Entry[] };
+        }>(ACTIVITY, { w: workspace.workspaceId, i: issueId }, alice);
+        return activity.data?.planActivity.rows.find(
+          (entry) => entry.type === "issue_created",
+        );
+      },
+      Boolean,
+      30_000,
     );
     expect(created).toMatchObject({
-      actor_address: signer,
-      actor_kind: "HUMAN",
+      actor: { address: signer, kind: "HUMAN" },
     });
     expect(new Date(created!.at).toISOString()).toBe(operationTime);
   }, 180_000);
 });
-
-/** The `activity` rows of an issue, from the stopped Switchboard's read-model store. */
-async function activityOf(issueId: string) {
-  const ph = join(dataDir, ".ph");
-  const dir = readdirSync(ph)
-    .filter((name) => /read/i.test(name))
-    .map((name) => join(ph, name))
-    .find(existsSync);
-  if (!dir) throw new Error(`No read-model store under ${ph}`);
-  const db = new PGlite(dir);
-  try {
-    const { rows: schemas } = await db.query<{ table_schema: string }>(
-      `select distinct table_schema from information_schema.tables where table_name = 'activity'`,
-    );
-    const rows: {
-      type: string;
-      actor_address: string | null;
-      actor_kind: string;
-      at: string;
-    }[] = [];
-    for (const { table_schema } of schemas) {
-      const found = await db.query<(typeof rows)[number]>(
-        `select type, actor_address, actor_kind, at from "${table_schema}".activity where issue_id = $1 order by at`,
-        [issueId],
-      );
-      rows.push(...found.rows);
-    }
-    return rows;
-  } finally {
-    await db.close();
-  }
-}

@@ -9,8 +9,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { enableNativeTs } from "../native-ts.js";
-import type { RenownDouble } from "../renown/index.js";
-import { testWallet } from "../renown/index.js";
+import { testWallet, type RenownDouble } from "../renown/index.js";
 
 export const REPO_ROOT = resolve(import.meta.dirname, "../../..");
 export const TEST_DATA_ROOT = join(REPO_ROOT, "tests/.data");
@@ -70,8 +69,28 @@ export type TestSwitchboardOptions = {
   plugins?: Record<string, HostPlugin>;
   /** The Switchboard's own key, as a Renown keypair file; a new key otherwise. */
   keypairPath?: string;
-  logLevel?: "verbose" | "debug" | "info" | "warn" | "error";
 };
+
+/** The auth settings of a hosted Switchboard, without its admins. */
+export const HOSTED_AUTH = {
+  enabled: true,
+  resolveIdentity: true,
+  requireAuthenticatedCaller: true,
+  requireAuthenticatedCallerExemptPaths: [
+    "/health",
+    "/ready",
+    "/graphql/issueyard-public",
+  ],
+  documentPermissions: { enabled: true },
+  defaultProtection: false,
+} satisfies TestSwitchboardOptions["auth"];
+
+/** The project's own package. */
+export const PROJECT_PACKAGE = {
+  documentModels: `${REPO_ROOT}/document-models/index.ts`,
+  processors: `${REPO_ROOT}/processors/index.ts`,
+  subgraphs: `${REPO_ROOT}/subgraphs/index.ts`,
+} satisfies TestPackage;
 
 export type TestSwitchboard = {
   url: string;
@@ -142,9 +161,8 @@ export async function startTestSwitchboard(
 
   const config: SwitchboardConfigInput = {
     logLevel:
-      options.logLevel ??
       (process.env
-        .ISSUEYARD_SWITCHBOARD_LOG_LEVEL as TestSwitchboardOptions["logLevel"]) ??
+        .ISSUEYARD_SWITCHBOARD_LOG_LEVEL as SwitchboardConfigInput["logLevel"]) ??
       "error",
     configFile,
     server: { port: options.port ?? 0, host: "127.0.0.1" },

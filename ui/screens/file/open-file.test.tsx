@@ -6,8 +6,6 @@ import { t } from "../../strings/index.js";
 import { renderInRouter } from "../testing/render.js";
 import { OpenFile } from "./open-file.js";
 
-afterEach(cleanup);
-
 const hosted = (file: HostedGitHubApi["file"]): HostedGitHubApi => ({
   file,
   appInstallations: () => Promise.resolve([]),

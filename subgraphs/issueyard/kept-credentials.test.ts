@@ -25,7 +25,6 @@ let owner: TestIdentity;
 let root: string;
 let keep: CredentialKeep;
 
-const now = () => new Date();
 const inputFor = (identity: TestIdentity): CredentialsInput => ({
   driveId: `renown-${identity.address}`,
   ethAddress: identity.address,
@@ -36,7 +35,6 @@ const lookup = (identity: TestIdentity) =>
   lookupCredentials(inputFor(identity), {
     upstream: renownUpstream(double.url),
     keep,
-    now,
   });
 
 beforeAll(async () => {
@@ -102,14 +100,12 @@ describe("while Renown is unreachable", () => {
       const online = await lookupCredentials(inputFor(shortLived), {
         upstream: renownUpstream(served.url),
         keep,
-        now,
       });
       expect(online.rows).toHaveLength(1);
       await served.goOffline();
       const offline = await lookupCredentials(inputFor(shortLived), {
         upstream: renownUpstream(served.url),
         keep,
-        now,
       });
       expect(offline).toEqual({ rows: online.rows, from: "kept" });
     } finally {
@@ -135,9 +131,7 @@ describe("what it keeps", () => {
 
   it("keeps a delegation the Switchboard verified itself, which then answers offline", async () => {
     const credential = await double.issue(owner.wallet, owner.appKey);
-    expect(await keepVerified(keep, credential, TEST_CHAIN_ID, now())).toBe(
-      true,
-    );
+    expect(await keepVerified(keep, credential, TEST_CHAIN_ID)).toBe(true);
     await double.goOffline();
     expect(await lookup(owner)).toEqual({
       rows: [rowOf(credential, TEST_CHAIN_ID)],
@@ -151,7 +145,7 @@ describe("what it keeps", () => {
       ...credential,
       credentialSubject: { ...credential.credentialSubject, app: "forged" },
     };
-    expect(await keepVerified(keep, forged, TEST_CHAIN_ID, now())).toBe(false);
+    expect(await keepVerified(keep, forged, TEST_CHAIN_ID)).toBe(false);
     expect(keep.get(owner.address, owner.appKey)).toEqual([]);
   });
 
@@ -161,7 +155,6 @@ describe("what it keeps", () => {
     const result = await lookupCredentials(inputFor(owner), {
       upstream: () => Promise.resolve({ kind: "answer", rows: [revoked] }),
       keep,
-      now,
     });
     expect(result.rows).toEqual([]);
     expect(keep.get(owner.address, owner.appKey)).toEqual([]);
@@ -176,7 +169,6 @@ describe("what it keeps", () => {
     const result = await lookupCredentials(inputFor(owner), {
       upstream: () => Promise.resolve({ kind: "answer", rows: [forged] }),
       keep,
-      now,
     });
     expect(result.rows).toEqual([forged]);
     expect(keep.get(owner.address, owner.appKey)).toEqual([]);

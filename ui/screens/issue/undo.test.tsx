@@ -9,14 +9,7 @@ import { ALICE, BOB, project, issue, workspace } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
 import { inversesOf, undoStack } from "./undo.js";
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 beforeEach(() => undoStack.clear());
-afterEach(cleanup);
 
 const AT = "2026-12-01T10:00:00.000Z";
 
@@ -54,7 +47,7 @@ describe("undo", () => {
   // AC 05-23
   it("restores the previous priority with a new SET_PRIORITY, is off after another person's change, and inverts a two-operation gesture in reverse order", async () => {
     const harness = await setup();
-    await setPriority(t("priority.urgent"));
+    await setPriority(t("priority.URGENT"));
     const before = harness.dispatched.length;
     await act(async () => {
       fireEvent.keyDown(window, { key: "z", metaKey: true });
@@ -65,7 +58,7 @@ describe("undo", () => {
     );
     expect(harness.issue().state.global.priority).toBe("HIGH");
 
-    await setPriority(t("priority.low"));
+    await setPriority(t("priority.LOW"));
     act(() =>
       harness.remote(
         harness.issue().header.id,

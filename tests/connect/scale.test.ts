@@ -1,7 +1,7 @@
 /** @module-tag slow */
 // Opt in explicitly. Keep signing out of the client timings, but inside
 // the same elapsed-time budget as the import and the restart checks.
-import { closePanel, createIssue } from "./workspace.js";
+import { closePanel, createIssue, issueTitle } from "./workspace.js";
 import type { Server, ServerResponse } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +13,7 @@ import { ATTACH, DETACH, callIndex } from "../api/replica-support.js";
 import { seededDesktop } from "../desktop/seeded-desktop.js";
 import { startDesktopStack, type DesktopStack } from "../desktop/stack.js";
 import type { TestIdentity } from "../harness/renown/index.js";
-import { localTitle, signInToApp } from "./member.js";
+import { localTitle, registerMembership, signInToApp } from "./member.js";
 import {
   scaleBudget,
   scaleBudgetMs,
@@ -151,16 +151,12 @@ async function verifyCopy(
     // entire page together once it is complete, including every field.
     const missing = (rows: SampleRow[]) =>
       page.evaluate(async (wanted) => {
-        const read = (
-          window as unknown as {
-            ph: {
-              reactorClient: {
-                read: { getMany(ids: string[]): Promise<SampleDoc[]> };
-              };
-            };
-          }
-        ).ph.reactorClient.read;
-        const documents = await read.getMany(wanted.map((row) => row.id));
+        const { read } = (
+          window as unknown as { ph: { reactorClient: IReactorClient } }
+        ).ph.reactorClient;
+        const documents = (await read.getMany(
+          wanted.map((row) => row.id),
+        )) as unknown as SampleDoc[];
         const byId = new Map(
           documents.map((doc) => [doc.header.id, doc.state.global]),
         );
@@ -390,19 +386,13 @@ async function measureDesktop(
       owner: () => alice,
     });
     await seeded.claimAndDelegate(stack);
-    const account = await callIndex(
-      local,
-      alice,
-      "mutation {createAccount {address}}",
-    );
-    expect(account.errors).toBeUndefined();
-    const member = await callIndex(
-      local,
-      alice,
-      "mutation($input:MembershipInput!){addMembership(input:$input){memberships{workspaceId}}}",
-      { input: { driveId, workspaceId, slug, name: slug, ownerUrl } },
-    );
-    expect(member.errors).toBeUndefined();
+    await registerMembership(local.url, alice, {
+      driveId,
+      workspaceId,
+      slug,
+      name: slug,
+      ownerUrl,
+    });
     const q = {
       workspaceId,
       ordering: { field: "MANUAL", direction: "ASC" },
@@ -470,7 +460,7 @@ async function measureDesktop(
     console.log("Desktop list", firstMs);
     const url = page.url();
     await first.click();
-    const field = page.getByLabel("Title", { exact: true }).first();
+    const field = issueTitle(page);
     await expect
       .poll(() => field.isEditable(), {
         timeout: budget.remaining("desktop editable"),
@@ -661,12 +651,7 @@ it.skipIf(size === undefined)(
           home,
         });
         const start = (offline = false) =>
-          chromium.launchPersistentContext(join(tmp, surface), {
-            headless: true,
-            channel: "chromium",
-            serviceWorkers: "allow",
-            ...site.network.profile(offline),
-          });
+          site.launch(join(tmp, surface), offline);
         let browser: Awaited<ReturnType<typeof start>> | undefined;
         let logs: string[] = [];
         const limit = () => budget.remaining(surface);
@@ -679,20 +664,13 @@ it.skipIf(size === undefined)(
             await installArchive(page, site);
             await signInToConnect(page, "alice");
           } else {
-            await tracker.call("mutation {createAccount {address}}", {}, alice);
-            await tracker.call(
-              "mutation($input:MembershipInput!){addMembership(input:$input){address}}",
-              {
-                input: {
-                  workspaceId: workspace.workspaceId,
-                  driveId: workspace.driveId,
-                  name: "scale",
-                  slug: "scale",
-                  ownerUrl: home.homeUrl,
-                },
-              },
-              alice,
-            );
+            await registerMembership(home.homeUrl, alice, {
+              workspaceId: workspace.workspaceId,
+              driveId: workspace.driveId,
+              name: "scale",
+              slug: "scale",
+              ownerUrl: home.homeUrl,
+            });
             await page.goto(site.origin + "/onboarding");
             await page
               .getByRole("button", { name: "Sign in with Renown" })
@@ -718,29 +696,21 @@ it.skipIf(size === undefined)(
               site,
               home.homeUrl + "/d/" + workspace.driveId,
             );
-            await visibleIssue
-              .or(allIssues)
-              .first()
-              .waitFor({ timeout: limit() });
-            if (!(await visibleIssue.isVisible())) {
-              await allIssues.click({ timeout: limit() });
-              openedList = true;
-            }
           } else {
             await page
               .getByRole("button", { name: /Continue/ })
               .first()
               .click();
-            // A primary-only preview can appear while onboarding still
-            // waits for the local drive. Include it in first-paint time.
-            await visibleIssue
-              .or(allIssues)
-              .first()
-              .waitFor({ timeout: limit() });
-            if (!(await visibleIssue.isVisible())) {
-              await allIssues.click({ timeout: limit() });
-              openedList = true;
-            }
+          }
+          // A primary-only preview can appear while onboarding still
+          // waits for the local drive. Include it in first-paint time.
+          await visibleIssue
+            .or(allIssues)
+            .first()
+            .waitFor({ timeout: limit() });
+          if (!(await visibleIssue.isVisible())) {
+            await allIssues.click({ timeout: limit() });
+            openedList = true;
           }
           await visibleIssue.waitFor({ timeout: limit() });
           const listMs = Date.now() - cold;
@@ -760,10 +730,7 @@ it.skipIf(size === undefined)(
             firstTitle === name(count - 1) ? name(0) : name(count - 1);
           const { id } = expected.find((row) => row.title === unvisited)!;
           await first.click({ timeout: limit() });
-          await page
-            .getByLabel("Title", { exact: true })
-            .first()
-            .waitFor({ timeout: limit() });
+          await issueTitle(page).waitFor({ timeout: limit() });
           const editableMs = Date.now() - cold;
           console.log("Editable detail", { surface, count, editableMs });
           await verifyCopy(page, expected, budget, surface);
@@ -794,12 +761,9 @@ it.skipIf(size === undefined)(
             .getByText(unvisited, { exact: true })
             .first()
             .click({ timeout: limit() });
-          expect(
-            await page
-              .getByLabel("Title", { exact: true })
-              .first()
-              .inputValue({ timeout: limit() }),
-          ).toBe(unvisited);
+          expect(await issueTitle(page).inputValue({ timeout: limit() })).toBe(
+            unvisited,
+          );
           const openMs = Date.now() - warm;
           const offline = await sample(page);
           console.log("Warm offline detail", {
@@ -833,7 +797,7 @@ it.skipIf(size === undefined)(
             expect(edited).toBeTruthy();
             expect(ids).not.toContain(edited);
           } else {
-            const title = page.getByLabel("Title", { exact: true }).first();
+            const title = issueTitle(page);
             await title.fill(change);
             await title.press("Enter");
           }

@@ -33,6 +33,10 @@ export function useCopy(failed: string) {
   return { copied, copy };
 }
 
+/** Copies text from a menu item, and says so in a toast. */
+export const copyWithToast = (text: string, message = t("common.copied")) =>
+  void navigator.clipboard.writeText(text).then(() => toast(message));
+
 /** The Copy icon, or another one, which turns into a check while `copied`. */
 export function CopyIcon(props: { copied: boolean; icon?: LucideIcon }) {
   const Icon = props.icon ?? Copy;

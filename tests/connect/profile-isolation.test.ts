@@ -3,7 +3,7 @@ import { allIssues, openIssue, issueTitle } from "./workspace.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { it, expect } from "vitest";
 import { readOperations } from "../harness/two-reactors/index.js";
 import { startTracker } from "../harness/tracker/index.js";
@@ -11,6 +11,7 @@ import {
   installAndOpen,
   signInToConnect,
   observe,
+  pageText,
   packFixture,
   requireOfflineFiles,
   serveConnect,
@@ -34,9 +35,6 @@ const logout = async (page: Page) => {
         throw error;
     });
 };
-const signIn = async (page: Page, who: string) => {
-  await signInToConnect(page, who);
-};
 
 it.skipIf(!host)(
   "keeps an offline edit under its author when another account signs in to the same browser",
@@ -50,14 +48,9 @@ it.skipIf(!host)(
     const ws = await tracker.createWorkspace(alice, "personal");
     const project = await tracker.createProject(alice, ws, "PER");
     const id = await tracker.createIssue(ws, project, "Alice only");
-    const info = await tracker.call<{ serverInfo: { appKey: string } }>(
-      "{serverInfo {appKey}}",
-      {},
-      alice,
-    );
     const home = {
       homeUrl: tracker.switchboard.url,
-      appKey: info.data!.serverInfo.appKey,
+      appKey: tracker.switchboard.identity.appKey,
     };
     const site = await serveConnect({
       site: resolve(host!, ".ph/connect-build/dist"),
@@ -65,13 +58,7 @@ it.skipIf(!host)(
       renown: tracker.renown.url,
       home,
     });
-    const start = () =>
-      chromium.launchPersistentContext(join(tmp, "profile"), {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(),
-      });
+    const start = () => site.launch(join(tmp, "profile"));
     let browser = await start();
     let page = await browser.newPage();
     const logs = [observe(page)];
@@ -110,7 +97,7 @@ it.skipIf(!host)(
       await site.network.setOffline(browser, false);
       await logout(page);
       await page.goto(setup);
-      await signIn(page, "bob");
+      await signInToConnect(page, "bob");
       site.network.ownerOffline = false;
       await page.goto(deep);
       await page.waitForURL("**/d/personal**");
@@ -120,7 +107,7 @@ it.skipIf(!host)(
       expect(["Alice only", "A private offline edit"]).toContain(await state());
       await logout(page);
       await page.goto(setup);
-      await signIn(page, "alice");
+      await signInToConnect(page, "alice");
       await page.goto(deep);
       await expect
         .poll(
@@ -143,14 +130,7 @@ it.skipIf(!host)(
       ).toEqual([alice.address.toLowerCase()]);
     } catch (error) {
       for (const tab of browser.pages())
-        console.error(
-          "tab",
-          new URL(tab.url()).pathname,
-          await tab
-            .locator("body")
-            .innerText({ timeout: 2000 })
-            .catch(() => ""),
-        );
+        console.error("tab", new URL(tab.url()).pathname, await pageText(tab));
       console.error(
         "Connect",
         logs.map((lines) => lines.slice(-12)),

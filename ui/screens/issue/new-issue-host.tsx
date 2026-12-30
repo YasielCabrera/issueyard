@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { AppLink, useGo, useOpenIssue } from "../../lib/links.js";
+import { useGo, useOpenIssue } from "../../lib/links.js";
 import {
   useOptionalWorkspace,
   useWorkspace,
@@ -175,7 +175,6 @@ export function NewIssueHost(props: { children: ReactNode }) {
           projects={data.projects}
           issues={data.issues}
           driveId={data.driveId}
-          folders={data.folders}
           me={data.me}
           role={data.role}
           writer={writer}
@@ -189,20 +188,5 @@ export function NewIssueHost(props: { children: ReactNode }) {
         />
       )}
     </NewIssueContext.Provider>
-  );
-}
-
-/** A link that opens the new-issue dialog, for empty states. */
-export function NewIssueLink(props: {
-  children: ReactNode;
-  className?: string;
-}) {
-  const location = useRouterState({ select: (s) => s.location });
-  const url = new URL(`${location.pathname}${location.searchStr}`, "http://x");
-  url.searchParams.set("newIssue", "1");
-  return (
-    <AppLink href={`${url.pathname}${url.search}`} className={props.className}>
-      {props.children}
-    </AppLink>
   );
 }

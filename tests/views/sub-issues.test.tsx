@@ -1,54 +1,41 @@
 // @vitest-environment happy-dom
 // Nested sub-issues and relation rows (06 "Sub-issue rows", "Board",
 // "Table"), on the fake index.
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import type { ListLayout } from "../../ui/screens/views/model/display.js";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
-import type { FixedView } from "../../ui/screens/views/view-screen.js";
 import { t } from "../../ui/strings/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { resetReactor } from "./reactor-mock.js";
+import { allTab, renderView, setupViews } from "./harness.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
 
 function tab(
   layout: ListLayout,
   list: { separate: boolean; nested: boolean; showRelations?: boolean },
-): FixedView[] {
+) {
   const base = fixedBase("board");
-  return [
-    {
-      id: "all",
-      label: "All",
-      fixedFilters: [],
-      base: {
-        ...base,
-        layout,
-        display: {
-          ...base.display,
-          [layout]: {
-            ...base.display[layout],
-            subIssues: {
-              separate: list.separate,
-              nested: list.nested,
-              collapsed: false,
-            },
-            showRelations: list.showRelations ?? false,
-          },
+  return allTab({
+    ...base,
+    layout,
+    display: {
+      ...base.display,
+      [layout]: {
+        ...base.display[layout],
+        subIssues: {
+          separate: list.separate,
+          nested: list.nested,
+          collapsed: false,
         },
+        showRelations: list.showRelations ?? false,
       },
     },
-  ];
+  });
 }
 
 /** A parent with three children, of which only the first matches the filters. */

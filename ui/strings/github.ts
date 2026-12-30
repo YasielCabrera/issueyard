@@ -206,7 +206,6 @@ export const githubStrings = {
     "Paste this payload URL into the GitHub App's settings, with the webhook secret.",
   "github.webhook.url": "Payload URL",
   "github.webhook.copy": "Copy",
-  "github.webhook.copied": "Copied",
   "github.webhook.rotate": "Rotate",
   "github.webhook.rotated":
     "The old URL no longer works. Paste the new one into the app.",

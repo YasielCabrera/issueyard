@@ -34,6 +34,7 @@ import {
 import {
   fakeBackup,
   fakePhDir,
+  logger,
   OWNER,
   refusedBackups,
 } from "./backup-fixture.ts";
@@ -55,17 +56,6 @@ beforeEach(() => {
   source = path.join(root, "backups", "issueyard-backup-20261209-100000");
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
-
-function logger() {
-  /** @type {string[]} */
-  const lines = [];
-  return {
-    lines,
-    events: () => lines.map((line) => JSON.parse(line).event),
-    info: (/** @type {string} */ line) => lines.push(line),
-    warn: (/** @type {string} */ line) => lines.push(line),
-  };
-}
 
 function ask(from = source) {
   requestRestore(dir, {

@@ -97,10 +97,35 @@ export const OUTCOME_FILE = "last-backup.json";
  */
 
 /**
- * @typedef {object} BackupLogger
+ * @typedef {object} PluginLogger
  * @property {(message: string) => void} info
  * @property {(message: string) => void} warn
  */
+
+/**
+ * The structured log of the plugin `component`.
+ * @param {string} component
+ */
+export function logFor(component) {
+  /**
+   * @param {PluginLogger} logger
+   * @param {"info" | "warn"} level
+   * @param {string} event
+   * @param {Record<string, unknown>} fields
+   */
+  return (logger, level, event, fields) => {
+    logger[level](
+      JSON.stringify({
+        ts: new Date().toISOString(),
+        level,
+        component,
+        event,
+        ...fields,
+      }),
+    );
+  };
+}
+const log = logFor("backup");
 
 /** `<yyyymmdd>-<hhmmss>`, in UTC. */
 export function timeStamp(/** @type {Date} */ now) {
@@ -198,6 +223,8 @@ function restrict(root) {
 }
 
 /**
+ * Writes `value` as JSON readable by its owner only, through a rename so a
+ * crash never leaves half a file.
  * @param {string} file
  * @param {unknown} value
  */
@@ -282,6 +309,35 @@ export function writeBackupRecords(
 }
 
 /**
+ * Copies the items of `sources` from `from` into `to`, and checks every file
+ * against its source's size and digest.
+ * @param {string} from
+ * @param {string} to
+ * @param {ReturnType<typeof backupSources>} sources
+ * @param {string} noun What the error calls the source.
+ */
+export function copyItems(from, to, sources, noun) {
+  for (const item of sources.items) {
+    const target = path.join(to, item);
+    mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
+    cpSync(path.join(from, item), target, {
+      recursive: true,
+      errorOnExist: true,
+      force: false,
+      preserveTimestamps: true,
+    });
+  }
+  const copied = filesUnder(to);
+  for (const [file, size] of sources.files) {
+    if (
+      copied.get(file) !== size ||
+      fileDigest(from, file) !== fileDigest(to, file)
+    )
+      throw new Error(`The copy of ${file} doesn't match the ${noun}.`);
+  }
+}
+
+/**
  * Copies the items of `phDir` into a new folder in `destination`, through a
  * `.partial` folder renamed when every file is there at its source's size.
  * Reads `phDir` only. The stores must be closed.
@@ -308,25 +364,7 @@ export function makeBackup({
   const copyRoot = path.join(partial, ".ph");
   mkdirSync(copyRoot, { recursive: true, mode: 0o700 });
   try {
-    for (const item of sources.items) {
-      const to = path.join(copyRoot, item);
-      mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
-      cpSync(path.join(phDir, item), to, {
-        recursive: true,
-        errorOnExist: true,
-        force: false,
-        preserveTimestamps: true,
-      });
-    }
-    const copied = filesUnder(copyRoot);
-    for (const [file, size] of sources.files) {
-      if (
-        copied.get(file) !== size ||
-        fileDigest(phDir, file) !== fileDigest(copyRoot, file)
-      ) {
-        throw new Error(`The copy of ${file} doesn't match the original.`);
-      }
-    }
+    copyItems(phDir, copyRoot, sources, "original");
     writeBackupRecords(partial, sources, { now, version, storesVersion });
     restrict(partial);
     renameSync(partial, target);
@@ -342,7 +380,7 @@ export function makeBackup({
  * once. The request goes first, so a start that dies in the copy doesn't
  * try again at every start. Never throws: a failed backup doesn't stop the
  * app.
- * @param {{ dir: string, now: Date, version: string | null, logger: BackupLogger }} input
+ * @param {{ dir: string, now: Date, version: string | null, logger: PluginLogger }} input
  *   `dir` is `${userData}/.ph/issueyard`.
  * @returns {BackupOutcome | null}
  */
@@ -398,22 +436,4 @@ export function readStoresVersion(dir) {
   } catch {
     return null;
   }
-}
-
-/**
- * @param {BackupLogger} logger
- * @param {"info" | "warn"} level
- * @param {string} event
- * @param {Record<string, unknown>} fields
- */
-function log(logger, level, event, fields) {
-  logger[level](
-    JSON.stringify({
-      ts: new Date().toISOString(),
-      level,
-      component: "backup",
-      event,
-      ...fields,
-    }),
-  );
 }

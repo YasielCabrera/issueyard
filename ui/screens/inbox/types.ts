@@ -1,6 +1,4 @@
-import type { NotificationType } from "./api.js";
-
-export const NOTIFICATION_TYPE_KEYS: NotificationType[] = [
+export const NOTIFICATION_TYPE_KEYS = [
   "ASSIGNED",
   "MENTIONED",
   "COMMENTED",
@@ -14,4 +12,4 @@ export const NOTIFICATION_TYPE_KEYS: NotificationType[] = [
   "EDIT_NOT_APPLIED",
   "FORGED_OPERATION",
   "SYNC_STUCK",
-];
+] as const;

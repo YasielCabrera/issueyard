@@ -15,7 +15,6 @@ export const DEFAULT_CHECKLIST = "dist/criteria/release-checklist.md";
 export type JobOptions = {
   /** `MILESTONE` from the environment; it overrides the CI configuration. */
   milestone?: string;
-  checklist?: string;
 };
 
 export type JobResult = {
@@ -35,7 +34,7 @@ export function runCriteriaJob(
   const tests = findTestReferences(root);
   const evaluation = evaluate(specs.criteria, tests.references, milestone);
 
-  const checklistPath = resolve(root, options.checklist ?? DEFAULT_CHECKLIST);
+  const checklistPath = resolve(root, DEFAULT_CHECKLIST);
   mkdirSync(dirname(checklistPath), { recursive: true });
   writeFileSync(checklistPath, renderChecklist(specs.criteria));
 
@@ -59,7 +58,7 @@ export function runCriteriaJob(
     checkJsxLiterals(root),
     checkConfigKeys(root),
     checkImportBoundaries(root),
-    checkErrorCatalog(root, milestone),
+    checkErrorCatalog(root),
   ];
 
   output.push(`Acceptance criteria at MILESTONE ${milestone}:`, "");
@@ -98,16 +97,10 @@ export function runCriteriaJob(
   };
 }
 
-function checklistArgument(args: string[]): string | undefined {
-  const index = args.indexOf("--checklist");
-  return index >= 0 ? args[index + 1] : undefined;
-}
-
 if (import.meta.main) {
   try {
     const result = runCriteriaJob(process.cwd(), {
       milestone: process.env.MILESTONE,
-      checklist: checklistArgument(process.argv.slice(2)),
     });
     console.log(result.output.join("\n"));
     process.exitCode = result.failed ? 1 : 0;

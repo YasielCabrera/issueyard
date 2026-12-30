@@ -7,6 +7,7 @@
 // `Access-Control-Allow-Origin: *` and offers no allowlist (Q28), so the
 // check sits on the HTTP server itself: it wraps `emit`, which covers every
 // `request` and `upgrade` listener whatever order they were added in.
+import { refuseRequests } from "./refuse-requests.js";
 
 /** Paths the check covers: the index subgraph and its stream, and our routes. */
 export const GUARDED = [
@@ -67,30 +68,9 @@ export function refusalBody(path) {
  * @param {Record<string, string | undefined>} [env] read at each request
  */
 export function guardOrigins(server, env = process.env) {
-  const emit = server.emit.bind(server);
-  /** @param {string} event @param {any[]} args */
-  const guarded = (event, ...args) => {
-    if (event === "request" || event === "upgrade") {
-      const req = /** @type {import("node:http").IncomingMessage} */ (args[0]);
-      if (originRefused(req, env)) {
-        if (event === "request") {
-          const res = /** @type {import("node:http").ServerResponse} */ (
-            args[1]
-          );
-          res.writeHead(403, { "content-type": "application/json" });
-          res.end(refusalBody(req.url ?? "/"));
-        } else {
-          const socket = /** @type {import("node:stream").Duplex} */ (args[1]);
-          socket.end(
-            "HTTP/1.1 403 Forbidden\r\nconnection: close\r\ncontent-length: 0\r\n\r\n",
-          );
-        }
-        return true;
-      }
-    }
-    return emit(event, ...args);
-  };
-  server.emit = /** @type {typeof server.emit} */ (guarded);
+  refuseRequests(server, 403, (req) =>
+    originRefused(req, env) ? refusalBody(req.url ?? "/") : undefined,
+  );
 }
 
 /**

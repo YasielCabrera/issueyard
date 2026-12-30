@@ -2,22 +2,15 @@
 // Seeing attachments (05 "Attachments"): a thumbnail opens the image viewer,
 // the description's `@` picker inserts an attachment, and the editor shows
 // previews of the attachments its text links to.
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { IssueAction } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { issue } from "../testing/documents.js";
+import { issue, markdownContext } from "../testing/documents.js";
 import { referencedAttachments } from "../../components/markdown-editor/markdown-field.js";
 import { AttachmentsSection } from "./attachments.js";
 import { DescriptionEditor } from "./description-editor.js";
-import { Markdown, type MarkdownContext } from "./markdown.js";
+import { Markdown } from "./markdown.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) => ({
   ...(await orig<object>()),
@@ -27,8 +20,6 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => ({
   }),
   useAttachments: () => undefined,
 }));
-
-afterEach(cleanup);
 
 const SHOT = {
   id: "a1",
@@ -56,14 +47,7 @@ type Attachment = Parameters<
 >[0]["attachments"][number];
 const attachments = [SHOT, LOGS, DIAGRAM] as unknown as Attachment[];
 
-const context: MarkdownContext = {
-  slug: "acme",
-  issueId: "t",
-  projects: [],
-  issues: [],
-  attachments,
-  keyOf: () => "IY-1",
-};
+const context = markdownContext({ attachments });
 
 describe("the attachment viewer", () => {
   it("opens an image from its thumbnail and steps to the next previewable file", async () => {
@@ -121,11 +105,10 @@ describe("an image in rendered Markdown", () => {
 
 describe("attachments in the description", () => {
   function editor(description = "") {
-    const sent: IssueAction[] = [];
     render(
       <DescriptionEditor
         issue={issue({ description })}
-        dispatch={(a) => void sent.push(...(Array.isArray(a) ? a : [a]))}
+        dispatch={() => undefined}
         editable
         context={context}
       />,

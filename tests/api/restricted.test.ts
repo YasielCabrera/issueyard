@@ -4,14 +4,7 @@
 // (lists, search, `resolveRef`), and a client that syncs the drive is
 // refused until a row exists.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
+import { LIST_ISSUES } from "../harness/graphql.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   grantRestricted,
@@ -26,13 +19,8 @@ import {
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-import { startClientPeer } from "../harness/two-reactors/index.js";
+import { trackerPeer } from "../harness/tracker/peer.js";
 
-const LIST = `query ($workspaceId: PHID!, $projectId: PHID) {
-  listIssues(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
-    rows { id key title }
-  }
-}`;
 const SEARCH = `query ($workspaceId: PHID!, $text: String!) {
   searchIssues(workspaceId: $workspaceId, text: $text, includeArchived: false, first: 10) { row { id } }
 }`;
@@ -56,7 +44,7 @@ let hiddenKey: string;
 
 const list = (caller: TestIdentity, projectId?: string) =>
   tracker.call<{ listIssues: { rows: Row[] } }>(
-    LIST,
+    LIST_ISSUES,
     { workspaceId: workspace.workspaceId, projectId: projectId ?? null },
     caller,
   );
@@ -155,24 +143,7 @@ describe("a member outside a restricted project", () => {
         bob.address.toLowerCase(),
       ),
     ).toBeNull();
-    const group = await tracker.switchboard.client.read.getDocumentModelModule(
-      "powerhouse/reactor-group",
-    );
-    const peer = await startClientPeer({
-      name: "bob",
-      identity: bob,
-      renown: tracker.renown,
-      switchboard: tracker.switchboard,
-      documentModels: [
-        group,
-        AccountV1,
-        ProjectV1,
-        IssueV1,
-        IssueV2,
-        ViewV1,
-        WorkspaceV1,
-      ],
-    });
+    const peer = await trackerPeer(tracker, "bob", bob);
     try {
       await expect(peer.attachDrive(restricted.driveId)).rejects.toThrow(
         /Forbidden: insufficient permissions to read this document/,

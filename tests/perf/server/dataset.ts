@@ -28,15 +28,11 @@ import { IssueIndex, type DB } from "../../../processors/issue-index/index.js";
 import { ALICE } from "../../harness/operations/fixtures.js";
 import { build, SHAPES, type DatasetName } from "./seed.js";
 
-export type { DatasetName } from "./seed.js";
-
 const ROOT = join(import.meta.dirname, "../../..");
 export const SNAPSHOT_DIR = join(ROOT, "tests/.data/perf");
 
 export type Dataset = {
-  name: DatasetName;
   store: IRelationalDb<DB>;
-  pglite: PGlite;
   workspaceId: string;
   viewer: string;
   issues: number;
@@ -114,9 +110,7 @@ export async function openDataset(name: DatasetName): Promise<Dataset> {
     renameSync(partial, file);
   }
   return {
-    name,
     store: opened.store,
-    pglite: opened.pglite,
     workspaceId: "w1",
     viewer: ALICE,
     issues: SHAPES[name].issues,

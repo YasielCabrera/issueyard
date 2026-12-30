@@ -1,23 +1,4 @@
-/**
- * The time every non-reducer piece of issueyard reads: automation timers,
- * cycle state, auto-archive, notification cutoffs, token refresh, credential
- * expiry. Reducers never read it; they take `at` from their input.
- */
-export interface Clock {
-  now(): Date;
-  nowMs(): number;
-  /** Runs `callback` once the clock reaches `nowMs() + delayMs`. Returns a cancel. */
-  after(delayMs: number, callback: () => void): () => void;
-}
-
-export const systemClock: Clock = {
-  now: () => new Date(),
-  nowMs: () => Date.now(),
-  after(delayMs, callback) {
-    const timer = setTimeout(callback, delayMs);
-    return () => clearTimeout(timer);
-  },
-};
+import type { Clock } from "../../../processors/shared/clock.js";
 
 type Pending = { dueMs: number; seq: number; callback: () => void };
 

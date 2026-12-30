@@ -7,18 +7,6 @@ const SpikeItem = ph.object("SpikeItem", {
   },
 });
 
-/** What a reducer saw of the signer of one operation. */
-export const SeenSigner = ph.object("SeenSigner", {
-  fields: {
-    actionType: ph.String({ required: true }),
-    address: ph.String(),
-    networkId: ph.String(),
-    chainId: ph.Int(),
-    appKey: ph.String(),
-    appName: ph.String(),
-  },
-});
-
 export const spikeModel = defineDocumentModel({
   id: "issueyard/spike",
   name: "Spike",
@@ -39,9 +27,6 @@ export const spikeModel = defineDocumentModel({
           textRevision: ph.OID({ required: true }),
           botAddress: ph.String(),
           botNote: ph.String(),
-          seen: ph.list(ph.ref(SeenSigner, { required: true }), {
-            required: true,
-          }),
         },
       }),
       initialValue: {
@@ -51,7 +36,6 @@ export const spikeModel = defineDocumentModel({
         textRevision: "r0",
         botAddress: null,
         botNote: null,
-        seen: [],
       },
     },
   },

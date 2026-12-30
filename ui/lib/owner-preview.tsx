@@ -10,16 +10,12 @@ import {
   selectedMembership,
 } from "./organization-owner.js";
 
-export function organizationListQuery(
-  workspaceId: string,
-  projectId?: string,
-  search?: string,
-): IssueQuery {
+export function organizationListQuery(workspaceId: string): IssueQuery {
   return {
     workspaceId,
-    projectId: projectId || null,
+    projectId: null,
     filters: [],
-    search: search?.trim() || null,
+    search: null,
     includeArchived: false,
     group: "NONE",
     subGroup: "NONE",

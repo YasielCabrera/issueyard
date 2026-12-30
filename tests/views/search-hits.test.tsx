@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Search hits marked in results (06 "Search", "Degraded search").
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import {
   markTerms,
   parseMarked,
@@ -9,18 +9,13 @@ import {
 import { CommandLayer } from "../../ui/shell/command-palette.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { resetReactor } from "./reactor-mock.js";
+import { beside, renderView, setupViews } from "./harness.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
 
 const marks = () => screen.queryAllByRole("mark").map((m) => m.textContent);
 
@@ -44,15 +39,7 @@ describe("hit marks", () => {
 });
 
 async function searchPalette(index: FakeIndexApi, text: string) {
-  renderView({
-    index,
-    around: (view) => (
-      <>
-        {view}
-        <CommandLayer />
-      </>
-    ),
-  });
+  renderView({ index, around: beside(<CommandLayer />) });
   await screen.findByTestId("board");
   fireEvent.keyDown(window, { key: "k", ctrlKey: true, metaKey: true });
   fireEvent.change(await screen.findByRole("combobox"), {

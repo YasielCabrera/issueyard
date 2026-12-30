@@ -1,12 +1,8 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initiativePolicy } from "../../document-models/initiative/policy.js";
-import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
-import {
-  ROSTERS,
-  documents,
-} from "../../tests/harness/operations/documents.js";
+import type { IssueIndex } from "../../processors/issue-index/index.js";
+import { ROSTERS } from "../../tests/harness/operations/documents.js";
 import {
   ALICE,
   ALICE_KEY,
@@ -14,6 +10,7 @@ import {
   BOT_KEY,
   fixture,
 } from "../../tests/harness/operations/fixtures.js";
+import { openIndex } from "../../tests/harness/operations/open-index.js";
 import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 import * as widgets from "./widgets.js";
@@ -33,20 +30,9 @@ const at = (day: number, hour = 10) =>
   new Date(Date.UTC(2026, 2, day, hour)).toISOString();
 const MARCH = (day: number) => `2026-03-${String(day).padStart(2, "0")}`;
 
-type World = Awaited<ReturnType<typeof world>>;
-
 async function world() {
-  db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
-  const docs = documents();
-  const index = new IssueIndex(
-    IssueIndex.getNamespace("d"),
-    {},
-    store,
-    "d",
-    docs.resolver,
-  );
-  await index.initAndUpgrade();
+  const { db: opened, store, docs, index } = await openIndex();
+  db = opened;
   await index.onOperations([
     docs.initWorkspace(),
     docs.initProject("p1", "IY"),
@@ -90,6 +76,29 @@ async function world() {
         completedAt,
       }),
     );
+  const initiative = (startDate: string, targetDate: string) =>
+    fixture({
+      documentId: "i1",
+      documentType: "issueyard/initiative",
+      type: "INIT_INITIATIVE",
+      signer: { address: ALICE, appKey: ALICE_KEY },
+      state: {
+        title: "Ship",
+        status: "ACTIVE",
+        ownerAddress: ALICE,
+        priority: "NONE",
+        startDate,
+        targetDate,
+        projectIds: ["p1"],
+        createdAt: at(1),
+      },
+      scopes: {
+        auth: {
+          grants: initiativePolicy(ROSTERS, BOT_ADDRESS).grants,
+          creator: null,
+        },
+      },
+    });
   return {
     store,
     docs,
@@ -102,6 +111,7 @@ async function world() {
     setCycle,
     archive,
     addCycle,
+    initiative,
   };
 }
 
@@ -267,30 +277,8 @@ describe("burnup", () => {
 
   it("counts an initiative's current members from the day they were created, and every issue for ALL", async () => {
     const w = await world();
-    const state = {
-      title: "Ship",
-      status: "ACTIVE",
-      ownerAddress: ALICE,
-      priority: "NONE",
-      startDate: MARCH(2),
-      targetDate: MARCH(20),
-      projectIds: ["p1"],
-      createdAt: at(1),
-    };
     await w.deliver(
-      fixture({
-        documentId: "i1",
-        documentType: "issueyard/initiative",
-        type: "INIT_INITIATIVE",
-        signer: { address: ALICE, appKey: ALICE_KEY },
-        state,
-        scopes: {
-          auth: {
-            grants: initiativePolicy(ROSTERS, BOT_ADDRESS).grants,
-            creator: null,
-          },
-        },
-      }),
+      w.initiative(MARCH(2), MARCH(20)),
       w.issue("t1", { createdAt: 2 }),
       w.issue("t2", { createdAt: 3 }),
       w.docs.issueOp("t1", "SET_INITIATIVE", (s) => (s.initiativeId = "i1"), {
@@ -378,31 +366,9 @@ describe("burnup", () => {
 
   it("takes an initiative's earlier work as its baseline, not as completions", async () => {
     const w = await world();
-    const state = {
-      title: "Ship",
-      status: "ACTIVE",
-      ownerAddress: ALICE,
-      priority: "NONE",
-      startDate: MARCH(11),
-      targetDate: MARCH(30),
-      projectIds: ["p1"],
-      createdAt: at(1),
-    };
     const ids = ["t1", "t2", "t3", "t4", "t5", "t6", "t7"];
     await w.deliver(
-      fixture({
-        documentId: "i1",
-        documentType: "issueyard/initiative",
-        type: "INIT_INITIATIVE",
-        signer: { address: ALICE, appKey: ALICE_KEY },
-        state,
-        scopes: {
-          auth: {
-            grants: initiativePolicy(ROSTERS, BOT_ADDRESS).grants,
-            creator: null,
-          },
-        },
-      }),
+      w.initiative(MARCH(11), MARCH(30)),
       ...ids.flatMap((id) => [
         w.issue(id, { createdAt: 1 }),
         w.docs.issueOp(id, "SET_INITIATIVE", (s) => (s.initiativeId = "i1"), {
@@ -448,41 +414,25 @@ describe("burnup", () => {
 
   it("refuses a source without its id, a cycle that doesn't exist and out of range arguments", async () => {
     const w = await world();
-    const code = async (promise: Promise<unknown>) =>
-      promise.then(
-        () => null,
-        (error: { extensions?: { code?: string } }) => error.extensions?.code,
-      );
-    expect(
-      await code(
-        widgets.burnup(
-          w.store,
-          w.scope,
-          burnupArgs({ kind: "CYCLE" }),
-          MARCH(4),
-        ),
+    await expect(
+      widgets.burnup(w.store, w.scope, burnupArgs({ kind: "CYCLE" }), MARCH(4)),
+    ).rejects.toMatchObject({ extensions: { code: "INVALID_INPUT" } });
+    await expect(
+      widgets.burnup(
+        w.store,
+        w.scope,
+        burnupArgs({ kind: "CYCLE", cycleId: "nope" }),
+        MARCH(4),
       ),
-    ).toBe("INVALID_INPUT");
-    expect(
-      await code(
-        widgets.burnup(
-          w.store,
-          w.scope,
-          burnupArgs({ kind: "CYCLE", cycleId: "nope" }),
-          MARCH(4),
-        ),
+    ).rejects.toMatchObject({ extensions: { code: "NOT_FOUND" } });
+    await expect(
+      widgets.burnup(
+        w.store,
+        w.scope,
+        burnupArgs({ kind: "ALL" }, { days: 10 }),
+        MARCH(4),
       ),
-    ).toBe("NOT_FOUND");
-    expect(
-      await code(
-        widgets.burnup(
-          w.store,
-          w.scope,
-          burnupArgs({ kind: "ALL" }, { days: 10 }),
-          MARCH(4),
-        ),
-      ),
-    ).toBe("INVALID_INPUT");
+    ).rejects.toMatchObject({ extensions: { code: "INVALID_INPUT" } });
   });
 });
 
@@ -738,23 +688,6 @@ describe("activityFeed and pulse", () => {
     return w;
   }
 
-  // AC 11-31
-  it("lists only the families asked for", async () => {
-    const w = await busy();
-    const all = await widgets.activityFeed(w.store, w.scope, {
-      query: query(),
-      first: 20,
-    });
-    expect(new Set(all.rows.map((row) => row.family)).size).toBeGreaterThan(1);
-    const comments = await widgets.activityFeed(w.store, w.scope, {
-      query: query(),
-      families: ["COMMENT"],
-      first: 20,
-    });
-    expect(comments.rows.length).toBeGreaterThan(0);
-    expect(comments.rows.every((row) => row.family === "COMMENT")).toBe(true);
-  });
-
   it("files a GitHub edit under GITHUB, in the feed and on the issue", async () => {
     const w = await world();
     await w.deliver(
@@ -855,37 +788,29 @@ describe("activityFeed and pulse", () => {
 
   it("refuses a cursor that isn't one or that came from other arguments", async () => {
     const w = await busy();
-    const code = (promise: Promise<unknown>) =>
-      promise.then(
-        () => null,
-        (error: { extensions?: { code?: string } }) => error.extensions?.code,
-      );
-    expect(
-      await code(
-        widgets.activityFeed(w.store, w.scope, {
-          query: query(),
-          first: 20,
-          after: "not-a-cursor",
-        }),
-      ),
-    ).toBe("INVALID_INPUT");
+    await expect(
+      widgets.activityFeed(w.store, w.scope, {
+        query: query(),
+        first: 20,
+        after: "not-a-cursor",
+      }),
+    ).rejects.toMatchObject({ extensions: { code: "INVALID_INPUT" } });
     const first = await widgets.activityFeed(w.store, w.scope, {
       query: query(),
       first: 1,
     });
-    expect(
-      await code(
-        widgets.activityFeed(w.store, w.scope, {
-          query: query(),
-          families: ["COMMENT"],
-          first: 20,
-          after: first.endCursor,
-        }),
-      ),
-    ).toBe("INVALID_INPUT");
+    await expect(
+      widgets.activityFeed(w.store, w.scope, {
+        query: query(),
+        families: ["COMMENT"],
+        first: 20,
+        after: first.endCursor,
+      }),
+    ).rejects.toMatchObject({ extensions: { code: "INVALID_INPUT" } });
   });
 
-  it("splits the rows into families without scanning the table for types", async () => {
+  // AC 11-31
+  it("lists only the families asked for", async () => {
     const w = await busy();
     const of = async (families: string[]) =>
       (
@@ -962,7 +887,7 @@ describe("activityFeed and pulse", () => {
 describe("statusHistory", () => {
   // AC 11-23
   it("lists an issue's stretches oldest first, and hides an issue the caller can't read", async () => {
-    const w: World = await world();
+    const w = await world();
     await w.deliver(
       w.issue("t1"),
       w.status("t1", "progress", 2),

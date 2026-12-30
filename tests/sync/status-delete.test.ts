@@ -3,29 +3,21 @@
 // the issues the index lists when the delete arrives, and an issue a
 // device moved into the status offline before it heard of the delete. The
 // board's "No status" group stays empty once the automation has run.
-import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
 import { Project } from "../../document-models/project/index.js";
 import { Issue } from "../../document-models/issue/index.js";
-import { issuePolicy } from "../../document-models/issue/policy.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
+  createIssueOn,
   startTracker,
   until,
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
+import { trackerDevice } from "../harness/tracker/peer.js";
 import {
   readOperations,
-  startClientPeer,
+  stateOf,
   type ClientPeer,
 } from "../harness/two-reactors/index.js";
 
@@ -33,7 +25,7 @@ let tracker: Tracker;
 let alice: TestIdentity;
 let workspace: TrackerWorkspace;
 let projectId: string;
-let peer: ClientPeer | undefined;
+const peers: ClientPeer[] = [];
 
 type Status = { id: string; name: string; category: string };
 
@@ -43,13 +35,6 @@ const GROUPS = `query ($w: PHID!, $p: PHID!) {
   }
 }`;
 
-async function stateOf<T>(client: ClientPeer["client"], id: string) {
-  const document = await client.read.get(id).catch(() => null);
-  return document
-    ? (document.state as unknown as { global: T }).global
-    : undefined;
-}
-
 beforeAll(async () => {
   tracker = await startTracker();
   alice = await tracker.identity("alice");
@@ -58,7 +43,7 @@ beforeAll(async () => {
 }, 120_000);
 
 afterAll(async () => {
-  await peer?.stop();
+  for (const peer of peers) await peer.stop();
   await tracker?.stop();
 });
 
@@ -92,61 +77,24 @@ describe("deleting a status", () => {
     // Pulling an issue the owner just created sometimes applies CREATE_DOCUMENT
     // twice and dead-letters the copy, and a dead-lettered copy never sends
     // the offline edit.
-    const [group, drive] = await Promise.all(
-      ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
-        owner.read.getDocumentModelModule(type),
-      ),
+    const { peer, pull } = await trackerDevice(
+      tracker,
+      peers,
+      workspace.driveId,
+      "laptop",
+      alice,
     );
-    peer = await startClientPeer({
-      name: "laptop",
-      identity: alice,
-      renown: tracker.renown,
-      switchboard: tracker.switchboard,
-      documentModels: [
-        group,
-        drive,
-        AccountV1,
-        ProjectV1,
-        IssueV1,
-        IssueV2,
-        ViewV1,
-        WorkspaceV1,
-      ],
-    });
-    const remote = await peer.attachDrive(workspace.driveId);
-    const pull = () => peer!.syncManager.triggerPull(remote);
     await until(
-      async () => (pull(), peer!.client.read.get(projectId).catch(() => null)),
+      async () => (pull(), peer.client.read.get(projectId).catch(() => null)),
       (document) => document !== null,
       30_000,
     );
     const todo = statuses.find((status) => status.category === "UNSTARTED")!;
-    const policy = issuePolicy(workspace.rosters, workspace.botAddress);
-    const drafted = await peer.client.read.newDocument("issueyard/issue", {
-      initialState: { auth: policy },
+    const late = await createIssueOn(peer.client, workspace, {
+      projectId,
+      title: "Three",
+      statusId: todo.id,
     });
-    (drafted.state as { auth?: unknown }).auth = policy;
-    const added = await peer.client.write.drives.addFile(
-      workspace.driveId,
-      drafted,
-    );
-    await added.readable;
-    const late = added.documentId;
-    await (
-      await peer.client.write.execute(late, "main", [
-        Issue.actions.initIssue({
-          projectId,
-          title: "Three",
-          description: "",
-          revisionId: generateId(),
-          statusId: todo.id,
-          sortKey: `a${Date.now().toString(36)}`,
-          priority: "NONE",
-          source: "NATIVE",
-          at: new Date().toISOString(),
-        } as never),
-      ])
-    ).readable;
     await until(
       async () => (
         pull(),
@@ -218,7 +166,7 @@ describe("deleting a status", () => {
         await until(
           async () => (
             pull(),
-            stateOf<{ statusId: string }>(peer!.client, late)
+            stateOf<{ statusId: string }>(peer.client, late)
           ),
           (state) => state?.statusId === progress.id,
           30_000,

@@ -12,8 +12,6 @@ import {
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { AccountAbout } from "./account-about.js";
 
-afterEach(cleanup);
-
 describe("Check for updates on Account → About", () => {
   const checkButton = () =>
     screen.findByRole("button", { name: t("update.about.check") });

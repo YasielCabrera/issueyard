@@ -1,42 +1,18 @@
 // @vitest-environment happy-dom
 // Reordering saved view tabs by dragging (06 "Tabs"): the order is per
 // person, in the account's `viewTabs:<scope>` preference.
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
-import type { PHDocument } from "document-model";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { reorderTabs } from "../../ui/screens/views/view-tabs.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { ALICE, IY } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { reactor, resetReactor } from "./reactor-mock.js";
+import { account, IY, savedView } from "./fixture.js";
+import { renderView, setupViews } from "./harness.js";
+import { reactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
-
-const view = (id: string, name: string, position: number) =>
-  ({
-    header: { id },
-    state: {
-      global: {
-        name,
-        icon: null,
-        scope: { kind: "PROJECT", projectId: IY.id },
-        private: false,
-        ownerAddress: ALICE,
-        position,
-        layout: "BOARD",
-        filters: JSON.stringify({ version: 1, match: "all", conditions: [] }),
-        display: "{}",
-      },
-    },
-    operations: { global: [] },
-  }) as unknown as PHDocument;
+setupViews();
 
 describe("reordering view tabs", () => {
   it("places a dropped tab where the target tab was", () => {
@@ -45,18 +21,13 @@ describe("reordering view tabs", () => {
   });
 
   it("stores the dragged order in the account's viewTabs preference", async () => {
-    reactor.accounts = [
-      {
-        header: { id: "account-1" },
-        state: { global: { address: ALICE, preferences: "{}" } },
-      },
-    ];
+    reactor.accounts = [account()];
     renderView({
       index: new FakeIndexApi(),
       views: [
-        view("v-a", "Bugs", 1),
-        view("v-b", "Mine", 2),
-        view("v-c", "Next", 3),
+        savedView("v-a", "Bugs", IY.id, 1),
+        savedView("v-b", "Mine", IY.id, 2),
+        savedView("v-c", "Next", IY.id, 3),
       ],
     });
     const tab = async (name: string) =>

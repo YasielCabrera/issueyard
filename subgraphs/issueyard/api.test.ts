@@ -1,21 +1,15 @@
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.js";
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Issue } from "../../document-models/issue/index.js";
 import { issuePolicy } from "../../document-models/issue/policy.js";
+import type { TestIdentity } from "../../tests/harness/renown/index.js";
+import type { TestSwitchboard } from "../../tests/harness/switchboard/index.js";
 import {
-  RenownDouble,
-  testWallet,
-  type TestIdentity,
-} from "../../tests/harness/renown/index.js";
-import {
-  REPO_ROOT,
-  startTestSwitchboard,
-  type TestSwitchboard,
-} from "../../tests/harness/switchboard/index.js";
+  startTracker,
+  until,
+  type GraphQLResult,
+  type Tracker,
+} from "../../tests/harness/tracker/index.js";
 
 type Data = {
   createAccount: { address: string; documentId: string };
@@ -28,36 +22,19 @@ type Data = {
   resolveRef: { kind: string; issueId: string | null; key: string | null };
 };
 
-type Result = {
-  data: Data | null;
-  errors: { message: string; extensions?: { code?: string } }[];
-};
-
-let renown: RenownDouble;
+let tracker: Tracker;
 let switchboard: TestSwitchboard;
 let alice: TestIdentity;
 let bob: TestIdentity;
 
-async function call(
+const call = (
   query: string,
-  variables: Record<string, unknown> = {},
+  variables?: Record<string, unknown>,
   caller?: TestIdentity,
-): Promise<Result> {
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-  };
-  if (caller) headers.authorization = `Bearer ${await caller.bearerToken()}`;
-  const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ query, variables }),
-  });
-  const body = (await response.json()) as Partial<Result>;
-  return { data: body.data ?? null, errors: body.errors ?? [] };
-}
+) => tracker.call<Data>(query, variables, caller);
 
-const codeOf = (result: Result) => result.errors[0]?.extensions?.code ?? null;
+const codeOf = (result: GraphQLResult<unknown>) =>
+  result.errors[0]?.extensions?.code ?? null;
 
 const CREATE_WORKSPACE = `mutation ($name: String!, $slug: String!) {
   createWorkspace(input: { name: $name, slug: $slug }) { workspaceId driveId slug }
@@ -77,54 +54,79 @@ const RESOLVE = `query ($workspaceId: PHID!, $ref: String!) {
   resolveRef(workspaceId: $workspaceId, ref: $ref) { kind issueId key }
 }`;
 
-async function until<T>(
-  read: () => Promise<T>,
-  done: (value: T) => boolean,
-  ms: number,
-): Promise<T> {
-  const deadline = Date.now() + ms;
-  let value = await read();
-  while (!done(value) && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    value = await read();
-  }
-  return value;
-}
-
 beforeAll(async () => {
-  renown = await RenownDouble.start();
-  switchboard = await startTestSwitchboard({
-    renown,
-    signInAs: "bot",
+  // The resolvers' own UNAUTHENTICATED needs the caller floor off, and the
+  // floor's exempt paths can't be set without it.
+  tracker = await startTracker({
     auth: {
-      enabled: true,
-      resolveIdentity: true,
-      documentPermissions: { enabled: true },
-      defaultProtection: false,
-      // The local user of a desktop is in ADMINS (14 §3). On 6.3.0-dev.17 the
-      // readable-documents read model fails to start ("No search criteria
-      // provided"), and index reads then serve only admins.
-      admins: [testWallet("alice").address],
-    },
-    package: {
-      documentModels: `${REPO_ROOT}/document-models/index.ts`,
-      processors: `${REPO_ROOT}/processors/index.ts`,
-      subgraphs: `${REPO_ROOT}/subgraphs/index.ts`,
+      requireAuthenticatedCaller: false,
+      requireAuthenticatedCallerExemptPaths: [],
     },
   });
-  alice = await renown.identity("alice", "user");
-  bob = await renown.identity("bob", "user");
+  ({ switchboard } = tracker);
+  alice = await tracker.identity("alice");
+  bob = await tracker.identity("bob");
 }, 120_000);
 
 afterAll(async () => {
-  await switchboard?.stop();
-  await renown?.stop();
+  await tracker?.stop();
 });
 
 describe("issueyard subgraph on a Switchboard", () => {
   let workspaceId = "";
   let projectId = "";
   let issueId = "";
+
+  async function addIssue(
+    title: string,
+    sortKey: string,
+    policyChange: { creator?: { address: string } } = {},
+  ): Promise<string> {
+    const workspace = await switchboard.client.read.get(workspaceId);
+    const { rosters, switchboard: bot } = (
+      workspace.state as unknown as {
+        global: {
+          rosters: Parameters<typeof issuePolicy>[0];
+          switchboard: { address: string };
+        };
+      }
+    ).global;
+    const project = await switchboard.client.read.get(projectId);
+    const todo = (
+      project.state as unknown as {
+        global: { statuses: { id: string; category: string }[] };
+      }
+    ).global.statuses.find((status) => status.category === "UNSTARTED")!;
+    const policy = { ...issuePolicy(rosters, bot.address), ...policyChange };
+    const issue = await switchboard.client.read.newDocument("issueyard/issue", {
+      initialState: { auth: policy },
+    } as never);
+    (issue.state as { auth?: unknown }).auth = policy;
+    const added = await switchboard.client.write.drives.addFile(
+      (await switchboard.client.read.get("acme")).header.id,
+      issue,
+    );
+    await added.readable;
+    const write = await switchboard.client.write.execute(
+      added.documentId,
+      "main",
+      [
+        Issue.actions.initIssue({
+          projectId,
+          title,
+          description: "",
+          revisionId: generateId(),
+          statusId: todo.id,
+          sortKey,
+          priority: "NONE",
+          source: "NATIVE",
+          at: new Date().toISOString(),
+        } as never),
+      ],
+    );
+    await write.readable;
+    return added.documentId;
+  }
 
   // AC 04-3
   it("creates the caller's account and a workspace with the caller as its only owner", async () => {
@@ -218,46 +220,7 @@ describe("issueyard subgraph on a Switchboard", () => {
       errors: [],
     });
 
-    const workspace = await switchboard.client.read.get(workspaceId);
-    const { rosters, switchboard: bot } = (
-      workspace.state as unknown as {
-        global: {
-          rosters: Parameters<typeof issuePolicy>[0];
-          switchboard: { address: string };
-        };
-      }
-    ).global;
-    const project = await switchboard.client.read.get(projectId);
-    const todo = (
-      project.state as unknown as {
-        global: { statuses: { id: string; category: string }[] };
-      }
-    ).global.statuses.find((status) => status.category === "UNSTARTED")!;
-    const policy = issuePolicy(rosters, bot.address);
-    const issue = await switchboard.client.read.newDocument("issueyard/issue", {
-      initialState: { auth: policy },
-    });
-    (issue.state as { auth?: unknown }).auth = policy;
-    const added = await switchboard.client.write.drives.addFile(
-      (await switchboard.client.read.get("acme")).header.id,
-      issue,
-    );
-    await added.readable;
-    issueId = added.documentId;
-    const write = await switchboard.client.write.execute(issueId, "main", [
-      Issue.actions.initIssue({
-        projectId,
-        title: "First issue",
-        description: "",
-        revisionId: generateId(),
-        statusId: todo.id,
-        sortKey: "a0",
-        priority: "NONE",
-        source: "NATIVE",
-        at: new Date().toISOString(),
-      } as never),
-    ]);
-    await write.readable;
+    issueId = await addIssue("First issue", "a0");
     const started = Date.now();
     const listed = await until(
       () => call(LIST, { workspaceId, projectId }, alice),
@@ -370,63 +333,23 @@ describe("issueyard subgraph on a Switchboard", () => {
 
   // AC 04-18
   it("keeps an issue born off its template out of lists, and lets an admin delete it", async () => {
-    const workspace = await switchboard.client.read.get(workspaceId);
-    const { rosters, switchboard: bot } = (
-      workspace.state as unknown as {
-        global: {
-          rosters: Parameters<typeof issuePolicy>[0];
-          switchboard: { address: string };
-        };
-      }
-    ).global;
-    const policy = {
-      ...issuePolicy(rosters, bot.address),
+    const documentId = await addIssue("Off template", "b0", {
       creator: { address: bob.address },
-    };
-    const issue = await switchboard.client.read.newDocument("issueyard/issue", {
-      initialState: { auth: policy },
-    } as never);
-    (issue.state as { auth?: unknown }).auth = policy;
-    const added = await switchboard.client.write.drives.addFile(
-      (await switchboard.client.read.get("acme")).header.id,
-      issue,
-    );
-    await added.readable;
-    const project = await switchboard.client.read.get(projectId);
-    const statusId = (
-      project.state as unknown as { global: { statuses: { id: string }[] } }
-    ).global.statuses[1].id;
-    await (
-      await switchboard.client.write.execute(added.documentId, "main", [
-        Issue.actions.initIssue({
-          projectId,
-          title: "Off template",
-          description: "",
-          revisionId: generateId(),
-          statusId,
-          sortKey: "b0",
-          priority: "NONE",
-          source: "NATIVE",
-          at: new Date().toISOString(),
-        } as never),
-      ])
-    ).readable;
+    });
     const DELETE = `mutation ($workspaceId: PHID!, $documentId: PHID!) {
       deleteWorkspaceDocument(workspaceId: $workspaceId, documentId: $documentId)
     }`;
     const refused = await until(
-      () => call(DELETE, { workspaceId, documentId: added.documentId }, bob),
+      () => call(DELETE, { workspaceId, documentId }, bob),
       (result) => codeOf(result) === "FORBIDDEN",
       3000,
     );
     expect(codeOf(refused)).toBe("FORBIDDEN");
     const listed = await call(LIST, { workspaceId, projectId }, alice);
     expect(listed.data!.listIssues.rows.map((row) => row.id)).not.toContain(
-      added.documentId,
+      documentId,
     );
-    expect(
-      await call(DELETE, { workspaceId, documentId: added.documentId }, alice),
-    ).toEqual({
+    expect(await call(DELETE, { workspaceId, documentId }, alice)).toEqual({
       data: { deleteWorkspaceDocument: true },
       errors: [],
     });
@@ -456,7 +379,7 @@ describe("issueyard subgraph on a Switchboard", () => {
 
   // AC 18-5
   it("answers NOT_FOUND to a caller outside the workspace, and DELETED for a deleted issue's key", async () => {
-    const carol = await renown.identity("carol", "user");
+    const carol = await tracker.identity("carol");
     expect(
       codeOf(await call(RESOLVE, { workspaceId, ref: "IY-1" }, carol)),
     ).toBe("NOT_FOUND");

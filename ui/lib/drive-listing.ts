@@ -6,57 +6,22 @@ export type FileNode = {
   parentFolder?: string | null;
 };
 
-/** The relationship a drive holds each of its documents by. */
-export const DRIVE_CHILD = "drive/child";
+/** Sorted by id, so a listing that didn't change compares equal. */
+const filesOf = (known: Map<string, string>): FileNode[] =>
+  [...known]
+    .map(([id, documentType]) => ({ id, name: id, kind: "file", documentType }))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
-export type DriveEdge = {
+/**
+ * A reactor-drive links each document as `drive/child` with the document
+ * type in the edge's metadata; a document-drive links it as `child` with none.
+ */
+type Edge = {
+  sourceId: string;
   targetId: string;
   relationshipType: string;
   metadata?: unknown;
 };
-
-/**
- * The file nodes of a drive from its outgoing relationships. A
- * reactor-drive links each document as `drive/child` with the document type
- * in the edge's metadata; a document-drive links it as `child` with none,
- * and `typeOf` supplies it then. Sorted by id, so a listing that didn't
- * change compares equal.
- */
-export async function filesFromEdges(
-  edges: readonly DriveEdge[],
-  typeOf: (ids: string[]) => Promise<Map<string, string>>,
-): Promise<FileNode[]> {
-  const children = edges.filter(
-    (edge) =>
-      edge.relationshipType === DRIVE_CHILD ||
-      edge.relationshipType === "child",
-  );
-  const declared = (edge: DriveEdge) => {
-    const type = (edge.metadata as { documentType?: unknown } | undefined)
-      ?.documentType;
-    return typeof type === "string" ? type : undefined;
-  };
-  const missing = children.filter((edge) => !declared(edge));
-  const looked = missing.length
-    ? await typeOf(missing.map((edge) => edge.targetId))
-    : new Map<string, string>();
-  const byId = new Map<string, FileNode>();
-  for (const edge of children) {
-    const documentType = declared(edge) ?? looked.get(edge.targetId);
-    if (!documentType) continue;
-    byId.set(edge.targetId, {
-      id: edge.targetId,
-      name: edge.targetId,
-      kind: "file",
-      documentType,
-    });
-  }
-  return [...byId.values()].sort((a, b) =>
-    a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
-  );
-}
-
-type Edge = DriveEdge & { sourceId: string };
 type EdgePage = { results: Edge[]; next?: () => Promise<EdgePage> };
 type Change = {
   type: string;
@@ -90,7 +55,7 @@ type Listing = {
 };
 
 const child = (edge: Edge) =>
-  edge.relationshipType === "child" || edge.relationshipType === DRIVE_CHILD;
+  edge.relationshipType === "child" || edge.relationshipType === "drive/child";
 
 async function collect(page: EdgePage, active: () => boolean) {
   const edges: Edge[] = [];
@@ -179,13 +144,7 @@ export function watchDriveFiles({
     if (known.size !== ids.size) {
       // A browser waits: its first sync is still bringing the documents. On a
       // desktop, one unreadable document must not hide the others.
-      if (!incremental && failures > 0 && known.size)
-        show(
-          await filesFromEdges(
-            edges.filter((e) => known.has(e.targetId)),
-            () => Promise.resolve(known),
-          ),
-        );
+      if (!incremental && failures > 0 && known.size) show(filesOf(known));
       throw new Error("Waiting for drive documents");
     }
     for (const e of edges) {
@@ -194,7 +153,7 @@ export function watchDriveFiles({
       if (typeof type === "string" && known.get(e.targetId) !== type)
         return show([]);
     }
-    const found = await filesFromEdges(edges, () => Promise.resolve(known));
+    const found = filesOf(known);
     const roots = found.filter((f) => f.documentType === "issueyard/workspace");
     if (roots.length === 1) {
       const parents = new Set(

@@ -9,7 +9,10 @@ import {
 import { Plan } from "document-models/plan";
 import { Issue } from "document-models/issue";
 import { Workspace } from "document-models/workspace";
-import { planThreads, type PlanAnchor } from "@issueyard/plan-anchors";
+import {
+  orderPlanCommentThreads,
+  type PlanAnchor,
+} from "@issueyard/plan-anchors";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ActivityRow, PlanRevision } from "../../lib/index-api.js";
@@ -97,14 +100,12 @@ const revisionRow = (
   content: { title: string; body: string },
 ): PlanRevision => ({
   revision,
-  revisionId: `rev-${revision}`,
   title: content.title,
   body: content.body,
   charsAdded: 1,
   charsRemoved: 0,
   actor: { kind: "HUMAN", address: ALICE, agentId: null, label: null },
   at: at(revision),
-  operationId: `op-${revision}`,
   restoredFrom: null,
 });
 
@@ -276,7 +277,7 @@ const cards = (root: ParentNode) =>
 
 describe("the comment panel", () => {
   // AC 07-10
-  it("lists the threads of the anchor fixture in the order and state of planThreads", async () => {
+  it("lists the threads of the anchor fixture in the order and state of orderPlanCommentThreads", async () => {
     const { ws, iy, tk } = world();
     const body = "Alpha one.\n\nBeta two.\n";
     const doc = commented(
@@ -292,7 +293,8 @@ describe("the comment panel", () => {
       ],
       ["alpha"],
     );
-    const expected = planThreads(doc.state.global).threads.map((thread) => [
+    const { comments } = doc.state.global;
+    const expected = orderPlanCommentThreads(body, comments).map((thread) => [
       thread.comment.id,
       thread.location?.status ?? "whole",
       thread.comment.resolvedAt ? "resolved" : "open",
@@ -490,7 +492,6 @@ describe("plans on the issue", () => {
       issueId: tk.header.id,
       planId: "plan-a1b2c3",
       planNumber: 1,
-      operationId: id,
       type,
       family: "PLAN",
       actor,

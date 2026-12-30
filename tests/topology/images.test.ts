@@ -4,7 +4,6 @@
 // Slow: two image builds take minutes, so only the nightly job and a local
 // `pnpm test` run it. It needs Docker and skips without it.
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -33,7 +32,7 @@ function docker(args: string[], timeoutMs = 120_000): string {
 const dockerAvailable =
   spawnSync("docker", ["version", "--format", "{{.Server.Version}}"], {
     stdio: "ignore",
-  }).status === 0 && existsSync(path.join(root, "deploy", "Dockerfile"));
+  }).status === 0;
 
 const reactorOf = (text: string) =>
   (JSON.parse(text) as { connect: { reactor: unknown } }).connect.reactor;
@@ -61,10 +60,9 @@ const get = (container: string, port: number, urlPath: string) =>
     `fetch("http://127.0.0.1:${port}${urlPath}").then(async (r) => console.log(JSON.stringify({ status: r.status, body: await r.text() })), () => console.log(JSON.stringify({ status: 0, body: "" })))`,
   ]);
 
-function started(name: string, args: string[]): string {
-  const id = docker(["run", "-d", "--name", name, ...args]).trim();
+function started(name: string, args: string[]): void {
+  docker(["run", "-d", "--name", name, ...args]);
   containers.push(name);
-  return id;
 }
 
 describe.skipIf(!dockerAvailable)("the hosted images", () => {

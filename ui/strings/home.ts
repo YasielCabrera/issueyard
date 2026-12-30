@@ -1,4 +1,4 @@
-// Strings of the home Switchboard settings screens (owner: lane L4). A key lives in one area file only (areas.test.ts).
+// Strings of the home Switchboard settings screens. A key lives in one area file only (areas.test.ts).
 export const homeStrings = {
   "home.title": "Home",
   "home.description":
@@ -24,7 +24,6 @@ export const homeStrings = {
     "The old home couldn't be reached, so your other devices don't know about the new one yet. Point each of them at it below.",
   "home.change.ownersUnreached":
     "{hosts} couldn't be reached. Your workspace list is checked again the next time Issueyard starts.",
-  "home.offline": "Connect to {host} to change this.",
   "home.pointHere.title": "Use a different home on this computer",
   "home.pointHere.body":
     "For a computer whose old home is gone. Reload Issueyard afterwards.",

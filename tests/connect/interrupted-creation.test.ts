@@ -10,11 +10,16 @@ import { reconnect, requireOfflineFiles } from "./site.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "@playwright/test";
 import { expect, it } from "vitest";
 import { startTracker } from "../harness/tracker/index.js";
 import { readOperations } from "../harness/two-reactors/index.js";
-import { installAndOpen, observe, packFixture, serveConnect } from "./site.js";
+import {
+  installAndOpen,
+  observe,
+  pageText,
+  packFixture,
+  serveConnect,
+} from "./site.js";
 
 const host = process.env.ISSUEYARD_CONNECT_FIXTURE;
 
@@ -29,14 +34,9 @@ it.skipIf(!host)(
     tracker.renown.account("alice");
     const ws = await tracker.createWorkspace(owner, "south");
     const project = await tracker.createProject(owner, ws, "APP");
-    const info = await tracker.call<{ serverInfo: { appKey: string } }>(
-      "{serverInfo {appKey}}",
-      {},
-      owner,
-    );
     const home = {
       homeUrl: tracker.switchboard.url,
-      appKey: info.data!.serverInfo.appKey,
+      appKey: tracker.switchboard.identity.appKey,
     };
     const site = await serveConnect({
       site: resolve(host!, ".ph/connect-build/dist"),
@@ -45,12 +45,7 @@ it.skipIf(!host)(
       home,
     });
     const start = (offline = false) =>
-      chromium.launchPersistentContext(join(tmp, "profile"), {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(offline),
-      });
+      site.launch(join(tmp, "profile"), offline);
     let browser = await start();
     let page = await browser.newPage();
     let logs = observe(page);
@@ -165,14 +160,7 @@ it.skipIf(!host)(
         .poll(() => pendingChanges(page), { timeout: 16000 })
         .toEqual([]);
     } catch (error) {
-      console.error(
-        "resumption",
-        await page
-          .locator("body")
-          .innerText()
-          .catch(() => ""),
-        logs.slice(-8),
-      );
+      console.error("resumption", await pageText(page), logs.slice(-8));
       throw error;
     } finally {
       await browser.close();

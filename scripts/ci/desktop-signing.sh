@@ -17,7 +17,6 @@ set -euo pipefail
 os="${1:?usage: desktop-signing.sh <windows|macos|linux>}"
 shell_dir="hosts/desktop/tauri-shell"
 signed=false
-mkdir -p "$shell_dir"
 
 case "$os" in
   macos)
@@ -66,10 +65,7 @@ PLIST
       signed=true
     fi
     ;;
-  linux)
-    # Linux has no OS signature check, so its installers are always releasable.
-    signed=true
-    ;;
+  linux) ;;
   *) echo "unknown platform: $os" >&2; exit 2 ;;
 esac
 

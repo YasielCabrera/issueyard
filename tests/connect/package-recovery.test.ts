@@ -14,17 +14,19 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
-import { chromium, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { positionalOperations } from "@powerhousedao/shared/document-model";
 import { expect, it } from "vitest";
-import { localTitleIds } from "./member.js";
+import { localActionIds } from "./member.js";
 import { readOperations } from "../harness/two-reactors/index.js";
 import { startTracker } from "../harness/tracker/index.js";
 import {
+  inspectRemotes,
   reconnect,
   requireOfflineFiles,
   installAndOpen,
   observe,
+  pageText,
   packFixture,
   serveConnect,
 } from "./site.js";
@@ -68,14 +70,9 @@ it.skipIf(!host)(
     const ws = await tracker.createWorkspace(alice, "south");
     const project = await tracker.createProject(alice, ws, "APP");
     const id = await tracker.createIssue(ws, project, "On the owner");
-    const info = await tracker.call<{ serverInfo: { appKey: string } }>(
-      "{serverInfo {appKey}}",
-      {},
-      alice,
-    );
     const home = {
       homeUrl: tracker.switchboard.url,
-      appKey: info.data!.serverInfo.appKey,
+      appKey: tracker.switchboard.identity.appKey,
     };
     const archive = packFixture(join(tmp, "npm"));
     const next = "9.8.7";
@@ -91,12 +88,7 @@ it.skipIf(!host)(
       home,
     });
     const start = (offline = false) =>
-      chromium.launchPersistentContext(join(tmp, "profile"), {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(offline),
-      });
+      site.launch(join(tmp, "profile"), offline);
     let browser = await start();
     let page = await browser.newPage();
     const logs = [observe(page)];
@@ -144,11 +136,10 @@ it.skipIf(!host)(
           .getByText(/changes? not synced yet/)
           .first()
           .waitFor();
-        const queued = await localTitleIds(page, id);
+        const queued = await localActionIds(page, id, "SET_TITLE");
         expect(queued).toHaveLength(accepted.length + 1);
         expect(queued).toEqual(expect.arrayContaining(accepted));
         expect(page.url()).toBe(url);
-        expect(await localTitleIds(page, id)).toEqual(queued);
         expect(
           await page.getByLabel("Title", { exact: true }).inputValue(),
         ).toBe(title);
@@ -168,7 +159,7 @@ it.skipIf(!host)(
         expect(
           await page.getByLabel("Title", { exact: true }).inputValue(),
         ).toBe(title);
-        expect(await localTitleIds(page, id)).toEqual(queued);
+        expect(await localActionIds(page, id, "SET_TITLE")).toEqual(queued);
         expect(
           (await tracker.switchboard.client.read.get(id)).state,
         ).toMatchObject({
@@ -208,31 +199,11 @@ it.skipIf(!host)(
       }
       expect(site.network.sentAuthorizationTo(site.registryOrigin)).toBe(false);
     } catch (error) {
-      const status = await page
-        .evaluate(async () => {
-          const sync = (
-            window as unknown as {
-              ph: {
-                reactorClientModule: {
-                  reactorModule: {
-                    syncModule: {
-                      syncManager: { inspectRemotes(): Promise<unknown> };
-                    };
-                  };
-                };
-              };
-            }
-          ).ph.reactorClientModule.reactorModule.syncModule.syncManager;
-          return sync.inspectRemotes();
-        })
-        .catch((error) => String(error));
+      const status = await inspectRemotes(page).catch(String);
       console.error("recovery remote", JSON.stringify(status));
       console.error(
         "package recovery",
-        await page
-          .locator("body")
-          .innerText()
-          .catch(() => ""),
+        await pageText(page),
         logs.at(-1)?.slice(-16),
       );
       throw error;

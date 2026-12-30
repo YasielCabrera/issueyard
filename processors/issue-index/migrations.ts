@@ -26,7 +26,6 @@ export const TABLES = [
   "issue_relations",
   "issue_search_text",
   "issue_links",
-  "issue_watchers",
   "status_history",
   "activity",
   "index_changes",
@@ -301,15 +300,8 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .ifNotExists()
     .execute();
 
-  await db.schema
-    .createTable("issue_watchers")
-    .addColumn("issue_id", ID, (col) => col.notNull())
-    .addColumn("address", "text", (col) => col.notNull())
-    .addColumn("drive_id", ID, (col) => col.notNull())
-    .addColumn("subscribed", "boolean", (col) => col.notNull())
-    .addPrimaryKeyConstraint("issue_watchers_pk", ["issue_id", "address"])
-    .ifNotExists()
-    .execute();
+  // Earlier releases kept this table, which nothing read.
+  await db.schema.dropTable("issue_watchers").ifExists().execute();
 
   await db.schema
     .createTable("status_history")

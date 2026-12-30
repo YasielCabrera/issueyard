@@ -14,6 +14,7 @@ import {
   usePreferenceState,
   useSetPreference,
 } from "../../lib/account.js";
+import type { Dispatch } from "../../lib/dispatch.js";
 import {
   atLeast,
   type ProjectAction,
@@ -92,11 +93,7 @@ export function CyclesPage(props: {
   workspaceSlug: string;
   workspaceId?: string;
   role: Role | null;
-  dispatch: (
-    action: ProjectAction | ProjectAction[],
-    onErrors?: (errors: Error[]) => void,
-    onSuccess?: (document: unknown, outcome: { rejected: Error[] }) => void,
-  ) => void;
+  dispatch: Dispatch<ProjectAction>;
   api: CyclesApi | undefined;
   layout: CyclesLayout;
   onLayout: (layout: CyclesLayout) => void;
@@ -172,6 +169,16 @@ export function CyclesPage(props: {
 
   const active = planned.rows.filter((r) => r.state === "ACTIVE");
   const upcoming = planned.rows.filter((r) => r.state === "UPCOMING");
+  const groups = [
+    { id: "active", label: t("cycles.group.active"), rows: active },
+    { id: "upcoming", label: t("cycles.group.upcoming"), rows: upcoming },
+    {
+      id: "completed",
+      label: t("cycles.group.completed", { count: completed.totalCount }),
+      rows: completed.rows,
+      always: true,
+    },
+  ];
   const none = planned.rows.length + completed.totalCount === 0;
   const newButton = canEdit ? (
     <Button onClick={() => setCreating(true)}>
@@ -229,34 +236,17 @@ export function CyclesPage(props: {
         />
       ) : (
         <div className="overflow-auto">
-          <CycleGroup
-            label={t("cycles.group.active")}
-            rows={active}
-            {...props}
-            today={today}
-            canEdit={canEdit}
-            onChanged={reload}
-            onTransfer={transfer.open}
-          />
-          <CycleGroup
-            label={t("cycles.group.upcoming")}
-            rows={upcoming}
-            {...props}
-            today={today}
-            canEdit={canEdit}
-            onChanged={reload}
-            onTransfer={transfer.open}
-          />
-          <CycleGroup
-            label={t("cycles.group.completed", { count: completed.totalCount })}
-            rows={completed.rows}
-            always
-            {...props}
-            today={today}
-            canEdit={canEdit}
-            onChanged={reload}
-            onTransfer={transfer.open}
-          />
+          {groups.map(({ id, ...group }) => (
+            <CycleGroup
+              key={id}
+              {...group}
+              {...props}
+              today={today}
+              canEdit={canEdit}
+              onChanged={reload}
+              onTransfer={transfer.open}
+            />
+          ))}
           {completed.hasMore ? (
             <Button variant="ghost" onClick={() => void more()}>
               {t("cycles.loadMore")}
@@ -282,7 +272,7 @@ function CycleGroup(props: {
   rows: CycleRow[];
   project: ProjectDocument;
   workspaceSlug: string;
-  dispatch: Parameters<typeof cycleWrites>[0];
+  dispatch: Dispatch<ProjectAction>;
   api: CyclesApi | undefined;
   today: string;
   canEdit: boolean;

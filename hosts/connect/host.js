@@ -3,6 +3,37 @@
 // runtime behavior lives in the runner module named below.
 import config from "../../powerhouse.config.json" with { type: "json" };
 
+/**
+ * The reactor of a Connect that is a client of a compound's switchboard
+ * member. Every URL is that member's output (what it actually bound), so the
+ * compound starts it first.
+ */
+export const remoteReactor = {
+  protocol: config.connect?.reactor ?? {},
+  backends: {
+    // The switchboard, by the address of its system drive.
+    sb: {
+      kind: /** @type {const} */ ("remote"),
+      remote: {
+        url: {
+          $output: { host: "switchboard", path: ["drives", "system", "url"] },
+        },
+      },
+    },
+  },
+  // Every drive the switchboard member serves, by the URL it reports, in
+  // key-sorted order.
+  drives: {
+    $map: {
+      over: { $output: { host: "switchboard", path: ["drives"] } },
+      to: {
+        slug: { $key: /** @type {const} */ (true) },
+        remote: { url: { $item: ["url"] } },
+      },
+    },
+  },
+};
+
 /** @satisfies {PHHost} */
 export default {
   name: "issueyard-connect",

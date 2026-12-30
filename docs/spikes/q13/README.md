@@ -14,7 +14,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 node --import ./tests/harness/register-native-ts.mjs spikes/q13/run.ts
 ```
 
-It prints one JSON line per run and writes [`results.json`](results.json). Playwright 1.64's browsers must be installed: `node node_modules/playwright-core/cli.js install chromium firefox webkit`. Chrome and Edge are the installed ones (`channel: "chrome"`, `"msedge"`); a machine without them records `not-launched` for those rows.
+It prints one JSON line per run and writes [`results.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q13/results.json). Playwright 1.64's browsers must be installed: `node node_modules/playwright-core/cli.js install chromium firefox webkit`. Chrome and Edge are the installed ones (`channel: "chrome"`, `"msedge"`); a machine without them records `not-launched` for those rows.
 
 ## What it does
 

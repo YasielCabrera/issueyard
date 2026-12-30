@@ -1,5 +1,5 @@
 /**
- * Owner: lane L7b. Step 5 of the move (02 "Moving a workspace to a cloud
+ * Step 5 of the move (02 "Moving a workspace to a cloud
  * home"): the tables that can't be rebuilt from the documents, exported on
  * the desktop and imported on the cloud in chunks of at most 1 MiB. Tokens
  * are not in these tables. Rows are written once: an import that arrives

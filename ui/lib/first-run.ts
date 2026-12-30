@@ -7,12 +7,9 @@ export { localSwitchboardOrigin } from "./loopback.js";
  * Whether `url` answers at all. An opaque response is enough, so the probe
  * works across origins without CORS; only a network failure counts as no.
  */
-export async function canReach(
-  url: string,
-  fetchFn: typeof fetch = fetch,
-): Promise<boolean> {
+export async function canReach(url: string): Promise<boolean> {
   try {
-    await fetchFn(url, {
+    await fetch(url, {
       mode: "no-cors",
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
@@ -36,11 +33,10 @@ export type ClaimResult =
 export async function claimInstall(
   switchboardOrigin: string,
   token: string,
-  fetchFn: typeof fetch = fetch,
 ): Promise<ClaimResult> {
   let response: Response;
   try {
-    response = await fetchFn(
+    response = await fetch(
       `${switchboardOrigin}/api/issueyard/bootstrap/claim`,
       { method: "POST", headers: { authorization: `Bearer ${token}` } },
     );
@@ -61,6 +57,22 @@ export async function claimInstall(
   };
 }
 
+function remembered(key: string, origin: string, address: string) {
+  try {
+    return localStorage.getItem(key) === `${origin}|${address.toLowerCase()}`;
+  } catch {
+    return false;
+  }
+}
+
+function remember(key: string, origin: string, address: string) {
+  try {
+    localStorage.setItem(key, `${origin}|${address.toLowerCase()}`);
+  } catch {
+    // Without storage the next start claims or asks again, which is idempotent.
+  }
+}
+
 const CLAIMED_KEY = "issueyard:claimed";
 
 /**
@@ -70,25 +82,11 @@ const CLAIMED_KEY = "issueyard:claimed";
  * Switchboard keeps credentials (Q23).
  */
 export function claimedHere(switchboardOrigin: string, address: string) {
-  try {
-    return (
-      localStorage.getItem(CLAIMED_KEY) ===
-      `${switchboardOrigin}|${address.toLowerCase()}`
-    );
-  } catch {
-    return false;
-  }
+  return remembered(CLAIMED_KEY, switchboardOrigin, address);
 }
 
 export function rememberClaim(switchboardOrigin: string, address: string) {
-  try {
-    localStorage.setItem(
-      CLAIMED_KEY,
-      `${switchboardOrigin}|${address.toLowerCase()}`,
-    );
-  } catch {
-    // Without storage the next start claims again, which is idempotent.
-  }
+  remember(CLAIMED_KEY, switchboardOrigin, address);
 }
 
 export type HostKeyResult =
@@ -168,23 +166,9 @@ const DELEGATED_KEY = "issueyard:host-key-delegated";
  * Switchboard to verify a token (Q23).
  */
 export function delegatedHere(switchboardOrigin: string, address: string) {
-  try {
-    return (
-      localStorage.getItem(DELEGATED_KEY) ===
-      `${switchboardOrigin}|${address.toLowerCase()}`
-    );
-  } catch {
-    return false;
-  }
+  return remembered(DELEGATED_KEY, switchboardOrigin, address);
 }
 
 export function rememberDelegation(switchboardOrigin: string, address: string) {
-  try {
-    localStorage.setItem(
-      DELEGATED_KEY,
-      `${switchboardOrigin}|${address.toLowerCase()}`,
-    );
-  } catch {
-    // Without storage the next start asks the Switchboard again.
-  }
+  remember(DELEGATED_KEY, switchboardOrigin, address);
 }

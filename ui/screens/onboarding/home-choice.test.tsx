@@ -11,8 +11,6 @@ import {
   type HomeSelection,
 } from "./home-choice.js";
 
-afterEach(cleanup);
-
 function Page(props: { hasLocal: boolean; seen?: HomeSelection[] }) {
   const [value, setValue] = useState<HomeSelection>(
     props.hasLocal ? { kind: "device" } : { kind: "home", url: "" },

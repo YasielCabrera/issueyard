@@ -59,7 +59,6 @@ export interface IssueWriter {
   createIssue(input: {
     id: string;
     driveId: string;
-    folderId: string | undefined;
     name: string;
     workspace: WorkspaceState;
     actions: IssueAction[];
@@ -68,12 +67,6 @@ export interface IssueWriter {
   }): Promise<void>;
   /** Applies `actions` to the document `documentId`; rejects when one didn't apply. */
   execute(documentId: string, actions: Action[]): Promise<void>;
-  /** Moves a file node to another folder of the drive. */
-  moveNode(
-    driveId: string,
-    nodeId: string,
-    folderId: string | undefined,
-  ): Promise<void>;
 }
 
 type Receipt = {
@@ -133,18 +126,13 @@ export function reactorWriter(client: Client): IssueWriter {
           {
             document: draft,
             driveId: input.driveId,
-            folderId: input.folderId,
             actions: input.actions,
           },
           checkIssueWrite,
           input.onPrepared,
         );
       markLocalDriveWrite(input.driveId);
-      const added = await client.write.drives.addFile(
-        input.driveId,
-        draft,
-        input.folderId,
-      );
+      const added = await client.write.drives.addFile(input.driveId, draft);
       await added.readable;
       const handle = await client.write.execute(
         added.documentId,
@@ -157,15 +145,6 @@ export function reactorWriter(client: Client): IssueWriter {
     async execute(documentId, actions) {
       const handle = await client.write.execute(documentId, "main", actions);
       checkIssueWrite(await handle.readable);
-    },
-    async moveNode(driveId, nodeId, folderId) {
-      markLocalDriveWrite(driveId);
-      const handle = await client.write.drives.moveNode(
-        driveId,
-        nodeId,
-        folderId,
-      );
-      await handle.readable;
     },
   };
 }

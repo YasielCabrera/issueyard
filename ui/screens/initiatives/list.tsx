@@ -69,12 +69,6 @@ const sessionTabs = new Map<string, Tab>();
 
 export const resetInitiativesSession = () => sessionTabs.clear();
 
-function useLocationSearch() {
-  return useRouterState({
-    select: (s) => s.location.search as Record<string, unknown>,
-  });
-}
-
 /** The tab to show: the URL's, else the last used in this workspace, else the first non-empty. */
 function useOpenedTab(
   workspaceId: string,
@@ -93,16 +87,15 @@ function useOpenedTab(
             | undefined
         )?.[workspaceId]
       : undefined);
-  const settled = isTab(explicit) || isTab(last);
   const counts = useInitiativeRead(
     api,
     workspaceId,
     `counts:${projectId ?? ""}`,
     (a) => a.list({ workspaceId, projectId, first: 1 }),
   );
-  if (isTab(explicit)) return explicit;
-  if (account.status === "loading" && !isTab(last)) return null;
-  if (settled) return openingTab({ explicit, last, counts: [] });
+  if (isTab(explicit) || isTab(last))
+    return openingTab({ explicit, last, counts: [] });
+  if (account.status === "loading") return null;
   if (counts.status !== "ready")
     return counts.status === "error" ? "all" : null;
   return openingTab({ explicit, last, counts: counts.data.statusCounts });
@@ -119,7 +112,7 @@ function Loaded(props: { data: ViewsWorkspace; projectId?: string }) {
   const api = useInitiativesApi();
   const go = useGo();
   const location = useRouterState({ select: (s) => s.location });
-  const search = useLocationSearch();
+  const search = location.search as Record<string, unknown>;
   const account = usePreferenceState();
   const setPreference = useSetPreference();
   const queue = usePreferenceQueue();
@@ -140,17 +133,18 @@ function Loaded(props: { data: ViewsWorkspace; projectId?: string }) {
   const tabs = useMemo(() => orderedTabs(savedOrder), [savedOrder]);
 
   const key = `${tab}|${sort.sort}|${sort.direction}|${projectId ?? ""}`;
+  const query = tab
+    ? {
+        workspaceId: data.workspaceId,
+        projectId,
+        status: tabStatuses(tab),
+        sort: sort.sort,
+        direction: sort.direction,
+        first: PAGE,
+      }
+    : null;
   const page = useInitiativeRead(api, data.workspaceId, key, (a) =>
-    tab
-      ? a.list({
-          workspaceId: data.workspaceId,
-          projectId,
-          status: tabStatuses(tab),
-          sort: sort.sort,
-          direction: sort.direction,
-          first: PAGE,
-        })
-      : Promise.resolve(null),
+    query ? a.list(query) : Promise.resolve(null),
   );
   const [more, setMore] = useState<
     { key: string; base: InitiativePage; page: InitiativePage }[]
@@ -163,18 +157,10 @@ function Loaded(props: { data: ViewsWorkspace; projectId?: string }) {
   const last = tail.at(-1) ?? first;
   const [loadingMore, setLoadingMore] = useState(false);
   const loadMore = async () => {
-    if (!api || !first || !last?.endCursor || !tab || loadingMore) return;
+    if (!api || !first || !last?.endCursor || !query || loadingMore) return;
     setLoadingMore(true);
     try {
-      const next = await api.list({
-        workspaceId: data.workspaceId,
-        projectId,
-        status: tabStatuses(tab),
-        sort: sort.sort,
-        direction: sort.direction,
-        first: PAGE,
-        after: last.endCursor,
-      });
+      const next = await api.list({ ...query, after: last.endCursor });
       setMore((m) => [...m, { key, base: first, page: next }]);
     } catch {
       toast.error(t("initiatives.loadError"));

@@ -1,23 +1,18 @@
 // @vitest-environment happy-dom
 // A saved view whose stored filters hold an unknown field (06 "Filter
 // schema"): it loads without that condition and the bar says so.
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import type { PHDocument } from "document-model";
 import { t } from "../../ui/strings/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { ALICE, IY } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { resetReactor } from "./reactor-mock.js";
+import { renderView, setupViews } from "./harness.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
 
 const saved = {
   header: { id: "view-1" },

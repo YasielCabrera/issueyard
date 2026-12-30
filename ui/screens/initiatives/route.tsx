@@ -11,11 +11,6 @@ import { InitiativeDetail } from "./detail.js";
 import { INITIATIVE_TYPE, type InitiativeDocument } from "./documents.js";
 import { InitiativesList } from "./list.js";
 
-/** The workspace Initiatives page. */
-export function InitiativesRoute() {
-  return <InitiativesList />;
-}
-
 /** A project's Initiatives page: the list filtered to it (09 "Initiatives list"). */
 export function ProjectInitiativesRoute(props: { projectKey: string }) {
   const data = useViewsWorkspace();

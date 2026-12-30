@@ -4,9 +4,6 @@
 import {
   EMPTY_FILTER_SET,
   FIELDS,
-  FILTER_VERSION,
-  MULTI_VALUED,
-  OPERATORS,
   type FilterCondition,
   type FilterField,
   type FilterSet,
@@ -17,6 +14,7 @@ import {
   type MatchRow,
 } from "../../../../packages/filters/src/match.js";
 import {
+  readFilterSet,
   resolveDay,
   type FilterContext,
 } from "../../../../packages/filters/src/sql.js";
@@ -55,32 +53,22 @@ export function readFilters(value: unknown): {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw))
     return { set: EMPTY_FILTER_SET, dropped: 0 };
   const { match, conditions } = raw as Raw;
-  const list = Array.isArray(conditions) ? (conditions as Raw[]) : [];
-  const kept: FilterCondition[] = [];
+  const list = Array.isArray(conditions) ? (conditions as unknown[]) : [];
+  // readFilterSet throws on a null entry.
+  const { set } = readFilterSet({
+    match,
+    conditions: list.filter((entry) => entry != null),
+  })!;
   const ids = new Set<string>();
-  for (const entry of list) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const field = FIELDS[entry.field as FilterField] as
-      | { kind: keyof typeof OPERATORS }
-      | undefined;
-    if (!field) continue;
-    if (
-      !(OPERATORS[field.kind] as readonly string[]).includes(entry.op as string)
-    )
-      continue;
-    if (!Array.isArray(entry.values)) continue;
+  const kept = set.conditions.map((entry) => {
     let id =
       typeof entry.id === "string" && entry.id ? entry.id : newConditionId();
     while (ids.has(id)) id = newConditionId();
     ids.add(id);
-    kept.push({ ...entry, id } as unknown as FilterCondition);
-  }
+    return { ...entry, id };
+  });
   return {
-    set: {
-      version: FILTER_VERSION,
-      match: match === "any" ? "any" : "all",
-      conditions: kept,
-    },
+    set: { ...set, conditions: kept },
     dropped: list.length - kept.length,
   };
 }
@@ -290,6 +278,3 @@ export function matchesFilters(
   const subject = matchRow(row, context);
   return sets.every((set) => matchFilterSet(subject, set, context));
 }
-
-export const isMultiValued = (field: FilterField) =>
-  MULTI_VALUED.includes(field);

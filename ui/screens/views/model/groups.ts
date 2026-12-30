@@ -5,6 +5,7 @@ import type {
   StatusCategory,
   IssueRow,
 } from "../../../lib/index-api.js";
+import { CATEGORIES, PRIORITIES } from "../../../lib/statuses.js";
 import { cycleState, utcDay } from "../../../../packages/planning/src/index.js";
 import { t } from "../../../strings/index.js";
 import type { GroupBy } from "./display.js";
@@ -12,24 +13,10 @@ import {
   liveAgentOf,
   memberName,
   mergeKey,
+  projectById,
   type StatusInfo,
   type ViewsWorkspace,
 } from "./workspace.js";
-
-export const CATEGORIES: readonly StatusCategory[] = [
-  "BACKLOG",
-  "UNSTARTED",
-  "STARTED",
-  "COMPLETED",
-  "CANCELED",
-];
-export const PRIORITIES: readonly Priority[] = [
-  "URGENT",
-  "HIGH",
-  "MEDIUM",
-  "LOW",
-  "NONE",
-];
 
 export type Scope =
   | { kind: "project"; projectId: string }
@@ -67,6 +54,26 @@ export function statusesInScope(data: ViewsWorkspace, scope: Scope) {
       CATEGORIES.indexOf(a.status.category) -
         CATEGORIES.indexOf(b.status.category) || a.index - b.index,
   );
+}
+
+/** Labels by id in project scope, by lowercased name across projects otherwise. */
+export function labelChoices(data: ViewsWorkspace, scope: Scope) {
+  if (scope.kind === "project")
+    return (projectById(data, scope.projectId)?.labels ?? []).map((l) => ({
+      value: l.id,
+      name: l.name,
+      color: l.color,
+    }));
+  const byName = new Map(
+    data.projects
+      .flatMap((p) => p.labels)
+      .map((l) => [l.name.toLowerCase(), l]),
+  );
+  return [...byName].map(([name, l]) => ({
+    value: `name:${name}`,
+    name: l.name,
+    color: l.color,
+  }));
 }
 
 /** The group keys a row sits in; several for several assignees (06 "Grouping"). */

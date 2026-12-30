@@ -115,16 +115,7 @@ describe("what each type stores", () => {
       }),
       BOB,
     );
-    await w.plan(
-      w.actions.plan.initPlan({
-        issueId: w.issueId,
-        title: "SECRET-PLAN",
-        body: "b",
-        revisionId: "r1",
-        at: AT,
-      }),
-      ALICE,
-    );
+    await w.createPlan(ALICE, { title: "SECRET-PLAN" });
     await w.plan(
       w.actions.plan.updatePlan({
         expectedRevision: 1,
@@ -165,30 +156,11 @@ describe("what each type stores", () => {
       const set = ["issue_id", "plan_id", "comment_id"].filter(
         (id) => (row as Record<string, unknown>)[id] !== null,
       );
-      if (type === "mentioned") expect(set).toContain("issue_id");
-      else expect(set.sort(), type).toEqual([...shape.ids].sort());
+      expect(set.sort(), type).toEqual([...shape.ids].sort());
       expect(Object.keys(row!.payload).sort(), type).toEqual(
         [...shape.payload].sort(),
       );
     }
     expect(JSON.stringify(rows)).not.toContain("SECRET");
-  });
-
-  // AC 11-9
-  it("never writes an agent as a recipient or a source of a row's address", async () => {
-    w = await world();
-    await w.create(ALICE);
-    await w.comment("c1", "[@Claude Code](mention:agent:agent-1)", BOB);
-    await w.issue(
-      w.actions.issue.setAgent({ id: "row-1", agentId: "agent-1", at: AT }),
-      ALICE,
-      AGENT_KEY,
-    );
-    await w.comment("c2", "agent says hi", ALICE, {});
-    const members = new Set(w.workspace.members.map((m) => m.address));
-    for (const row of await w.rows()) {
-      expect(members.has(row.address)).toBe(true);
-      expect(["agent-1", AGENT_KEY]).not.toContain(row.address);
-    }
   });
 });

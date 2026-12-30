@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GrantableWorkspace, GrantState } from "./api.js";
 import { accessSummary, inOrder } from "./grants.js";
+import { grant } from "./testing/grant.js";
 
 const workspace = (
   id: string,
@@ -21,20 +22,6 @@ const WORKSPACES = [
   workspace("Beta"),
   workspace("Gamma"),
 ];
-
-const grant = (
-  workspaceId: string,
-  overrides: Partial<GrantState> = {},
-): GrantState => ({
-  workspaceId,
-  access: "issues",
-  mayPostToGitHub: false,
-  defaultProjectId: null,
-  projectIds: null,
-  revokedAt: null,
-  lastUsedAt: null,
-  ...overrides,
-});
 
 const VIEW = { access: "read-only" } as const;
 const POSTS = { mayPostToGitHub: true };

@@ -46,16 +46,13 @@ import {
   type IssueDocument,
 } from "../../lib/workspace.js";
 import { useProject, useWorkspace } from "../../lib/workspace-context.js";
-import { t, type MessageKey } from "../../strings/index.js";
+import { t } from "../../strings/index.js";
 import { SettingsGroup, SettingsPage, useSaveState } from "./layout.js";
 
-export const CATEGORY_LABEL: Record<StatusCategory, MessageKey> = {
-  BACKLOG: "status.category.backlog",
-  UNSTARTED: "status.category.unstarted",
-  STARTED: "status.category.started",
-  COMPLETED: "status.category.completed",
-  CANCELED: "status.category.canceled",
-};
+type StatusPatch = Omit<
+  Parameters<typeof Project.actions.updateStatus>[0],
+  "id" | "at"
+>;
 
 export function ProjectStatusesRoute() {
   const project = useProject();
@@ -93,13 +90,8 @@ export function ProjectStatuses(props: {
   const canEdit = atLeast(props.role, "admin");
   const run = (action: ProjectAction) =>
     void save(() => dispatchAsync(props.dispatch, action));
-  const update = (
-    id: string,
-    patch: Omit<
-      Parameters<typeof Project.actions.updateStatus>[0],
-      "id" | "at"
-    >,
-  ) => run(Project.actions.updateStatus({ id, ...patch, at: at() }));
+  const update = (id: string, patch: StatusPatch) =>
+    run(Project.actions.updateStatus({ id, ...patch, at: at() }));
   return (
     <SettingsPage
       title={t("settings.statuses")}
@@ -164,13 +156,7 @@ function CategorySection(props: {
   category: StatusCategory;
   statuses: Status[];
   canEdit: boolean;
-  onUpdate: (
-    id: string,
-    patch: Omit<
-      Parameters<typeof Project.actions.updateStatus>[0],
-      "id" | "at"
-    >,
-  ) => void;
+  onUpdate: (id: string, patch: StatusPatch) => void;
   onReorder: (ids: string[]) => void;
   onAdd: (name: string, color: string) => void;
   onDelete: (status: Status) => void;
@@ -193,14 +179,14 @@ function CategorySection(props: {
   };
   return (
     <SettingsGroup
-      title={t(CATEGORY_LABEL[props.category])}
+      title={t(`status.category.${props.category}`)}
       action={
         props.canEdit && (
           <Button
             variant="ghost"
             size="sm"
             aria-label={t("settings.project.statuses.add", {
-              category: t(CATEGORY_LABEL[props.category]),
+              category: t(`status.category.${props.category}`),
             })}
             onClick={() => setAdding(true)}
           >
@@ -216,7 +202,7 @@ function CategorySection(props: {
         onValueChange={(id) => props.onUpdate(id, { isDefault: true })}
         className="gap-0"
         aria-label={t("settings.project.statuses.defaultOf", {
-          category: t(CATEGORY_LABEL[props.category]),
+          category: t(`status.category.${props.category}`),
         })}
       >
         {props.statuses.map((status, index) => (
@@ -340,7 +326,7 @@ function CategorySection(props: {
                               props.onUpdate(status.id, { category })
                             }
                           >
-                            {t(CATEGORY_LABEL[category])}
+                            {t(`status.category.${category}`)}
                           </DropdownMenuItem>
                         ),
                       )}

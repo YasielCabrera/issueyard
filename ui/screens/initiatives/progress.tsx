@@ -6,22 +6,16 @@ import { cn } from "../../lib/utils.js";
 import { formatRelative, t } from "../../strings/index.js";
 import { BurnupChart } from "../dashboards/burnup-chart.js";
 import type { ViewsWorkspace } from "../views/model/workspace.js";
-import { memberName } from "../views/model/workspace.js";
+import { memberNameOf } from "../views/model/workspace.js";
 import {
   useInitiativeRead,
   useInitiativesApi,
-  type Health,
   type InitiativeDetailData,
   type InitiativeRow,
   type Progress,
 } from "./api.js";
-import { progressPercent, progressShare } from "./model.js";
-
-const METER: Record<Health, string> = {
-  ON_TRACK: "bg-health-on-track",
-  AT_RISK: "bg-health-at-risk",
-  OFF_TRACK: "bg-health-off-track",
-};
+import { HEALTH_COLOR } from "./health-badge.js";
+import { progressPercent } from "./model.js";
 
 const ACTIVITY = 20;
 
@@ -170,11 +164,7 @@ export function InitiativeProgress(props: {
             {feed.data.slice(0, ACTIVITY).map((item) => {
               const address = item.actor.address ?? "";
               const who =
-                item.actor.label ??
-                memberName(
-                  data.members.find((m) => m.address === address.toLowerCase()),
-                  address,
-                );
+                item.actor.label ?? memberNameOf(data.members, address);
               return (
                 <li key={item.id} className="flex items-baseline gap-2">
                   <span className="font-medium">{who}</span>
@@ -208,7 +198,7 @@ export function InitiativeProgress(props: {
 function TimelineMeter(props: { row: InitiativeRow }) {
   const { row } = props;
   const elapsed = Math.round((row.elapsed ?? 0) * 100);
-  const done = Math.round(progressShare(row.progress) * 100);
+  const done = progressPercent(row.progress);
   return (
     <div className="flex flex-col gap-1.5" data-meter>
       <div
@@ -220,7 +210,7 @@ function TimelineMeter(props: { row: InitiativeRow }) {
           data-meter-fill
           className={cn(
             "h-full",
-            row.health ? METER[row.health] : "bg-foreground/50",
+            row.health ? HEALTH_COLOR[row.health] : "bg-foreground/50",
           )}
           style={{ width: `${done}%` }}
         />

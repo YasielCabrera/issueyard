@@ -5,7 +5,7 @@ import { Project } from "document-models/project";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { ProjectDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { apply, project, issue, workspace } from "../testing/documents.js";
+import { apply, project, issue, workspace, AT } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type { WorkspaceData } from "../../lib/workspace.js";
@@ -13,18 +13,10 @@ import { CyclesApiProvider } from "./api.js";
 import { FakeCyclesApi } from "./testing/fake-cycles-api.js";
 import { IssueCycleHistory } from "./issue-cycle.js";
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-
-const AT = "2026-12-01T10:00:00.000Z";
 
 function withCycles(
   cyclesOn: boolean,
@@ -171,7 +163,6 @@ describe("the issue's Cycle property", { timeout: 30_000 }, () => {
         [],
       );
       api.history.set("t1", {
-        stretches: [],
         cycleIds: ["old", "now"],
         carriedOver: 1,
       });

@@ -15,7 +15,7 @@
 // - Replica: a Switchboard that replicates a workspace forwards the routes to
 //   its owner (attachment-proxy.js), inside these checks.
 
-import { proxied, replicaOwners } from "./attachment-proxy.js";
+import { proxied, replicaOwners, sendJson } from "./attachment-proxy.js";
 
 const MiB = 1024 * 1024;
 
@@ -84,13 +84,6 @@ export function servingHeaders(sniffed, disposition) {
  * @typedef {import("node:http").ServerResponse} Res
  * @typedef {(req: Req, res: Res, body?: unknown) => void | Promise<void>} NodeHandler
  */
-
-/** @param {Res} res @param {number} status @param {object} body */
-function sendJson(res, status, body) {
-  res.statusCode = status;
-  res.setHeader("Content-Type", "application/json");
-  res.end(JSON.stringify(body));
-}
 
 /** @param {NodeHandler} handler @returns {NodeHandler} */
 function guardReservation(handler) {

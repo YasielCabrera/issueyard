@@ -259,16 +259,8 @@ async function writeEdited(db: IndexDb, base: Base, event: ActivityEntry) {
     .where("plan_id", "=", base.planId)
     .where("type", "=", "plan_edited")
     .where("actor_kind", "=", base.actor.kind)
-    .where((eb) =>
-      base.actor.address === null
-        ? eb("actor_address", "is", null)
-        : eb("actor_address", "=", base.actor.address),
-    )
-    .where((eb) =>
-      base.actor.agentId === null
-        ? eb("agent_id", "is", null)
-        : eb("agent_id", "=", base.actor.agentId),
-    )
+    .where("actor_address", "is not distinct from", base.actor.address)
+    .where("agent_id", "is not distinct from", base.actor.agentId)
     .where("at", ">=", new Date(base.at.getTime() - PLAN_EDIT_WINDOW_MS))
     .where("at", "<=", base.at)
     .orderBy("at", "desc")

@@ -9,8 +9,6 @@ import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { MoveWorkspaceEntry } from "./move-workspace-section.js";
 import { moveOffered } from "./move-workspace-steps.js";
 
-afterEach(cleanup);
-
 const LOCAL = "http://127.0.0.1:7879";
 const HOME = "https://home.test";
 const facts = {

@@ -11,6 +11,7 @@ import type { Project } from "../../document-models/project/index.js";
 import type { Issue } from "../../document-models/issue/index.js";
 import type { Workspace } from "../../document-models/workspace/index.js";
 import type { DB as IndexDB } from "../issue-index/index.js";
+import { DOCUMENT_TYPES } from "../shared/index.js";
 import { toolError, type ToolError } from "./errors.js";
 import { EXT_PREFIX, issueOfRef } from "./external-refs.js";
 import type { DB as GatewayDB } from "./schema.js";
@@ -43,15 +44,10 @@ type Stored = {
   state: { global: unknown };
 };
 
-/** One stored global operation, as the commit step reads it. */
+/** One stored global operation, as the failed writes of a plan read it. */
 export type StoredOperation = {
-  index: number;
-  id: string;
-  actionId: string;
-  type: string;
   error: string | null;
-  signer: { address: string; appKey: string } | null;
-  input: unknown;
+  appKey: string | undefined;
   timestampUtcMs: string;
 };
 
@@ -84,13 +80,6 @@ export type ReadApi = {
 
 export type Indexes = Pick<Kysely<IndexDB>, "selectFrom">;
 
-export const TYPES = {
-  workspace: "issueyard/workspace",
-  project: "issueyard/project",
-  issue: "issueyard/issue",
-  plan: "issueyard/plan",
-} as const;
-
 async function stateOf<T>(
   read: Pick<ReadApi, "get">,
   id: string,
@@ -110,7 +99,7 @@ export async function loadWorkspace(
   const state = await stateOf<WorkspaceState>(
     read,
     workspaceId,
-    TYPES.workspace,
+    DOCUMENT_TYPES.workspace,
   );
   if (!state?.slug) return undefined;
   const row = await index
@@ -126,7 +115,11 @@ export async function loadProject(
   read: ReadApi,
   projectId: string,
 ): Promise<ProjectRecord | undefined> {
-  const state = await stateOf<ProjectState>(read, projectId, TYPES.project);
+  const state = await stateOf<ProjectState>(
+    read,
+    projectId,
+    DOCUMENT_TYPES.project,
+  );
   return state?.key ? { ...state, id: projectId } : undefined;
 }
 
@@ -134,7 +127,7 @@ export async function loadIssue(
   read: Pick<ReadApi, "get">,
   id: string,
 ): Promise<IssueRecord | undefined> {
-  const state = await stateOf<IssueState>(read, id, TYPES.issue);
+  const state = await stateOf<IssueState>(read, id, DOCUMENT_TYPES.issue);
   return state?.projectId ? { id, state } : undefined;
 }
 
@@ -142,7 +135,7 @@ export async function loadPlan(
   read: ReadApi,
   id: string,
 ): Promise<PlanRecord | undefined> {
-  const state = await stateOf<PlanState>(read, id, TYPES.plan);
+  const state = await stateOf<PlanState>(read, id, DOCUMENT_TYPES.plan);
   return state?.issueId ? { id, state } : undefined;
 }
 

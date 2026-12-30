@@ -39,10 +39,26 @@ afterEach(() => {
   vi.mocked(toast).mockClear();
 });
 
-const rolesOf =
-  (map: Record<string, "owner" | "admin" | "member" | "guest">) =>
-  (address: string) =>
-    map[address] ?? null;
+type Roles = Record<string, "owner" | "admin" | "member" | "guest">;
+
+const rolesOf = (map: Roles) => (address: string) => map[address] ?? null;
+
+/** Shows the members of `ws` to `me`. */
+const showMembers = (
+  ws: WorkspaceDocument,
+  api: FakeIndexApi,
+  roles: Roles,
+  me = ALICE,
+) =>
+  render(
+    <WorkspaceMembers
+      workspace={ws}
+      roleFor={rolesOf(roles)}
+      role={roles[me]}
+      me={me}
+      api={api}
+    />,
+  );
 
 function trusted(api: FakeIndexApi, on: boolean) {
   api.serverInfo = () =>
@@ -80,15 +96,7 @@ describe("Workspace → Members roles", () => {
   it("changes a role through setRole, and offers Owner to an owner only", async () => {
     const api = new FakeIndexApi();
     const ws = team();
-    render(
-      <WorkspaceMembers
-        workspace={ws}
-        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "member" })}
-        role="owner"
-        me={ALICE}
-        api={api}
-      />,
-    );
+    showMembers(ws, api, { [ALICE]: "owner", [BOB]: "member" });
     expect(optionsOf("bob")).toEqual([
       t("role.owner"),
       t("role.admin"),
@@ -109,40 +117,22 @@ describe("Workspace → Members roles", () => {
     );
     cleanup();
 
-    render(
-      <WorkspaceMembers
-        workspace={ws}
-        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "admin" })}
-        role="admin"
-        me={BOB}
-        api={api}
-      />,
-    );
+    showMembers(ws, api, { [ALICE]: "owner", [BOB]: "admin" }, BOB);
     expect(optionsOf("alice")).toEqual([t("role.owner")]);
     expect(
       screen
         .getByLabelText(t("members.roleOf", { name: "alice" }))
         .hasAttribute("disabled"),
     ).toBe(true);
-    expect(
-      screen.queryByRole("button", { name: `${t("members.remove")} alice` }),
-    ).toBeNull();
     expect(optionsOf("bob")).not.toContain(t("role.owner"));
+    expect(await openMore("alice")).toEqual([t("members.copyAddress")]);
   });
 
   it("shows a refused role change, and is read-only for a member", async () => {
     const api = new FakeIndexApi();
     api.failNext("setRole", "LAST_OWNER");
     const ws = team();
-    const { unmount } = render(
-      <WorkspaceMembers
-        workspace={ws}
-        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "member" })}
-        role="owner"
-        me={ALICE}
-        api={api}
-      />,
-    );
+    showMembers(ws, api, { [ALICE]: "owner", [BOB]: "member" });
     fireEvent.change(
       screen.getByLabelText(t("members.roleOf", { name: "alice" })),
       { target: { value: "admin" } },
@@ -150,21 +140,12 @@ describe("Workspace → Members roles", () => {
     expect((await screen.findByRole("alert")).textContent).toContain(
       errorSentence("LAST_OWNER"),
     );
-    unmount();
+    cleanup();
 
-    render(
-      <WorkspaceMembers
-        workspace={ws}
-        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "member" })}
-        role="member"
-        me={BOB}
-        api={api}
-      />,
-    );
+    showMembers(ws, api, { [ALICE]: "owner", [BOB]: "member" }, BOB);
     expect(
       screen.queryByLabelText(t("members.roleOf", { name: "bob" })),
     ).toBeNull();
-    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
     expect(
       screen.queryByRole("button", {
         name: t("members.more", { name: "bob" }),
@@ -175,15 +156,7 @@ describe("Workspace → Members roles", () => {
   it("removes a member after confirmation and shows the owner's refusal", async () => {
     const api = new FakeIndexApi();
     const ws = team();
-    render(
-      <WorkspaceMembers
-        workspace={ws}
-        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "member" })}
-        role="owner"
-        me={ALICE}
-        api={api}
-      />,
-    );
+    showMembers(ws, api, { [ALICE]: "owner", [BOB]: "member" });
     await openMore("bob");
     await userEvent.click(
       screen.getByRole("menuitem", { name: t("members.removeFromWorkspace") }),
@@ -212,30 +185,14 @@ describe("Workspace → Members roles", () => {
   it("locks the only owner's role and offers no Remove for them, until a second owner exists", async () => {
     const api = new FakeIndexApi();
     const ws = team();
-    render(
-      <WorkspaceMembers
-        workspace={ws}
-        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "member" })}
-        role="owner"
-        me={ALICE}
-        api={api}
-      />,
-    );
+    showMembers(ws, api, { [ALICE]: "owner", [BOB]: "member" });
     const alice = screen.getByLabelText(t("members.roleOf", { name: "alice" }));
     expect(alice).toHaveProperty("disabled", true);
     expect(alice.getAttribute("title")).toBe(t("members.lastOwner"));
     expect(await openMore("alice")).toEqual([t("members.copyAddress")]);
     cleanup();
 
-    render(
-      <WorkspaceMembers
-        workspace={ws}
-        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "owner" })}
-        role="owner"
-        me={ALICE}
-        api={api}
-      />,
-    );
+    showMembers(ws, api, { [ALICE]: "owner", [BOB]: "owner" });
     expect(
       screen.getByLabelText(t("members.roleOf", { name: "alice" })),
     ).toHaveProperty("disabled", false);
@@ -246,26 +203,16 @@ describe("Workspace → Members roles", () => {
   });
 
   it("shows no address in a row, copies it from More, and marks a member with no name", async () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue(undefined);
     const ws = workspace({
       members: [
         { address: ALICE, handle: "alice", displayName: "Alice Liddell" },
         { address: BOB, handle: BOB.slice(2, 8) },
       ],
     });
-    render(
-      <WorkspaceMembers
-        workspace={ws}
-        roleFor={rolesOf({ [ALICE]: "owner", [BOB]: "member" })}
-        role="owner"
-        me={ALICE}
-        api={new FakeIndexApi()}
-      />,
-    );
+    showMembers(ws, new FakeIndexApi(), { [ALICE]: "owner", [BOB]: "member" });
     const rows = screen.getAllByRole("listitem");
     expect(rows[0].textContent).toContain("Alice Liddell");
     expect(rows[0].textContent).toContain("@alice");

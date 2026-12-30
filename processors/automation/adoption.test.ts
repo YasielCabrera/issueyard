@@ -4,24 +4,21 @@
 // the service is told it is a version this release knows. The bot's actions
 // run through Powerhouse's own auth reducer, so the test reads the policy
 // the issue ends with, not only what the bot sent.
-import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import {
   applyAuthAction,
-  type Action,
   type PHAuthState,
   type PHDocument,
 } from "document-model";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { Issue } from "../../document-models/issue/index.js";
 import { issuePolicy } from "../../document-models/issue/policy.js";
 import type { Grant, RosterIds } from "../../document-models/shared/policy.js";
+import { automationService } from "../../tests/harness/operations/automation-world.js";
 import { ROSTERS } from "../../tests/harness/operations/documents.js";
 import {
   ALICE,
   ALICE_KEY,
   BOT_ADDRESS,
-  BOT_KEY,
   fixture,
 } from "../../tests/harness/operations/fixtures.js";
 import {
@@ -30,8 +27,6 @@ import {
   onTemplate,
   type TemplateVersions,
 } from "../shared/index.js";
-import { up } from "./processor.js";
-import { AutomationService, type AutomationDB } from "./service.js";
 
 /**
  * The issue template as version 0 had it. It differs from version 1 in its
@@ -124,58 +119,6 @@ const KNOWN: TemplateVersions = new Map([
   ...TEMPLATE_VERSIONS,
 ]);
 
-let db: IRelationalDb | undefined;
-
-afterEach(async () => {
-  await db?.destroy();
-  db = undefined;
-});
-
-async function setup() {
-  const sent: Action[] = [];
-  db ??= createTestRelationalDb();
-  const store = await db.createNamespace<AutomationDB>("Automation");
-  await up(store);
-  const service = new AutomationService(
-    store,
-    {
-      execute: (_documentId: string, _branch: string, actions: Action[]) => {
-        sent.push(...actions);
-        return Promise.resolve();
-      },
-    },
-    {
-      hostKey: BOT_KEY,
-      workspaceOfProject: () => Promise.resolve("w1"),
-      info: () =>
-        Promise.resolve({
-          bot: { current: BOT_KEY, former: [] },
-          botAddresses: [BOT_ADDRESS.toLowerCase()],
-          rosters: ROSTERS,
-          agentKeys: [],
-        }),
-    },
-    {
-      issuesInStatus: () => Promise.resolve([]),
-      issuesWithLabel: () => Promise.resolve([]),
-      relationsTo: () => Promise.resolve([]),
-      childrenOf: () => Promise.resolve([]),
-      archiveCandidates: () => Promise.resolve([]),
-      issuesInCycle: () => Promise.resolve([]),
-      issuesInInitiative: () => Promise.resolve([]),
-    },
-    {
-      project: () => Promise.resolve(undefined),
-      parentOf: () => Promise.resolve(undefined),
-      lastParentChange: () => Promise.resolve(undefined),
-      agentWasSet: () => Promise.resolve(false),
-    },
-    undefined,
-    KNOWN,
-  );
-  return { sent, service, store };
-}
-
 /** An issue document as its creating client stores it, born with `policy`. */
 function bornWith(policy: { version: number; grants: Grant[] }) {
   const document = Issue.utils.createDocument() as unknown as PHDocument;
@@ -222,7 +165,9 @@ describe("adopting an issue of an earlier template version", () => {
       onTemplate(DOCUMENT_TYPES.issue, v0, ROSTERS, [BOT_ADDRESS], KNOWN),
     ).toBe(true);
 
-    const { sent, service, store } = await setup();
+    const { sent, service, store } = await automationService({
+      templates: KNOWN,
+    });
     let issue = bornWith(v0);
     const created = operation(issue, 0);
     await service.onOperations([created, created]);
@@ -251,7 +196,7 @@ describe("adopting an issue of an earlier template version", () => {
 
   it("brings an issue adopted at version 0 to version 1 without adopting it again", async () => {
     const v0 = issuePolicyV0(ROSTERS, BOT_ADDRESS);
-    const { sent, service } = await setup();
+    const { sent, service } = await automationService({ templates: KNOWN });
     let issue = bornWith(v0);
     // An earlier release adopted it: its auth scope has operations already.
     const later = operation(issue, 6);

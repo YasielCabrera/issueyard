@@ -10,6 +10,7 @@ import { Project } from "../../../document-models/project/index.js";
 import { projectPolicy } from "../../../document-models/project/policy.js";
 import { STATUSES } from "../operations/documents.js";
 import type { TestIdentity } from "../renown/index.js";
+import { storeDocument } from "../store-document.js";
 import type { Tracker, TrackerWorkspace } from "../tracker/index.js";
 
 export type RestrictedProject = { driveId: string; projectId: string };
@@ -25,7 +26,6 @@ export function permissionTables(tracker: Tracker): DocumentPermissionService {
 export async function restrictedProject(
   tracker: Tracker,
   workspace: TrackerWorkspace,
-  key = "SEC",
 ): Promise<RestrictedProject> {
   const client = tracker.switchboard.client;
   const drive = await client.write.drives.create({
@@ -36,40 +36,38 @@ export async function restrictedProject(
   const driveId = drive.documentId;
   await permissionTables(tracker).setDocumentProtection(driveId, true);
   const policy = projectPolicy(workspace.rosters, workspace.botAddress);
-  const project = await client.read.newDocument("issueyard/project", {
-    initialState: { auth: policy },
-  });
-  (project.state as { auth?: unknown }).auth = policy;
-  const added = await client.write.drives.addFile(driveId, project);
-  await added.readable;
-  const projectId = added.documentId;
   const statuses = STATUSES.map((status) => ({ ...status, id: generateId() }));
-  const job = await client.write.execute(projectId, "main", [
-    Project.actions.initProject({
-      workspaceId: workspace.workspaceId,
-      key,
-      name: key,
-      restricted: true,
-      rosterId: null,
-      statuses,
-      features: {
-        cycles: false,
-        initiatives: true,
-        estimates: false,
-        subIssues: true,
-      },
-      automation: {
-        agentStartedStatusId: null,
-        prOpenedStatusId: null,
-        prMergedStatusId: null,
-        autoArchive: { completedDays: 28, canceledDays: 7 },
-        completeParentWhenChildrenDone: false,
-        closeChildrenWhenParentCloses: false,
-      },
-      at: new Date().toISOString(),
-    } as never),
-  ]);
-  await job.readable;
+  const projectId = await storeDocument(
+    client,
+    driveId,
+    "issueyard/project",
+    policy,
+    [
+      Project.actions.initProject({
+        workspaceId: workspace.workspaceId,
+        key: "SEC",
+        name: "SEC",
+        restricted: true,
+        rosterId: null,
+        statuses,
+        features: {
+          cycles: false,
+          initiatives: true,
+          estimates: false,
+          subIssues: true,
+        },
+        automation: {
+          agentStartedStatusId: null,
+          prOpenedStatusId: null,
+          prMergedStatusId: null,
+          autoArchive: { completedDays: 28, canceledDays: 7 },
+          completeParentWhenChildrenDone: false,
+          closeChildrenWhenParentCloses: false,
+        },
+        at: new Date().toISOString(),
+      } as never),
+    ],
+  );
   return { driveId, projectId };
 }
 
@@ -99,16 +97,5 @@ export function grantRestricted(
     member.address.toLowerCase(),
     "WRITE",
     workspace.botAddress.toLowerCase(),
-  );
-}
-
-export function revokeRestricted(
-  tracker: Tracker,
-  restricted: RestrictedProject,
-  member: TestIdentity,
-): Promise<unknown> {
-  return permissionTables(tracker).revokePermission(
-    restricted.driveId,
-    member.address.toLowerCase(),
   );
 }

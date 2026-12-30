@@ -6,7 +6,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.js";
 import {
-  REPO_ROOT,
+  HOSTED_AUTH,
+  PROJECT_PACKAGE,
   startTestSwitchboard,
   type TestSwitchboard,
 } from "../harness/switchboard/index.js";
@@ -30,23 +31,8 @@ beforeAll(async () => {
   desktop = await startTestSwitchboard({
     renown,
     signInAs: "alice",
-    auth: {
-      enabled: true,
-      resolveIdentity: true,
-      requireAuthenticatedCaller: true,
-      requireAuthenticatedCallerExemptPaths: [
-        "/health",
-        "/ready",
-        "/graphql/issueyard-public",
-      ],
-      documentPermissions: { enabled: true },
-      defaultProtection: false,
-    },
-    package: {
-      documentModels: `${REPO_ROOT}/document-models/index.ts`,
-      processors: `${REPO_ROOT}/processors/index.ts`,
-      subgraphs: `${REPO_ROOT}/subgraphs/index.ts`,
-    },
+    auth: HOSTED_AUTH,
+    package: PROJECT_PACKAGE,
   });
   alice = await renown.identity("alice", "user");
   bob = await renown.identity("bob", "user");

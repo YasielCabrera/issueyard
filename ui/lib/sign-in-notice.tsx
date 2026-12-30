@@ -2,6 +2,7 @@ import { userKey } from "./browser-profile.js";
 import { useUser } from "@powerhousedao/reactor-browser";
 import { createContext, use, useState, type ReactNode } from "react";
 import { signInWithRenown } from "./sign-in.js";
+import { readStored, writeStored } from "./storage.js";
 import { useSignInRefused } from "./sign-in-refusal.js";
 import { useCredentialRenewal } from "./use-credential-renewal.js";
 
@@ -28,21 +29,15 @@ const SignInNoticeContext = createContext<SignInNoticeValue | undefined>(
 
 const DISMISSED_KEY = "issueyard:sign-in-notice-dismissed";
 
-function readDismissed(): string | undefined {
-  try {
-    return localStorage.getItem(userKey(DISMISSED_KEY)) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Watches the signed-in user's credential for the banner and the account menu. */
 export function SignInNoticeProvider(props: { children: ReactNode }) {
   const status = useCredentialRenewal();
   const refused = useSignInRefused();
   const expiresAt = useUser()?.credential?.expirationDate;
   // Both name the credential by its expiry, so a new one starts afresh.
-  const [dismissedExpiry, setDismissedExpiry] = useState(readDismissed);
+  const [dismissedExpiry, setDismissedExpiry] = useState(() =>
+    readStored(userKey(DISMISSED_KEY)),
+  );
   const [keptExpiry, setKeptExpiry] = useState<string>();
 
   let notice: SignInNotice | undefined;
@@ -60,11 +55,8 @@ export function SignInNoticeProvider(props: { children: ReactNode }) {
   const dismiss = () => {
     if (!expiresAt) return;
     setDismissedExpiry(expiresAt);
-    try {
-      localStorage.setItem(userKey(DISMISSED_KEY), expiresAt);
-    } catch {
-      // Without storage the banner comes back at the next start.
-    }
+    // Without storage the banner comes back at the next start.
+    writeStored(userKey(DISMISSED_KEY), expiresAt);
   };
   const signInAgain = () => {
     void signInWithRenown().then((outcome) => {

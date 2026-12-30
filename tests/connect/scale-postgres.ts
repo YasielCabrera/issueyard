@@ -58,8 +58,7 @@ export function scalePostgres(bin: string) {
       "start",
     );
     started = true;
-    for (const db of databases)
-      call("createdb", "-h", dir, "-p", port, "-U", "test", db);
+    for (const db of databases) call("createdb", db);
     return {
       urls: { reactor: url("reactor"), readModel: url("readmodel") },
       verify() {
@@ -69,12 +68,6 @@ export function scalePostgres(bin: string) {
             "-XAt",
             "-v",
             "ON_ERROR_STOP=1",
-            "-h",
-            dir,
-            "-p",
-            port,
-            "-U",
-            "test",
             "-d",
             db,
             "-c",

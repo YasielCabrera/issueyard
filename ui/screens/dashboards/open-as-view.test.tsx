@@ -1,15 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { readLocal, writeLocal } from "../../lib/local-store.js";
 import { renderDashboards } from "../../../tests/harness/dashboards/harness.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
@@ -27,7 +19,6 @@ vi.mock("@powerhousedao/reactor-browser", async (original) =>
 
 beforeAll(() => stubLayout());
 beforeEach(() => resetReactor());
-afterEach(cleanup);
 
 const OVERLAY = "view-overlay:fixed:workspace-1:workspace:all";
 
@@ -64,7 +55,6 @@ describe("Open as view", () => {
       );
     expect(counted).toContainEqual(overlay!.filters);
     expect(view.written).toEqual([]);
-    const written = view.written.length;
     cleanup();
 
     const index = new FakeIndexApi();
@@ -100,7 +90,6 @@ describe("Open as view", () => {
         ),
       ),
     ).toBe(true);
-    expect(written).toBe(0);
   }, 90_000);
 
   it("keeps the All tab's display and layout when it replaces the filters", async () => {

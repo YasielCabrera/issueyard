@@ -14,7 +14,11 @@ import {
 import { filesOfType, useDocuments } from "../lib/workspace.js";
 import { useWorkspaceFiles } from "../lib/workspace-shell.js";
 import { useAllDashboards } from "../screens/dashboards/documents.js";
-import { useFavoriteViews } from "../screens/views/data/saved-views.js";
+import { INITIATIVE_TYPE } from "../screens/initiatives/documents.js";
+import {
+  useFavoriteViews,
+  type Favorite,
+} from "../screens/views/data/saved-views.js";
 import { useViewsWorkspace } from "../screens/views/data/use-workspace.js";
 import { ViewIconGlyph } from "../screens/views/view-tabs.js";
 
@@ -22,20 +26,11 @@ export type FavoritesScope =
   | { kind: "WORKSPACE" }
   | { kind: "PROJECT"; projectId: string; projectKey: string };
 
-const INITIATIVE_TYPE = "issueyard/initiative";
-
 type Item = {
   id: string;
-  position: number;
   name: string;
   href: string;
   icon: ReactNode;
-};
-
-type StoredFavorite = {
-  id: string;
-  kind: "view" | "dashboard" | "initiative";
-  position: number;
 };
 
 function useInitiativeNames(): Map<string, string> {
@@ -71,11 +66,11 @@ export function SidebarFavorites(props: {
   const initiatives = useInitiativeNames();
   const { pathname } = useLocation();
   const at = (path: string) => pathname.toLowerCase() === path.toLowerCase();
-  const stored: StoredFavorite[] =
+  const stored: Favorite[] =
     account.status === "ready" && data
       ? ((
           account.preferences.favorites as
-            | Record<string, StoredFavorite[]>
+            | Record<string, Favorite[]>
             | undefined
         )?.[data.workspaceId] ?? [])
       : [];
@@ -94,7 +89,6 @@ export function SidebarFavorites(props: {
         return [
           {
             id: view.id,
-            position: favorite.position,
             name: view.name,
             href: projectKey
               ? `/${slug}/${projectKey}/view/${view.id}`
@@ -113,7 +107,6 @@ export function SidebarFavorites(props: {
         return [
           {
             id: dashboard.id,
-            position: favorite.position,
             name: dashboard.name,
             href: projectKey
               ? `/${slug}/${projectKey}/dashboards/${dashboard.id}`
@@ -127,7 +120,6 @@ export function SidebarFavorites(props: {
       return [
         {
           id: favorite.id,
-          position: favorite.position,
           name: title,
           href: `/${slug}/initiatives/${favorite.id}`,
           icon: <Target />,
@@ -135,34 +127,25 @@ export function SidebarFavorites(props: {
       ];
     });
 
-  const link = (item: Item, children: ReactNode) => (
-    <Link to={item.href}>{children}</Link>
-  );
-  return items.map((item) =>
-    scope.kind === "WORKSPACE" ? (
+  return items.map((item) => {
+    const link = (
+      <Link to={item.href}>
+        {item.icon}
+        <span>{item.name}</span>
+      </Link>
+    );
+    return scope.kind === "WORKSPACE" ? (
       <SidebarMenuItem key={item.id}>
         <SidebarMenuButton asChild isActive={at(item.href)} className="ps-6">
-          {link(
-            item,
-            <>
-              {item.icon}
-              <span>{item.name}</span>
-            </>,
-          )}
+          {link}
         </SidebarMenuButton>
       </SidebarMenuItem>
     ) : (
       <SidebarMenuSubItem key={item.id}>
         <SidebarMenuSubButton asChild isActive={at(item.href)}>
-          {link(
-            item,
-            <>
-              {item.icon}
-              <span>{item.name}</span>
-            </>,
-          )}
+          {link}
         </SidebarMenuSubButton>
       </SidebarMenuSubItem>
-    ),
-  );
+    );
+  });
 }

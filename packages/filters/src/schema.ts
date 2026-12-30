@@ -64,14 +64,6 @@ export const FIELDS = {
 export type FilterField = keyof typeof FIELDS;
 export type KindOf<F extends FilterField> = (typeof FIELDS)[F]["kind"];
 
-/** Fields whose issue can hold several values; "has" means at least one. */
-export const MULTI_VALUED: readonly FilterField[] = [
-  "assignee",
-  "labels",
-  "link",
-  "prState",
-];
-
 type StatusCategory =
   | "BACKLOG"
   | "UNSTARTED"

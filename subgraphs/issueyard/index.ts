@@ -20,6 +20,8 @@ import {
 } from "../../processors/issue-index/index.js";
 import {
   assertMinimumClientVersion,
+  everyPage,
+  globalOperations,
   minimumClientVersion,
   onRosterOperation,
 } from "../../processors/shared/index.js";
@@ -28,7 +30,6 @@ import { DriveIcons } from "./drive-icon.js";
 import * as admin from "./admin.js";
 import {
   verifiedWorkspace,
-  readRosterOperations,
   RosterSync,
   type OwnedWorkspace,
 } from "./roster-sync.js";
@@ -43,6 +44,7 @@ import { createAccountEntry, sharingEntries } from "./sharing-entries.js";
 import { restoreReplicas, stopReplicas } from "./replicas.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
 import { noteGitHubActivity } from "../../processors/github-sync/index.js";
+import { oncePerConnection, type Control } from "./once-per-connection.js";
 import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 import { handleClaim, installDir } from "./bootstrap-claim.js";
@@ -72,7 +74,6 @@ import {
   GitHubConnectionInfo,
   IndexStatus,
   PlanRevisionPage,
-  PlanRow,
   RefResult,
   RelationRow,
   RepoConflictCount,
@@ -138,9 +139,6 @@ export function serverInfo(trustedTeamMode = false, database?: object) {
 
 /** Connections with an `indexChanges` subscription open. */
 const openChanges = new WeakSet<object>();
-
-/** Shared by an `indexChanges` iterator and its loop, so return() can stop the loop. */
-type Control = { stopped: boolean; owned: boolean; wake?: () => void };
 
 let rosterSync:
   | { job: RosterSync; tables: unknown; unsubscribe: () => void }
@@ -480,20 +478,6 @@ export class IssueyardSubgraph extends Subgraph {
           return true;
         },
       }),
-      schema.query("issuePlans", {
-        args: {
-          workspaceId,
-          issueId: ph.PHID(required),
-          includeArchived: ph.Boolean({ required: true, defaultValue: false }),
-        },
-        type: ph.list(ph.ref(PlanRow, required), required),
-        resolve: async ({ args, request, subgraph }) =>
-          plans.issuePlans(
-            subgraph.index(),
-            await subgraph.scope(request, args.workspaceId),
-            args,
-          ) as never,
-      }),
       schema.query("planRevisions", {
         args: {
           workspaceId,
@@ -550,11 +534,10 @@ export class IssueyardSubgraph extends Subgraph {
         args: { input: ph.ref(ApproveAgentInput, required) },
         type: ph.list(ph.ref(AgentInfo, required), required),
         resolve: async ({ args, request, subgraph }) => {
-          const context = subgraph.adminContext(request);
           const agents = await admin.approveAgent(
-            context,
+            subgraph.adminContext(request),
             args.input,
-            (address, appKey) => delegationHeld(address, appKey),
+            delegationHeld,
           );
           return agents.map((agent) => ({ ...agent, lastUsedAt: null }));
         },
@@ -566,11 +549,10 @@ export class IssueyardSubgraph extends Subgraph {
         },
         type: ph.ref(AgentInfo, required),
         resolve: async ({ args, request, subgraph }) => {
-          const context = subgraph.adminContext(request);
           const agent = await admin.grantAgent(
-            context,
+            subgraph.adminContext(request),
             args,
-            (address, appKey) => delegationHeld(address, appKey),
+            delegationHeld,
           );
           return { ...agent, lastUsedAt: null };
         },
@@ -650,21 +632,14 @@ export class IssueyardSubgraph extends Subgraph {
     let total = 0;
     try {
       for (const { driveId } of scope.drives) {
-        let cursor = "";
-        for (;;) {
-          const page = await drives.listNodes(driveId, undefined, {
-            cursor,
-            limit: 1000,
-          });
-          total += page.results.filter(
-            (node) =>
-              node.kind === "file" &&
-              (node as { documentType?: string }).documentType ===
-                "issueyard/issue",
-          ).length;
-          if (!page.nextCursor) break;
-          cursor = page.nextCursor;
-        }
+        const nodes = await everyPage<{ kind: string; documentType?: string }>(
+          (cursor) =>
+            drives.listNodes(driveId, undefined, { cursor, limit: 1000 }),
+        );
+        total += nodes.filter(
+          (node) =>
+            node.kind === "file" && node.documentType === "issueyard/issue",
+        ).length;
       }
     } catch {
       return undefined;
@@ -707,63 +682,18 @@ export class IssueyardSubgraph extends Subgraph {
     cursor: string | null,
     primaryDriveId?: string,
   ): AsyncIterableIterator<unknown> {
-    // The headers object belongs to the connection: graphql-ws builds it
-    // once from the connection's params, and every subscription on that
-    // connection receives the same one (14 §9: one per connection).
-    const connection =
-      (request as { headers?: object } | undefined)?.headers ??
-      (request as object);
-    const control: Control = { stopped: false, owned: false };
-    const inner = this.changesOf(
-      request,
-      workspaceId,
-      cursor,
-      connection,
-      control,
-      primaryDriveId,
+    return oncePerConnection(openChanges, request, "indexChanges", (control) =>
+      this.changesOf(request, workspaceId, cursor, control, primaryDriveId),
     );
-    // A client's complete calls return() while the generator waits for the
-    // next wake-up, and a generator's return() waits for that await to end,
-    // up to five seconds. Freeing the slot and waking the loop here lets the
-    // connection open its next subscription at once.
-    const release = () => {
-      control.stopped = true;
-      if (control.owned) openChanges.delete(connection);
-      control.owned = false;
-      control.wake?.();
-    };
-    return {
-      next: () => inner.next(),
-      return: () => {
-        release();
-        return inner.return(undefined);
-      },
-      throw: (error?: unknown) => {
-        release();
-        return inner.throw(error);
-      },
-      [Symbol.asyncIterator]() {
-        return this;
-      },
-    };
   }
 
   private async *changesOf(
     request: unknown,
     workspaceId: string,
     cursor: string | null,
-    connection: object,
     control: Control,
     primaryDriveId?: string,
   ) {
-    if (openChanges.has(connection))
-      fail(
-        "LIMIT_EXCEEDED",
-        "This connection already has an indexChanges subscription.",
-        { argument: "indexChanges", limit: 1 },
-      );
-    openChanges.add(connection);
-    control.owned = true;
     const stop = onIndexChanged(() => control.wake?.());
     try {
       let scope = await this.scope(request, workspaceId, primaryDriveId, true);
@@ -793,9 +723,6 @@ export class IssueyardSubgraph extends Subgraph {
       }
     } finally {
       stop();
-      control.wake = undefined;
-      if (control.owned) openChanges.delete(connection);
-      control.owned = false;
     }
   }
 
@@ -868,7 +795,7 @@ export class IssueyardSubgraph extends Subgraph {
       tables,
       warn: (line) => console.warn(line),
       ownedWorkspaces: () => this.ownedWorkspaces(),
-      operations: (rosterId) => readRosterOperations(read, rosterId),
+      operations: (rosterId) => globalOperations(read, rosterId),
     });
     rosterSync = {
       job,

@@ -1,13 +1,8 @@
 // @vitest-environment happy-dom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Workspace } from "document-models/workspace";
+import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IndexApiProvider } from "../../lib/use-index-api.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
@@ -31,24 +26,32 @@ import { WorkspaceGeneral } from "./workspace-general.js";
 import { WorkspaceMembers } from "./workspace-members.js";
 import { WorkspaceProjects } from "./workspace-projects.js";
 
-afterEach(cleanup);
+/** Shows the General page of Acme to someone with `role`. */
+function renderGeneral(
+  role: "owner" | "admin" | "member",
+  props: Partial<ComponentProps<typeof WorkspaceGeneral>> = {},
+) {
+  const store = documentStore<WorkspaceDocument, WorkspaceAction>(
+    Workspace,
+    workspace({ name: "Acme" }),
+  );
+  render(
+    <WorkspaceProvider data={workspaceData(store.document, role)}>
+      <WorkspaceGeneral
+        workspace={store.document}
+        projects={[]}
+        role={role}
+        dispatch={store.dispatch}
+        {...props}
+      />
+    </WorkspaceProvider>,
+  );
+  return store;
+}
 
 describe("Workspace → General", () => {
   it("renames the workspace on Enter and shows Saved", async () => {
-    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
-      Workspace,
-      workspace(),
-    );
-    render(
-      <WorkspaceProvider data={workspaceData(store.document, "owner")}>
-        <WorkspaceGeneral
-          workspace={store.document}
-          projects={[]}
-          role="owner"
-          dispatch={store.dispatch}
-        />
-      </WorkspaceProvider>,
-    );
+    const store = renderGeneral("owner");
     const name = screen.getByLabelText(t("settings.workspace.name"));
     await userEvent.clear(name);
     await userEvent.type(name, "Acme Labs{Enter}");
@@ -58,20 +61,7 @@ describe("Workspace → General", () => {
   });
 
   it("shows the reducer's sentence when a name is refused", async () => {
-    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
-      Workspace,
-      workspace(),
-    );
-    render(
-      <WorkspaceProvider data={workspaceData(store.document, "admin")}>
-        <WorkspaceGeneral
-          workspace={store.document}
-          projects={[]}
-          role="admin"
-          dispatch={store.dispatch}
-        />
-      </WorkspaceProvider>,
-    );
+    renderGeneral("admin");
     const name = screen.getByLabelText(t("settings.workspace.name"));
     fireEvent.change(name, { target: { value: "x".repeat(81) } });
     fireEvent.blur(name);
@@ -81,20 +71,7 @@ describe("Workspace → General", () => {
   });
 
   it("is read-only for a member", () => {
-    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
-      Workspace,
-      workspace(),
-    );
-    render(
-      <WorkspaceProvider data={workspaceData(store.document, "member")}>
-        <WorkspaceGeneral
-          workspace={store.document}
-          projects={[]}
-          role="member"
-          dispatch={store.dispatch}
-        />
-      </WorkspaceProvider>,
-    );
+    renderGeneral("member");
     expect(
       screen
         .getByLabelText(t("settings.workspace.name"))
@@ -112,22 +89,10 @@ describe("Workspace → General", () => {
     // A replica on this computer: its address means nothing elsewhere.
     ["http://127.0.0.1:4001", undefined],
   ])("offers the drive address of %s only when it is hosted", (origin, url) => {
-    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
-      Workspace,
-      workspace(),
-    );
-    render(
-      <WorkspaceProvider data={workspaceData(store.document, "member")}>
-        <WorkspaceGeneral
-          workspace={store.document}
-          driveId="drive-1"
-          projects={[]}
-          role="member"
-          dispatch={store.dispatch}
-          owner={{ api: undefined, host: new URL(origin).host, origin }}
-        />
-      </WorkspaceProvider>,
-    );
+    renderGeneral("member", {
+      driveId: "drive-1",
+      owner: { api: undefined, host: new URL(origin).host, origin },
+    });
     expect(screen.queryByText(/\/d\/drive-1$/)?.textContent).toBe(url);
     expect(
       screen.queryAllByRole("button", {
@@ -137,40 +102,14 @@ describe("Workspace → General", () => {
   });
 
   it("says its settings reach everyone in the workspace", () => {
-    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
-      Workspace,
-      workspace({ name: "Acme" }),
-    );
-    render(
-      <WorkspaceProvider data={workspaceData(store.document, "owner")}>
-        <WorkspaceGeneral
-          workspace={store.document}
-          projects={[]}
-          role="owner"
-          dispatch={store.dispatch}
-        />
-      </WorkspaceProvider>,
-    );
+    renderGeneral("owner");
     expect(
       screen.getByText(t("settings.scope.workspace", { name: "Acme" })),
     ).toBeTruthy();
   });
 
   it("lets an admin set the members' auto-watch default through SET_WORKSPACE_SETTINGS", async () => {
-    const store = documentStore<WorkspaceDocument, WorkspaceAction>(
-      Workspace,
-      workspace(),
-    );
-    render(
-      <WorkspaceProvider data={workspaceData(store.document, "admin")}>
-        <WorkspaceGeneral
-          workspace={store.document}
-          projects={[]}
-          role="admin"
-          dispatch={store.dispatch}
-        />
-      </WorkspaceProvider>,
-    );
+    const store = renderGeneral("admin");
     screen.getByLabelText(t("settings.notifications.workspaceDefault")).click();
     await vi.waitFor(() =>
       expect(store.dispatched.map((a) => a.type)).toEqual([

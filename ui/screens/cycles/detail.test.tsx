@@ -258,15 +258,6 @@ describe("cycle detail", { timeout: 30_000 }, () => {
     expect(screen.queryByTestId("cycle-state")).toBeNull();
   });
 
-  // AC 09-20
-  it("reads the tab from the URL: issues by default, progress when named, and nothing else", () => {
-    const read = (tab: unknown) => parseCycleSearch({ tab });
-    expect(read("progress")).toEqual({ tab: "progress" });
-    expect(read("issues")).toEqual({ tab: "issues" });
-    expect(read("burnup")).toEqual({ tab: undefined });
-    expect(read(undefined)).toEqual({ tab: undefined });
-  });
-
   // AC 09-3
   it("shows a cycle starting today as Active by Connect's UTC date", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });

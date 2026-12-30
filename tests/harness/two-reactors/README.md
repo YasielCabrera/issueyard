@@ -27,7 +27,6 @@ The installed packages offer no in-memory transport for the `gql` channel, so th
 | `addPeer(name, identity)`         | Starts another client peer: a second member, a second device, or a forged signer.                                                                                        |
 | `peer.attachDrive(driveId)`       | Adds a `gql` remote for the drive, as Connect's `addRemoteDrive` does.                                                                                                   |
 | `peer.client`, `peer.syncManager` | The peer's reactor client and sync manager (with the admin and inspector methods).                                                                                       |
-| `peer.eventBus`                   | The peer's reactor event bus, for job timings (`JobExecutorEventTypes`).                                                                                                 |
 | `configureReactor` option         | Changes each client peer's `ReactorBuilder` after the harness set it up, e.g. `withGroupCommitPGlite` or `withKeyframes`.                                                |
 | `settle(documentIds)`             | Pulls on online peers and waits until revisions and statuses stop changing and no mailbox between online peers holds work. Offline peers are left out.                   |
 | `observe(documentId)`             | Per side (`switchboard`, then each peer by name): revision, state, every operation (index, `skip`, type, input, error, timestamp, signer), dead letters and sync status. |

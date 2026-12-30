@@ -1,4 +1,4 @@
-import { finishHomeSelection } from "../../lib/home-store.js";
+import { finishHomeSelection, rememberAccount } from "../../lib/home-store.js";
 import { browserProfile, sessionAddress } from "../../lib/browser-profile.js";
 import {
   OwnerPreview,
@@ -28,7 +28,6 @@ import {
   type Membership,
 } from "../../lib/index-api.js";
 import { drivePath, organizationPath } from "../../lib/organization-route.js";
-import { rememberAccount } from "../../lib/home-store.js";
 import {
   reloadAccount,
   quietNameGate,
@@ -63,7 +62,7 @@ const liveMemberships = (account: AccountInfo) =>
  * The workspace `/` should open: the last one on this device, else the first.
  * Undefined when the account has no membership, which is the create-workspace page.
  */
-export function workspaceToOpen(
+function workspaceToOpen(
   memberships: readonly Membership[],
 ): Membership | undefined {
   if (memberships.length === 0) return undefined;
@@ -189,7 +188,6 @@ export function AccountStep(props: {
         rememberAccount(account);
         reloadAccount(account.address);
         const memberships = liveMemberships(account);
-        if (!alive()) return;
         const target = workspaceToOpen(memberships);
         if (!account.displayName) {
           setState({ kind: "naming", account, target });
@@ -267,7 +265,7 @@ export function AccountStep(props: {
   }
   if (state.kind === "loading" || !api) {
     if (preview) return preview;
-    return <Pending label={t("onboarding.account.loading")} />;
+    return <Progress label={t("onboarding.account.loading")} />;
   }
   if (state.kind === "naming") {
     const { account, target } = state;
@@ -357,7 +355,7 @@ export function AccountStep(props: {
   );
 }
 
-function Pending(props: { label: string }) {
+export function Progress(props: { label: string }) {
   return (
     <p
       role="status"

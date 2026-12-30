@@ -9,13 +9,11 @@ import {
   type Clock,
   type WorkspaceInfo,
 } from "../shared/index.js";
-import type { Dispatcher, IndexLookups, Workspaces } from "./service.js";
+import type { IndexLookups } from "./service.js";
 
 /** What the planning cleanup of 09 may use from the automation service. */
 export type PlanningHost = {
-  dispatcher: Dispatcher;
   index: IndexLookups;
-  workspaces: Workspaces;
   clock: Clock;
   /** The workspace of a project when this Switchboard owns it. */
   owned(projectId: string): Promise<WorkspaceInfo | undefined>;

@@ -186,6 +186,11 @@ export default () => {
         let storage;
         /** @type {ReturnType<typeof replicaStatistics> | undefined} */
         let statistics;
+        const releaseStore = async () => {
+          await statistics?.close();
+          await storage?.kysely.destroy().catch(() => undefined);
+          unlock();
+        };
         try {
           const { documentModels, upgradeManifests } =
             await loadProject(config);
@@ -224,11 +229,7 @@ export default () => {
               ),
             )
             .withShutdownHook(drainApi)
-            .withShutdownHook(async () => {
-              await statistics?.close();
-              await opened.kysely.destroy().catch(() => undefined);
-              unlock();
-            });
+            .withShutdownHook(releaseStore);
           if (opened.storeMaintenance) {
             reactorBuilder.withStoreMaintenance(opened.storeMaintenance);
           }
@@ -253,9 +254,7 @@ export default () => {
             await drainApi();
             const reactorModule = /** @type {any} */ (module).reactorModule;
             await reactorModule?.shutdown?.().catch(() => undefined);
-            await statistics?.close();
-            await opened.kysely.destroy().catch(() => undefined);
-            unlock();
+            await releaseStore();
           };
           // The platform logs this line when it builds the reactor; it no
           // longer does, so this plugin states the flags it applied.
@@ -270,9 +269,7 @@ export default () => {
           );
           return { ...options, reactor: module };
         } catch (error) {
-          await statistics?.close();
-          await storage?.kysely.destroy().catch(() => undefined);
-          unlock();
+          await releaseStore();
           throw error;
         }
       },

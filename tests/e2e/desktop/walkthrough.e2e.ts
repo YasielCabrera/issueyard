@@ -1,4 +1,4 @@
-// The chunk 2 walk-through on the desktop host in CI mode (roadmap "Chunk 2"):
+// The chunk 2 walk-through on the desktop host in CI mode:
 // one person signs in, creates a workspace and two projects, creates an
 // issue and edits every field, adds a sub-issue, a relation, a comment
 // with a reply and a reaction and an attachment, undoes an edit, archives,
@@ -7,7 +7,14 @@ import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { expect, finishFirstRun, test } from "./fixture.js";
 import { screen } from "../screens.js";
-import { createProject, newIssue, openNewIssue, pick } from "./product.js";
+import {
+  anotherProject,
+  firstProject,
+  newIssue,
+  openNewIssue,
+  pick,
+  relateTo,
+} from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "walkthrough" } });
 test.describe.configure({ mode: "serial" });
@@ -31,13 +38,8 @@ test(
     await expect(page.getByText(t("project.first.title"))).toBeVisible();
 
     // Two projects: IY from the empty state, OPS from Settings → Projects.
-    await page.getByRole("button", { name: t("project.first.action") }).click();
-    await createProject(page, "Tracker", "IY");
-    await page.waitForURL(/\/acme\/IY$/);
-    await page.goto("/acme/settings/projects");
-    await page.getByRole("button", { name: t("project.create.open") }).click();
-    await createProject(page, "Operations", "OPS");
-    await expect(page.getByText("Operations")).toBeVisible();
+    await firstProject(page, "Tracker", "IY");
+    await anotherProject(page, "acme", "Operations", "OPS");
 
     // A label to pick later, from Project → Labels.
     await page.goto("/acme/IY/settings/labels");
@@ -77,7 +79,7 @@ test(
         name: t("issue.property.priority"),
         exact: true,
       }),
-    ).toContainText(t("priority.none"));
+    ).toContainText(t("priority.NONE"));
 
     // Every field.
     const title = detail.getByLabel(t("issue.title"), { exact: true });
@@ -90,7 +92,7 @@ test(
       .getByRole("textbox", { name: t("issue.description.label") })
       .blur();
     await pick(page, detail, t("issue.property.status"), "In Progress");
-    await pick(page, detail, t("issue.property.priority"), t("priority.high"));
+    await pick(page, detail, t("issue.property.priority"), t("priority.HIGH"));
     await pick(
       page,
       detail,
@@ -134,19 +136,19 @@ test(
       page,
       detail,
       t("issue.property.priority"),
-      t("priority.urgent"),
+      t("priority.URGENT"),
     );
     await expect(
       detail.getByRole("button", {
         name: t("issue.property.priority"),
         exact: true,
       }),
-    ).toContainText(t("priority.urgent"));
+    ).toContainText(t("priority.URGENT"));
     // The gesture is recorded once its write lands, which its toast confirms;
     // ⌘Z before that undoes the edit before it.
     await expect(
       page.getByText(
-        t("issue.toast.priority", { priority: t("priority.urgent") }),
+        t("issue.toast.priority", { priority: t("priority.URGENT") }),
       ),
     ).toBeVisible();
     await page.keyboard.press("ControlOrMeta+z");
@@ -155,7 +157,7 @@ test(
         name: t("issue.property.priority"),
         exact: true,
       }),
-    ).toContainText(t("priority.high"));
+    ).toContainText(t("priority.HIGH"));
 
     // A sub-issue from the add bar.
     await detail.getByRole("button", { name: t("issue.add.subIssue") }).click();
@@ -174,21 +176,7 @@ test(
     await expect(subIssues.locator("[data-issue-row=IY-2]")).toBeVisible();
 
     // A relation: related to IY-2.
-    await detail.getByRole("button", { name: t("issue.add.relation") }).click();
-    await page.getByRole("menuitem", { name: t("issue.relation.add") }).click();
-    const relationDialog = page.getByRole("dialog", {
-      name: t("issue.relation.add"),
-    });
-    await relationDialog
-      .getByRole("combobox", { name: t("issue.relation.kind") })
-      .click();
-    await page
-      .getByRole("option", { name: t("issue.relation.relates") })
-      .click();
-    await relationDialog
-      .getByRole("button", { name: t("issue.relation.chooseIssue") })
-      .click();
-    await page.getByRole("option", { name: /IY-2/ }).click();
+    await relateTo(page, detail, "IY-2");
     await expect(
       detail.getByRole("region", { name: t("issue.section.relations") }),
     ).toContainText("IY-2");
@@ -293,6 +281,12 @@ test(
     // The dialog moves the sub-issue after its parent, from this page, so
     // the test leaves only once the sub-issue has its OPS key too.
     await expect(subIssues.locator("[data-issue-row^=OPS-]")).toBeVisible();
+    await expect(
+      detail.getByRole("button", {
+        name: t("issue.property.status"),
+        exact: true,
+      }),
+    ).toContainText("In Progress");
     await page.goto("/acme/issue/IY-1");
     await expect(page).toHaveURL(/\/acme\/issue\/OPS-\d+$/);
     await screen(page, "issue-page-moved");

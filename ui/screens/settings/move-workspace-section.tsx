@@ -1,4 +1,4 @@
-// Owner: lane L7b. Settings → Workspace → General: the entry to move the workspace to a cloud home (04 "Moving a workspace"; offered only to an owner, on the desktop that owns it).
+// Settings → Workspace → General: the entry to move the workspace to a cloud home (04 "Moving a workspace"; offered only to an owner, on the desktop that owns it).
 import {
   ambientRenownTokenProvider,
   useDefaultDrivesUrl,

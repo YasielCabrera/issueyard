@@ -109,8 +109,7 @@ export function AccountDevices(props: {
 /**
  * Devices & home → Devices (04 "Devices"): the account document's list of
  * devices, and Sign out device, which cuts one off from the home and every
- * owner at once. Whether the interval text is needed depends on Q36, which
- * passed, so the dialog states none.
+ * owner at once.
  */
 export function DevicesGroup(props: {
   devices: readonly AccountDevice[];

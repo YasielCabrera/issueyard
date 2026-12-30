@@ -1,23 +1,24 @@
 import {
-  chmodSync,
   closeSync,
   existsSync,
   lstatSync,
-  mkdirSync,
   openSync,
   readdirSync,
-  readFileSync,
   readSync,
-  renameSync,
   statfsSync,
   statSync,
-  writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { compareVersions } from "../../packages/agent-client/src/version.js";
-import { installOwner } from "./bootstrap-claim.js";
-import { BACKUP_ITEMS, PLACES_FILE } from "./desktop-backup.js";
+import { errorResponse, requireOwner, type Caller } from "./bootstrap-claim.js";
+import {
+  BACKUP_ITEMS,
+  PLACES_FILE,
+  readJson,
+  SPACE_MARGIN,
+  writeRecord,
+} from "./desktop-backup.js";
 
 /**
  * What a backup must hold, relative to its `.ph`. The same list as
@@ -33,7 +34,6 @@ export const REQUIRED_ITEMS = [
 ];
 
 const BACKUP_FORMAT = 1;
-const SPACE_MARGIN = 1.1;
 const REQUEST_FILE = "restore-request.json";
 const OUTCOME_FILE = "last-restore.json";
 
@@ -112,8 +112,6 @@ export type RestoreRouteDeps = {
   warn: (line: string) => void;
 };
 
-type Caller = { address: string } | undefined;
-
 type Manifest = {
   app?: unknown;
   format?: unknown;
@@ -125,14 +123,6 @@ type Manifest = {
   items?: unknown;
   sha256?: Record<string, string>;
 };
-
-function readJson<T>(file: string): T | null {
-  try {
-    return JSON.parse(readFileSync(file, "utf8")) as T;
-  } catch {
-    return null;
-  }
-}
 
 // A single store segment or attachment may be bigger than a Node buffer.
 function digest(target: string, size: number) {
@@ -384,28 +374,7 @@ export function listBackups(input: {
 
 /** Writes the request the bootstrap plugin acts on at the next start. */
 export function requestRestore(dir: string, request: RestoreRequest): void {
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const file = path.join(dir, REQUEST_FILE);
-  const temporary = `${file}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(request, null, 2)}\n`, {
-    mode: 0o600,
-  });
-  chmodSync(temporary, 0o600);
-  renameSync(temporary, file);
-}
-
-function errorResponse(status: number, code: string, message: string) {
-  return Response.json({ error: { code, message } }, { status });
-}
-
-function logLine(event: string, fields: Record<string, unknown>) {
-  return JSON.stringify({
-    ts: new Date().toISOString(),
-    level: "warn",
-    component: "restore",
-    event,
-    ...fields,
-  });
+  writeRecord(dir, REQUEST_FILE, request);
 }
 
 /**
@@ -424,26 +393,12 @@ export function handleRestore(
   body: unknown,
   deps: RestoreRouteDeps,
 ): Response {
-  if (!caller) return errorResponse(401, "UNAUTHENTICATED", "Sign in first.");
-  if (origin !== null && origin !== deps.allowedOrigin) {
-    deps.warn(logLine("restore_refused_origin", { origin }));
-    return errorResponse(
-      403,
-      "ORIGIN_NOT_ALLOWED",
-      "This origin may not call the local Switchboard.",
-    );
-  }
-  const owner = installOwner(deps.dir);
-  if (!owner)
-    return errorResponse(409, "NOT_CLAIMED", "Claim this install first.");
-  if (owner !== caller.address.toLowerCase()) {
-    deps.warn(logLine("restore_refused_caller", {}));
-    return errorResponse(
-      403,
-      "NOT_OWNER",
-      "Only the install's owner may restore it.",
-    );
-  }
+  const owner = requireOwner(origin, caller, deps, {
+    component: "restore",
+    event: "restore",
+    notOwner: "Only the install's owner may restore it.",
+  });
+  if (typeof owner !== "string") return owner;
   if (action === "status") {
     const status: RestoreStatus = {
       ...restoreState(deps.dir),

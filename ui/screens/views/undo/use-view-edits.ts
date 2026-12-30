@@ -226,7 +226,7 @@ export function useViewEdits(options: {
       const result = await runEdits(edits, "actions", (done) =>
         setProgress({ done, total: edits.length }),
       );
-      if (gesture) settleGesture(gesture, result.done);
+      settleGesture(gesture, result.done);
       settle(result.done);
       setProgress(null);
       if (result.failed.length) {
@@ -284,5 +284,5 @@ export function useViewEdits(options: {
     });
   }, [undo]);
 
-  return { apply, bulk, undo, undoLast, progress, setProgress, dialog };
+  return { apply, bulk, undoLast, progress, dialog };
 }

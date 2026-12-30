@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import type { FilterSet } from "../../../../packages/filters/src/index.js";
+import { daysBetween } from "../../../../packages/planning/src/index.js";
 import {
   Tooltip,
   TooltipContent,
@@ -9,7 +10,7 @@ import { formatDate, t } from "../../../strings/index.js";
 import { useDashboardsApi } from "../api.js";
 import { StateView } from "../state-view.js";
 import { useWidgetData } from "../use-widget-data.js";
-import { daysFrom, keyOf, queryOf, type WidgetProps } from "./shared.js";
+import { keyOf, queryOf, type WidgetProps } from "./shared.js";
 
 type Granularity = "DAY" | "WEEK";
 /** One pair of bars: a day, or a week by its Monday. */
@@ -109,7 +110,7 @@ function Throughput(props: {
   const daily = props.granularity === "DAY";
   const max = axisMax(rows);
   const current = (row: Period) =>
-    daysFrom(row.start, props.today) < (daily ? 1 : 7);
+    daysBetween(row.start, props.today) < (daily ? 1 : 7);
   const complete = rows.filter((row) => !current(row));
   const average = complete.length
     ? complete.reduce((sum, row) => sum + row.completed, 0) / complete.length

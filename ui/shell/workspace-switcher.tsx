@@ -72,13 +72,6 @@ import { useCreateProject } from "../screens/project/create-project-host.js";
 import { Tile, WorkspaceTile } from "../components/tile.js";
 import { t, type MessageKey } from "../strings/index.js";
 
-const ROLE_LABEL: Record<Role, MessageKey> = {
-  owner: "role.owner",
-  admin: "role.admin",
-  member: "role.member",
-  guest: "role.guest",
-};
-
 /** The sidebar header's row and the switcher it opens. */
 export function WorkspaceSwitcher() {
   const workspace = useOptionalWorkspace();
@@ -337,7 +330,7 @@ function RoleLabel(props: { role: Role | null }) {
   if (!props.role) return null;
   return (
     <span className="shrink-0 text-xs text-muted-foreground">
-      {t(ROLE_LABEL[props.role])}
+      {t(`role.${props.role}`)}
     </span>
   );
 }

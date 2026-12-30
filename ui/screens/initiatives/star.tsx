@@ -36,17 +36,13 @@ export function useInitiativeStar(workspaceId: string, initiativeId: string) {
   return { starred, toggle };
 }
 
-export function StarButton(props: {
-  starred: boolean;
-  onToggle: () => void;
-  className?: string;
-}) {
+export function StarButton(props: { starred: boolean; onToggle: () => void }) {
   return (
     <Button
       type="button"
       size="icon"
       variant="ghost"
-      className={cn("size-7", props.className)}
+      className="size-7"
       aria-pressed={props.starred}
       aria-label={t(
         props.starred ? "initiatives.star.remove" : "initiatives.star.add",

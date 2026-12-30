@@ -51,7 +51,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         alice,
         "mutation { createAccount { address } }",
       );
-      const local = await move.desktopWorkspace(a, slug);
+      const local = await steps.workspaceAt(a.url, alice, slug, ["MV"]);
       const { workspaceId, driveId, projectId } = local;
       const keyOf = async (url: string, id: string) =>
         (await steps.rowsAt(url, alice, workspaceId)).find((r) => r.id === id)
@@ -94,17 +94,16 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         expect(await keyOf(a.url, waiting)).toBeFalsy();
 
         // 3. The desktop's FREEZE carries the drive to the cloud.
-        const arrived = await eventually(
+        await eventually(
           "the workspace's issues on the cloud",
           async () => {
-            move.pullAll(owner.peer);
+            owner.pull();
             if (!(await move.arrivedAtOwner(world, workspaceId))) return;
             const rows = await steps.rowsAt(world.homeUrl, alice, workspaceId);
             return rows.length === 6 ? rows : undefined;
           },
           REPLICATION_MS,
         );
-        expect(arrived).toHaveLength(6);
         expect(
           (
             await move.phase(
@@ -163,7 +162,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         await eventually(
           "the desktop's FINALIZE",
           async () => {
-            move.pullAll(owner.peer);
+            owner.pull();
             const finalized = await move.phase(
               world,
               a.url,
@@ -179,7 +178,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         await eventually(
           "the cloud's FINALIZE",
           async () => {
-            move.pullAll(owner.peer);
+            owner.pull();
             const finalized = await move.phase(
               world,
               world.homeUrl,
@@ -220,7 +219,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         const nextKey = await eventually(
           "the next number from the cloud",
           async () => {
-            move.pullAll(owner.peer);
+            owner.pull();
             return keyOf(world.homeUrl, next);
           },
           REPLICATION_MS,
@@ -232,13 +231,13 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
             (await keyOf(a.url, next)) === "MV-7" ? true : undefined,
           REPLICATION_MS,
         );
-        move.pullAll(owner.peer);
+        owner.pull();
         await new Promise((resolve) => setTimeout(resolve, 5_000));
         expect(
-          await move.signedSince(owner.peer, [...ids, next], appKeyA, handedAt),
+          await steps.signedBy(owner.peer, [...ids, next], appKeyA, handedAt),
         ).toBe(0);
         expect(
-          await move.signedSince(
+          await steps.signedBy(
             owner.peer,
             [waiting, next],
             world.hostedBotKey,
@@ -278,7 +277,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         alice,
         "mutation { createAccount { address } }",
       );
-      const local = await move.desktopWorkspace(a, slug);
+      const local = await steps.workspaceAt(a.url, alice, slug, ["MV"]);
       const { workspaceId, driveId } = local;
       const keyOf = async (url: string, id: string) =>
         (await steps.rowsAt(url, alice, workspaceId)).find((r) => r.id === id)
@@ -299,7 +298,7 @@ describe.skipIf(!topologyEnabled)("moving a workspace to the cloud", () => {
         await eventually(
           "the copy on the cloud",
           async () => {
-            move.pullAll(owner.peer);
+            owner.pull();
             if (!(await move.arrivedAtOwner(world, workspaceId))) return;
             return (await steps.rowsAt(world.homeUrl, alice, workspaceId))
               .length === 2

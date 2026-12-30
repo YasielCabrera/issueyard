@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { account, ALICE } from "../../../tests/views/fixture.js";
 import { reactor, resetReactor } from "../../../tests/views/reactor-mock.js";
 import { t } from "../../strings/index.js";
 import { resetAccountSession } from "../../lib/account.js";
@@ -25,15 +26,6 @@ afterEach(() => {
   resetInitiativesSession();
 });
 
-const ALICE = "0xa11ce00000000000000000000000000000000001";
-
-const account = (preferences: Record<string, unknown>) => ({
-  header: { id: "account-1" },
-  state: {
-    global: { address: ALICE, preferences: JSON.stringify(preferences) },
-  },
-});
-
 function world() {
   const api = new FakeInitiativesApi();
   api.rows = [
@@ -45,6 +37,16 @@ function world() {
   ];
   return api;
 }
+
+const sixtyRows = () =>
+  Array.from({ length: 60 }, (_, i) => {
+    const n = String(i).padStart(2, "0");
+    return initiativeRow({
+      id: `i${n}`,
+      title: `Initiative ${n}`,
+      status: "ACTIVE",
+    });
+  });
 
 const selected = () =>
   screen
@@ -171,7 +173,6 @@ describe("the initiatives list", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Planned/ }));
     fireEvent.click(screen.getByRole("tab", { name: /Completed/ }));
     await waitFor(() => expect(lastTabWrites()).toHaveLength(1));
-    expect(lastTabWrites()).toHaveLength(1);
     cleanup();
     renderInitiatives({ ui: <InitiativesList />, api });
     await screen.findByText("Old goal");
@@ -200,13 +201,7 @@ describe("the initiatives list", () => {
   it("drops the pages it appended when the first page reloads", async () => {
     reactor.accounts = [account({})];
     const api = new FakeInitiativesApi();
-    api.rows = Array.from({ length: 60 }, (_, i) =>
-      initiativeRow({
-        id: `i${String(i).padStart(2, "0")}`,
-        title: `Initiative ${String(i).padStart(2, "0")}`,
-        status: "ACTIVE",
-      }),
-    );
+    api.rows = sixtyRows();
     renderInitiatives({ ui: <InitiativesList />, api });
     await screen.findByText("Initiative 00");
     fireEvent.click(
@@ -225,14 +220,7 @@ describe("the initiatives list", () => {
   it("sends one request for Load more however often it is clicked, and survives one that fails", async () => {
     reactor.accounts = [account({})];
     const api = new FakeInitiativesApi();
-    api.rows = Array.from({ length: 60 }, (_, i) =>
-      initiativeRow({
-        id: `i${String(i).padStart(2, "0")}`,
-        title: `Initiative ${i}`,
-        status: "ACTIVE",
-        progress: progress({ total: 2, completed: 1 }),
-      }),
-    );
+    api.rows = sixtyRows();
     const list = api.list.bind(api);
     let failNext = true;
     let release: () => void = () => undefined;
@@ -247,7 +235,7 @@ describe("the initiatives list", () => {
       return list(input);
     };
     renderInitiatives({ ui: <InitiativesList />, api });
-    await screen.findByText("Initiative 0");
+    await screen.findByText("Initiative 00");
     const more = () =>
       screen.getByRole("button", { name: t("initiatives.loadMore") });
     fireEvent.click(more());
@@ -263,16 +251,9 @@ describe("the initiatives list", () => {
   it("sorts by a header and pages 50 at a time", async () => {
     reactor.accounts = [account({})];
     const api = new FakeInitiativesApi();
-    api.rows = Array.from({ length: 60 }, (_, i) =>
-      initiativeRow({
-        id: `i${String(i).padStart(2, "0")}`,
-        title: `Initiative ${i}`,
-        status: "ACTIVE",
-        progress: progress({ total: 2, completed: 1 }),
-      }),
-    );
+    api.rows = sixtyRows();
     renderInitiatives({ ui: <InitiativesList />, api });
-    await screen.findByText("Initiative 0");
+    await screen.findByText("Initiative 00");
     expect(screen.getAllByRole("row")).toHaveLength(51);
     fireEvent.click(
       screen.getByRole("button", { name: t("initiatives.loadMore") }),

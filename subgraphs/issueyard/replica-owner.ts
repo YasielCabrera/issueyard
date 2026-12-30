@@ -25,8 +25,6 @@ export async function verifyReplicaOwner(
   fetchFn = fetch,
 ) {
   signal.throwIfAborted();
-  if (!driveId || /[./?#:\\]/.test(driveId))
-    throw new Error("A valid signed-in drive is required.");
   const options = {
     credentials: "omit",
     cache: "no-store",

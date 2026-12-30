@@ -4,10 +4,9 @@ import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../strings/index.js";
-import { Markdown, type MarkdownContext } from "./markdown.js";
+import { markdownContext } from "../testing/documents.js";
+import { Markdown } from "./markdown.js";
 import { MentionTextarea, type MentionCandidate } from "./mention-picker.js";
-
-afterEach(cleanup);
 
 const BOB = "0xb0b0000000000000000000000000000000000002";
 const candidates: MentionCandidate[] = [
@@ -66,31 +65,21 @@ describe("the @ picker", () => {
 });
 
 describe("mention chips", () => {
-  const context = (members?: MarkdownContext["members"]): MarkdownContext => ({
-    slug: "acme",
-    issueId: "t",
-    projects: [],
-    issues: [],
-    attachments: [],
-    keyOf: () => "IY-1",
-    members,
-  });
-
   it("shows the member's current name and falls back to the link text", () => {
     const text = `cc [@Old Name](mention:${BOB})`;
     const view = render(
       <Markdown
         text={text}
-        context={context([
-          { address: BOB, handle: "bob", displayName: "Robert" },
-        ])}
+        context={markdownContext({
+          members: [{ address: BOB, handle: "bob", displayName: "Robert" }],
+        })}
       />,
     );
     expect(
       view.container.querySelector("[data-slot=mention]")!.textContent,
     ).toBe("@Robert");
     view.unmount();
-    const plain = render(<Markdown text={text} context={context()} />);
+    const plain = render(<Markdown text={text} context={markdownContext()} />);
     expect(
       plain.container.querySelector("[data-slot=mention]")!.textContent,
     ).toBe("@Old Name");

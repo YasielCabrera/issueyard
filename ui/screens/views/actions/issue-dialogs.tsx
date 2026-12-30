@@ -19,8 +19,6 @@ import {
 } from "../../../components/ui/dialog.js";
 import type { IssueRow } from "../../../lib/index-api.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
-import { useWorkspace } from "../../../lib/workspace-context.js";
-import { useIssueWriter } from "../../issue/writer.js";
 import { t } from "../../../strings/index.js";
 import { isAdmin, issueKey } from "../model/workspace.js";
 import { useView } from "../view-context.js";
@@ -54,8 +52,6 @@ function MoveDialog(props: { rows: IssueRow[]; onClose: () => void }) {
   const { data } = view;
   const reads = useIndexApi();
   const client = useReactorClient();
-  const { folders } = useWorkspace();
-  const writer = useIssueWriter();
   const sources = new Set(props.rows.map((r) => r.projectId));
   const targets = data.projects.filter(
     (p) =>
@@ -117,8 +113,6 @@ function MoveDialog(props: { rows: IssueRow[]; onClose: () => void }) {
             ],
           }
         : target;
-      // The project's `/<KEY>/issues/` folder, when the drive's folders are known.
-      const folder = folders.get(target.id)?.issues;
       const at = new Date().toISOString();
       let moved = 0;
       const failed: { key: string; error: unknown }[] = [];
@@ -126,8 +120,6 @@ function MoveDialog(props: { rows: IssueRow[]; onClose: () => void }) {
         try {
           const handle = await client.write.execute(issueId, "main", [action]);
           await handle.written;
-          if (folder && writer)
-            await writer.moveNode(data.driveId, issueId, folder);
           moved += 1;
         } catch (error) {
           const row = plan.issues.find((r) => r.id === issueId)!;

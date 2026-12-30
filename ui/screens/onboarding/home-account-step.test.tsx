@@ -7,7 +7,6 @@ import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { renderInRouter } from "../testing/render.js";
 import { HomeAccountStep } from "./home-account-step.js";
 
-afterEach(cleanup);
 beforeEach(() => localStorage.clear());
 
 const LOCAL = "http://127.0.0.1:7879";
@@ -73,7 +72,6 @@ describe("the account on the home the user chose", () => {
     chooseHome(HOME);
     const home = new FakeIndexApi();
     home.failNext("serverInfo", "NETWORK");
-    home.serverInfo = () => Promise.reject(new Error("offline"));
     render(home);
     expect(
       await screen.findByRole("button", { name: t("onboarding.retry") }),

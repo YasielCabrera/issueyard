@@ -3,7 +3,9 @@
  * client, for the rebuilds of 02 "Recovery", which start from documents
  * rather than from deliveries.
  */
+import type { IProcessorHostModuleBase } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
+import { serialized } from "./serialized.js";
 
 export type RecoveredDocument = {
   header: { id: string; documentType: string; createdAtUtcIso?: string };
@@ -31,8 +33,12 @@ export type DocumentSource = {
 
 const PAGE = 500;
 
-async function all<T>(
+/** Every row of a paged listing; `stalled` throws when a cursor repeats. */
+export async function everyPage<T>(
   page: (cursor: string) => Promise<unknown>,
+  stalled = (): never => {
+    throw new Error("A listing stopped advancing.");
+  },
 ): Promise<T[]> {
   const out: T[] = [];
   let cursor = "";
@@ -41,8 +47,7 @@ async function all<T>(
     const { results, nextCursor } = (await page(cursor)) as Paged<T>;
     out.push(...results);
     if (!nextCursor) return out;
-    if (seen.has(nextCursor))
-      throw new Error("A recovery listing stopped advancing.");
+    if (seen.has(nextCursor)) stalled();
     seen.add(nextCursor);
     cursor = nextCursor;
   }
@@ -52,16 +57,37 @@ export function documentsOfType(
   source: DocumentSource,
   type: string,
 ): Promise<RecoveredDocument[]> {
-  return all((cursor) =>
+  return everyPage((cursor) =>
     source.find({ type }, { branch: "main" }, { cursor, limit: PAGE }),
   );
+}
+
+/** Q31: the drives that hold a document, through the `document-indexer` read model. */
+export async function drivesOf(
+  module: IProcessorHostModuleBase,
+  documentId: string,
+): Promise<string[]> {
+  const indexer = module.getReadModel<{
+    getIncoming(
+      documentId: string,
+      types: string[],
+      paging: { cursor: string; limit: number },
+    ): Promise<unknown>;
+  }>("document-indexer");
+  const edges = await everyPage<{ sourceId: string }>((cursor) =>
+    indexer.getIncoming(documentId, ["child", "drive/child"], {
+      cursor,
+      limit: PAGE,
+    }),
+  );
+  return [...new Set(edges.map((edge) => edge.sourceId))];
 }
 
 export function globalOperations(
   source: DocumentSource,
   documentId: string,
 ): Promise<RecoveredOperation[]> {
-  return all((cursor) =>
+  return everyPage((cursor) =>
     source.getOperations(
       documentId,
       { branch: "main", scopes: ["global"] },
@@ -71,15 +97,11 @@ export function globalOperations(
   );
 }
 
-let queue: Promise<unknown> = Promise.resolve();
-
 /**
  * Runs the rebuilds of 02 "Recovery" one after another: each holds the
  * read-model store's connection for long stretches, and two at once starve
  * the processors starting beside them.
  */
 export function runRecovery<T>(task: () => Promise<T>): Promise<T> {
-  const run = queue.then(task, task);
-  queue = run.catch(() => undefined);
-  return run;
+  return serialized("recovery", task);
 }

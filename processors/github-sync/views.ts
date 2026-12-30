@@ -4,6 +4,7 @@
  * hash form.
  */
 import type { RosterIds } from "../../document-models/shared/policy.js";
+import type { StoredDocument } from "../shared/index.js";
 import type { BodyContext } from "./body.js";
 import type {
   Assignee,
@@ -15,10 +16,7 @@ import type {
   SyncMode,
 } from "./merge.js";
 
-export type StoredDocument = {
-  header: { id: string; documentType: string };
-  state: { global: unknown };
-};
+export type { StoredDocument };
 
 export type ConnectionView = {
   id: string;
@@ -64,8 +62,6 @@ export type RepositoryView = {
   syncMode: SyncMode;
   intakeStatusId: string;
   importClosedSince: string | null;
-  isDefault: boolean;
-  publishNewIssues: boolean;
 };
 
 export type ProjectView = {

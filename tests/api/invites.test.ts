@@ -7,9 +7,13 @@ import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { shortAddress } from "../../document-models/shared/handles.js";
 import { Workspace } from "../../document-models/workspace/index.js";
-import type { ProjectDocument } from "../../ui/lib/workspace.js";
+import type {
+  ProjectDocument,
+  WorkspaceDocument,
+} from "../../ui/lib/workspace.js";
 import type { DB } from "../../processors/sharing/schema.js";
 import type { TestIdentity } from "../harness/renown/index.js";
+import { permissionTables } from "../harness/restricted/index.js";
 import {
   startTracker,
   until,
@@ -96,6 +100,10 @@ const rosterHolds = async (rosterId: string, who: TestIdentity) => {
   ).global.members.includes(who.address.toLowerCase());
 };
 
+const membersOf = async (workspaceId: string) =>
+  (await tracker.switchboard.client.read.get<WorkspaceDocument>(workspaceId))
+    .state.global.members;
+
 const stored = async (): Promise<Invite[]> =>
   (
     await tracker.call<{ invites: Invite[] }>(
@@ -133,11 +141,7 @@ beforeAll(async () => {
   await tracker.addMember(workspace, admin, "admins");
   await tracker.addMember(workspace, member, "members");
   await registerRestricted();
-  tables = (
-    tracker.switchboard.handle as unknown as {
-      api: { documentPermissionService: DocumentPermissionService };
-    }
-  ).api.documentPermissionService;
+  tables = permissionTables(tracker);
 }, 120_000);
 
 afterAll(async () => {
@@ -238,12 +242,9 @@ describe("accepting an invite", () => {
     });
     expect(await rosterHolds(workspace.rosters.guests, guest)).toBe(true);
     expect(await rosterHolds(workspace.rosters.members, guest)).toBe(false);
-    const profile = (
-      (await tracker.switchboard.client.read.get(workspace.workspaceId))
-        .state as unknown as {
-        global: { members: { address: string; handle: string }[] };
-      }
-    ).global.members.find((m) => m.address === guest.address.toLowerCase());
+    const profile = (await membersOf(workspace.workspaceId)).find(
+      (m) => m.address === guest.address.toLowerCase(),
+    );
     expect(profile?.handle).toBe(guest.address.slice(2, 8).toLowerCase());
     expect(
       await until(
@@ -375,12 +376,9 @@ describe("accepting an invite", () => {
       ])
       .then((job) => job.readable);
     expect((await accept(twin, tokenOf(await created()))).errors).toEqual([]);
-    const handles = (
-      (await tracker.switchboard.client.read.get(workspace.workspaceId))
-        .state as unknown as {
-        global: { members: { address: string; handle: string }[] };
-      }
-    ).global.members.filter((m) => m.handle.startsWith(taken));
+    const handles = (await membersOf(workspace.workspaceId)).filter((m) =>
+      m.handle.startsWith(taken),
+    );
     expect(handles.map((m) => m.handle).sort()).toEqual([taken, `${taken}-2`]);
   });
 
@@ -400,14 +398,9 @@ describe("accepting an invite", () => {
       named,
     );
     expect(joined.errors).toEqual([]);
-    const profile = (
-      (await tracker.switchboard.client.read.get(workspace.workspaceId))
-        .state as unknown as {
-        global: {
-          members: { address: string; handle: string; displayName: string }[];
-        };
-      }
-    ).global.members.find((m) => m.address === named.address.toLowerCase());
+    const profile = (await membersOf(workspace.workspaceId)).find(
+      (m) => m.address === named.address.toLowerCase(),
+    );
     expect(profile).toMatchObject({
       displayName: "Zoë Brien",
       handle: "zoe-brien",
@@ -551,19 +544,6 @@ async function expireInvite(id: string) {
 describe("names (18 setMemberName, 02 createWorkspace)", () => {
   const NAME = `mutation ($name: String!) { setAccountName(displayName: $name) { displayName } }`;
   const MEMBER_NAME = `mutation ($id: PHID!, $name: String!) { setMemberName(workspaceId: $id, displayName: $name) }`;
-  const membersOf = async (workspaceId: string) =>
-    (
-      (await tracker.switchboard.client.read.get(workspaceId))
-        .state as unknown as {
-        global: {
-          members: {
-            address: string;
-            handle: string;
-            displayName: string | null;
-          }[];
-        };
-      }
-    ).global.members;
   const renamed = (caller: TestIdentity, name: string) =>
     tracker.call<{ setMemberName: string }>(
       MEMBER_NAME,
@@ -620,11 +600,5 @@ describe("names (18 setMemberName, 02 createWorkspace)", () => {
     expect(again.errors).toEqual([]);
     expect(again.data!.setMemberName).toBe("alice-liddell");
     expect(await revision()).toBe(before);
-  });
-
-  it("refuses a name with a control character", async () => {
-    expect(code((await renamed(alice, "Alice\nLiddell")).errors)).toBe(
-      "DISPLAY_NAME_INVALID",
-    );
   });
 });

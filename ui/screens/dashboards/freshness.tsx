@@ -16,7 +16,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "../../components/ui/tooltip.js";
-import { formatDate, formatRelative, t } from "../../strings/index.js";
+import { formatRelative, t } from "../../strings/index.js";
 import type { WidgetData } from "./use-widget-data.js";
 
 export type Freshness = { at: Date; offline: boolean };
@@ -115,7 +115,6 @@ export function freshnessText(value: Freshness, now: Date): string {
         hour: "2-digit",
         minute: "2-digit",
       }),
-      date: formatDate(value.at),
     });
   return now.getTime() - value.at.getTime() < 60_000
     ? t("dashboards.fresh.justNow")

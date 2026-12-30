@@ -3,12 +3,12 @@ import { allIssues, card, issueTitle, pendingChanges } from "./workspace.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "@playwright/test";
 import { expect, it } from "vitest";
 import { startTracker } from "../harness/tracker/index.js";
 import {
   installAndOpen,
   observe,
+  pageText,
   packFixture,
   requireOfflineFiles,
   serveConnect,
@@ -27,14 +27,9 @@ it.skipIf(!host)(
     const ws = await tracker.createWorkspace(alice, "expiry");
     const project = await tracker.createProject(alice, ws, "EXP");
     const id = await tracker.createIssue(ws, project, "Unvisited");
-    const info = await tracker.call<{ serverInfo: { appKey: string } }>(
-      "{serverInfo {appKey}}",
-      {},
-      alice,
-    );
     const home = {
       homeUrl: tracker.switchboard.url,
-      appKey: info.data!.serverInfo.appKey,
+      appKey: tracker.switchboard.identity.appKey,
     };
     const site = await serveConnect({
       site: resolve(host!, ".ph/connect-build/dist"),
@@ -43,12 +38,7 @@ it.skipIf(!host)(
       home,
     });
     const start = (offline = false) =>
-      chromium.launchPersistentContext(join(tmp, "profile"), {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(offline),
-      });
+      site.launch(join(tmp, "profile"), offline);
     let browser = await start();
     let page = await browser.newPage();
     let logs = observe(page);
@@ -156,10 +146,7 @@ it.skipIf(!host)(
     } catch (error) {
       console.error(
         "credential fixture",
-        await page
-          .locator("body")
-          .innerText()
-          .catch(() => ""),
+        await pageText(page),
         logs.slice(-14),
       );
       throw error;

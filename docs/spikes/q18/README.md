@@ -14,11 +14,11 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q18
 ```
 
-It takes about a minute, prints the report and writes it to [`last-run.json`](last-run.json). Addresses are stable; app keys are fresh on every run.
+It takes about a minute, prints the report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q18/last-run.json). Addresses are stable; app keys are fresh on every run.
 
 ## Setup
 
-- The throwaway model ([`model/`](../../../tests/harness/spike-model/)): a counter, items with ids, a text field with a revision id, and the bot-only `BOT_STAMP`. Every reducer appends what it saw of `action.context.signer` to `state.seen` (address, network, chain, app key, app name). `BOT_STAMP` compares the signer's address with `state.botAddress` and throws `NotBot` otherwise.
+- The throwaway model ([`model/`](https://github.com/YasielCabrera/issueyard/tree/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q18/model)): a counter, items with ids, a text field with a revision id, and the bot-only `BOT_STAMP`. Every reducer appends what it saw of `action.context.signer` to `state.seen` (address, network, chain, app key, app name). `BOT_STAMP` compares the signer's address with `state.botAddress` and throws `NotBot` otherwise.
 - An in-process Switchboard with PGlite, the four enforcement flags on, its Renown lookups pointed at the [Renown double](../../../tests/harness/renown/), signed in as the wallet `q18-bot`. It loads the model and [`processor.ts`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q18/processor.ts) as a package.
 - Alice's Connect: a client peer built as Connect builds its reactor, signing with Alice's wallet address and a fresh app key, synced to the Switchboard through the `gql` channel.
 - Operations: Alice sets the bot address and the text `first`. The Switchboard (the bot) runs `BOT_STAMP`. Alice sets the text `second`, then tries `BOT_STAMP` herself.

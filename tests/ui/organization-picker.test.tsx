@@ -15,8 +15,6 @@ vi.mock("../../ui/lib/organization-owner.js", async (original) => ({
   reviewOwner,
 }));
 
-afterEach(cleanup);
-
 async function failWith(error: Error) {
   reviewOwner.mockRejectedValueOnce(error);
   render(

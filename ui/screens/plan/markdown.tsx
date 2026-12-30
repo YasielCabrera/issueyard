@@ -208,7 +208,6 @@ export function PlanMarkdown(props: {
   context: MarkdownContext;
   /** Margin buttons on code blocks, diagrams and images; none when absent. */
   onBlockComment?: (block: MarginBlock) => void;
-  className?: string;
 }) {
   return (
     <AskContext.Provider value={props.onBlockComment ?? null}>
@@ -216,7 +215,6 @@ export function PlanMarkdown(props: {
         <Markdown
           text={props.text}
           context={props.context}
-          className={props.className}
           remarkPlugins={[remarkPlanSources]}
           components={BLOCKS}
         />

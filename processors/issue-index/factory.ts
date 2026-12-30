@@ -6,7 +6,7 @@ import type {
 } from "@powerhousedao/reactor-browser";
 import type { PHDocumentHeader } from "document-model";
 import type { Kysely } from "kysely";
-import { runRecovery } from "../shared/index.js";
+import { drivesOf, runRecovery } from "../shared/index.js";
 import { documentViewReader } from "../shared/index.js";
 import type { IndexResolver } from "./projection.js";
 import { IssueIndex, WaitingIndex } from "./processor.js";
@@ -21,37 +21,12 @@ import { repairDrives } from "./repair-drives.js";
 import { indexLost, rebuildFromDocuments } from "./rebuild.js";
 import type { DB } from "./schema.js";
 
-type DocumentIndexer = {
-  getIncoming(
-    documentId: string,
-    types?: string[],
-    paging?: { cursor: string; limit: number },
-  ): Promise<{ results: { sourceId: string }[]; nextCursor?: string }>;
-};
-
-/** Q31: the drive that holds a document, through the `document-indexer` read model. */
 function resolverOf(module: IProcessorHostModule): IndexResolver {
-  const indexer = module.getReadModel<DocumentIndexer>("document-indexer");
   return {
     driveOf: async (documentId) => {
-      const seen = new Set<string>();
-      const parents = new Set<string>();
-      let cursor = "";
-      for (;;) {
-        const page = await indexer.getIncoming(
-          documentId,
-          ["child", "drive/child"],
-          { cursor, limit: 500 },
-        );
-        for (const edge of page.results) parents.add(edge.sourceId);
-        if (parents.size > 1)
-          throw new Error(`More than one drive contains ${documentId}.`);
-        if (!page.nextCursor) return parents.values().next().value;
-        if (seen.has(page.nextCursor))
-          throw new Error("The incoming drive listing did not finish.");
-        seen.add(page.nextCursor);
-        cursor = page.nextCursor;
-      }
+      const [drive, other] = await drivesOf(module, documentId);
+      if (other) throw new Error(`More than one drive contains ${documentId}.`);
+      return drive;
     },
     read: documentViewReader(module),
   };
@@ -75,17 +50,15 @@ export async function waitForIndex() {
 }
 
 /** The read side's status for `indexStatus`: errors the processor recorded. */
-export async function indexErrors(documentIds?: readonly string[]) {
+export async function indexErrors() {
   if (!opened) return [];
   const db = await opened;
-  let query = db
+  return db
     .selectFrom("index_errors")
     .select(["document_id", "error", "at"])
     .orderBy("at", "desc")
-    .limit(1);
-  if (documentIds?.length)
-    query = query.where("document_id", "in", documentIds);
-  return query.execute();
+    .limit(1)
+    .execute();
 }
 
 export const issueIndexFactoryBuilder: ProcessorFactoryBuilder = (

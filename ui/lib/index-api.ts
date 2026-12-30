@@ -89,8 +89,7 @@ export type BlockingDevice = {
 /** A model whose documents in the workspace wait for an upgrade (15 "Upgrades and version skew"). */
 export type PendingUpgrade = {
   documentType: string;
-  toVersion: number;
-  /** The first release that reads `toVersion`. */
+  /** The first release that reads the upgraded version. */
   release: string;
   documents: number;
   /** Of `documents`, those whose last upgrade on the owner failed. */
@@ -133,8 +132,6 @@ export type Invite = {
 export type InvitePreview = {
   state: InviteState;
   workspaceName?: string | null;
-  workspaceIcon?: string | null;
-  workspaceColor?: string | null;
   role?: IndexRole | null;
   inviterName?: string | null;
 };
@@ -325,7 +322,6 @@ export type ActorRef = {
 
 export type PlanRevision = {
   revision: number;
-  revisionId: string;
   title: string;
   /** Only when asked for `withBody`. */
   body: string | null;
@@ -333,7 +329,6 @@ export type PlanRevision = {
   charsRemoved: number;
   actor: ActorRef;
   at: string;
-  operationId: string;
   restoredFrom: number | null;
 };
 
@@ -342,7 +337,6 @@ export type ActivityRow = {
   issueId: string;
   planId: string | null;
   planNumber: number | null;
-  operationId: string;
   /** `activity.type`, such as `plan_created`. */
   type: string;
   family: string;
@@ -394,10 +388,6 @@ export interface IndexApi {
     address: string;
   }): Promise<boolean>;
   leaveWorkspace(input: { workspaceId: string }): Promise<boolean>;
-  setWorkspaceSlug(input: {
-    workspaceId: string;
-    slug: string;
-  }): Promise<string>;
   deleteWorkspace(input: {
     workspaceId: string;
     confirmSlug: string;
@@ -589,7 +579,6 @@ export const INDEX_OPERATIONS = {
   setRole: `mutation SetRole($input: SetRoleInput!) { setRole(input: $input) }`,
   removeMember: `mutation RemoveMember($workspaceId: PHID!, $address: EthereumAddress!) { removeMember(workspaceId: $workspaceId, address: $address) }`,
   leaveWorkspace: `mutation LeaveWorkspace($workspaceId: PHID!) { leaveWorkspace(workspaceId: $workspaceId) }`,
-  setWorkspaceSlug: `mutation SetWorkspaceSlug($workspaceId: PHID!, $slug: String!) { setWorkspaceSlug(workspaceId: $workspaceId, slug: $slug) }`,
   deleteWorkspace: `mutation DeleteWorkspace($workspaceId: PHID!, $confirmSlug: String!) { deleteWorkspace(workspaceId: $workspaceId, confirmSlug: $confirmSlug) }`,
   moveWorkspace: `mutation MoveWorkspace($workspaceId: PHID!, $phase: MovePhase!, $peerUrl: URL!) { moveWorkspace(workspaceId: $workspaceId, phase: $phase, peerUrl: $peerUrl) { phase switchboard { address appKey url } pendingOperations error } }`,
   createInvite: `mutation CreateInvite($input: CreateInviteInput!) { createInvite(input: $input) { ${INVITE} } }`,
@@ -597,9 +586,9 @@ export const INDEX_OPERATIONS = {
   acceptInvite: `mutation AcceptInvite($token: String!, $displayName: String) { acceptInvite(token: $token, displayName: $displayName) { ${OWNER_MEMBERSHIP} } }`,
   acceptInviteUnnamed: `mutation AcceptInvite($token: String!) { acceptInvite(token: $token) { ${OWNER_MEMBERSHIP} } }`,
   invites: `query Invites($workspaceId: PHID!) { invites(workspaceId: $workspaceId) { ${INVITE} } }`,
-  pendingUpgrades: `query PendingUpgrades($workspaceId: PHID!) { pendingUpgrades(workspaceId: $workspaceId) { documentType toVersion release documents failed blockingDevices { switchboardKey label accountAddress clientVersion } } }`,
+  pendingUpgrades: `query PendingUpgrades($workspaceId: PHID!) { pendingUpgrades(workspaceId: $workspaceId) { documentType release documents failed blockingDevices { switchboardKey label accountAddress clientVersion } } }`,
   forceUpgrade: `mutation ForceUpgrade($workspaceId: PHID!, $documentType: String!) { forceUpgrade(workspaceId: $workspaceId, documentType: $documentType) { upgraded failed } }`,
-  invite: `query Invite($token: String!) { invite(token: $token) { state workspaceName workspaceIcon workspaceColor role inviterName } }`,
+  invite: `query Invite($token: String!) { invite(token: $token) { state workspaceName role inviterName } }`,
   serverInfo: `query ServerInfo { serverInfo { version minimumClientVersion appKey trustedTeamMode } }`,
   createWorkspace: `mutation CreateWorkspace($input: CreateWorkspaceInput!) { createWorkspace(input: $input) { workspaceId driveId slug } }`,
   createProject: `mutation CreateProject($input: CreateProjectInput!) { createProject(input: $input) { projectId driveId key } }`,
@@ -619,8 +608,8 @@ export const INDEX_OPERATIONS = {
   issueRelations: `query IssueRelations($workspaceId: PHID!, $issueIds: [PHID!]!) { issueRelations(workspaceId: $workspaceId, issueIds: $issueIds) { id kind sourceStatusCategory targetStatusCategory source { ${REF} } target { ${REF} } } }`,
   searchIssues: `query SearchIssues($workspaceId: PHID!, $text: String!, $projectId: PHID, $includeArchived: Boolean!, $first: Int!) { searchIssues(workspaceId: $workspaceId, text: $text, projectId: $projectId, includeArchived: $includeArchived, first: $first) { row { ${ROW} } rank titleMarked snippet snippetSource } }`,
   indexStatus: `query IndexStatus($workspaceId: PHID!) { indexStatus(workspaceId: $workspaceId) { state indexed total cursor error } }`,
-  planRevisions: `query PlanRevisions($workspaceId: PHID!, $planId: PHID!, $revision: Int, $withBody: Boolean!, $first: Int!, $after: String) { planRevisions(workspaceId: $workspaceId, planId: $planId, revision: $revision, withBody: $withBody, first: $first, after: $after) { rows { revision revisionId title body charsAdded charsRemoved ${ACTOR} at operationId restoredFrom } endCursor hasMore } }`,
-  planActivity: `query PlanActivity($workspaceId: PHID!, $issueId: PHID, $planId: PHID, $first: Int!, $after: String) { planActivity(workspaceId: $workspaceId, issueId: $issueId, planId: $planId, first: $first, after: $after) { rows { id issueId planId planNumber operationId type family ${ACTOR} at summary } endCursor hasMore } }`,
+  planRevisions: `query PlanRevisions($workspaceId: PHID!, $planId: PHID!, $revision: Int, $withBody: Boolean!, $first: Int!, $after: String) { planRevisions(workspaceId: $workspaceId, planId: $planId, revision: $revision, withBody: $withBody, first: $first, after: $after) { rows { revision title body charsAdded charsRemoved ${ACTOR} at restoredFrom } endCursor hasMore } }`,
+  planActivity: `query PlanActivity($workspaceId: PHID!, $issueId: PHID, $planId: PHID, $first: Int!, $after: String) { planActivity(workspaceId: $workspaceId, issueId: $issueId, planId: $planId, first: $first, after: $after) { rows { id issueId planId planNumber type family ${ACTOR} at summary } endCursor hasMore } }`,
   indexChanges: `subscription IndexChanges($workspaceId: PHID!, $cursor: String) { indexChanges(workspaceId: $workspaceId, cursor: $cursor) { cursor changes { kind id projectId } reset } }`,
 } as const satisfies Record<OperationName, string>;
 
@@ -657,32 +646,27 @@ type GraphQLResponse = {
   errors?: { message: string; extensions?: Record<string, unknown> }[];
 };
 
-/**
- * The index subgraph at `${origin}/graphql/issueyard`, called with the
- * signed-in user's bearer token.
- */
-export function graphqlIndexApi(options: {
+type Connection = {
   origin: string;
   token: () => Promise<string | undefined>;
   fetch?: typeof fetch;
   primaryDriveId?: string;
-  /** Revalidate a browser's first read against the newly attached feed. */
-  refreshOnSubscribe?: boolean;
-  /** Polling interval of the change feed's fallback: 1 s on loopback, else 3 s. */
-  pollMs?: number;
-}): IndexApi {
-  const fetchFn = options.fetch ?? ((...args) => fetch(...args));
-  const pollMs = options.pollMs ?? (isLoopback(options.origin) ? 1000 : 3000);
-  async function call<T>(
-    name: Exclude<OperationName, "indexChanges">,
-    variables: Record<string, unknown> = {},
-    signal?: AbortSignal,
-  ): Promise<T> {
-    refuseWhenOutdated(INDEX_OPERATIONS[name]);
-    const token = await options.token();
-    let response: Response;
-    try {
-      response = await fetchFn(`${options.origin}/graphql/issueyard`, {
+};
+
+/** Sends one operation to the index subgraph and returns its `data` object. */
+export async function sendOperation<T>(
+  options: Connection,
+  query: string,
+  variables: Record<string, unknown> = {},
+  signal?: AbortSignal,
+): Promise<T> {
+  refuseWhenOutdated(query);
+  const token = await options.token();
+  let response: Response;
+  try {
+    response = await (options.fetch ?? fetch)(
+      `${options.origin}/graphql/issueyard`,
+      {
         redirect: "error",
         method: "POST",
         headers: {
@@ -693,29 +677,57 @@ export function graphqlIndexApi(options: {
             : {}),
           ...(token ? { authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ query: INDEX_OPERATIONS[name], variables }),
+        body: JSON.stringify({ query, variables }),
         signal,
-      });
-    } catch (error) {
-      throw new IndexApiError("NETWORK", String(error));
-    }
-    const body = (await response.json().catch(() => ({}))) as GraphQLResponse;
-    const first = body.errors?.[0];
-    if (first) {
-      const code = first.extensions?.code;
-      throw new IndexApiError(
-        typeof code === "string" ? code : "UNKNOWN",
-        first.message,
-        first.extensions,
-      );
-    }
-    if (!response.ok || !body.data) {
-      throw new IndexApiError(
-        response.status === 401 ? "UNAUTHENTICATED" : "UNKNOWN",
-        `HTTP ${response.status}`,
-      );
-    }
-    return body.data[FIELD[name] ?? name] as T;
+      },
+    );
+  } catch (error) {
+    throw new IndexApiError("NETWORK", String(error));
+  }
+  const body = (await response.json().catch(() => ({}))) as GraphQLResponse;
+  const first = body.errors?.[0];
+  if (first) {
+    const code = first.extensions?.code;
+    throw new IndexApiError(
+      typeof code === "string" ? code : "UNKNOWN",
+      first.message,
+      first.extensions,
+    );
+  }
+  if (!response.ok || !body.data) {
+    throw new IndexApiError(
+      response.status === 401 ? "UNAUTHENTICATED" : "UNKNOWN",
+      `HTTP ${response.status}`,
+    );
+  }
+  return body.data as T;
+}
+
+/**
+ * The index subgraph at `${origin}/graphql/issueyard`, called with the
+ * signed-in user's bearer token.
+ */
+export function graphqlIndexApi(
+  options: Connection & {
+    /** Revalidate a browser's first read against the newly attached feed. */
+    refreshOnSubscribe?: boolean;
+    /** Polling interval of the change feed's fallback: 1 s on loopback, else 3 s. */
+    pollMs?: number;
+  },
+): IndexApi {
+  const pollMs = options.pollMs ?? (isLoopback(options.origin) ? 1000 : 3000);
+  async function call<T>(
+    name: Exclude<OperationName, "indexChanges">,
+    variables: Record<string, unknown> = {},
+    signal?: AbortSignal,
+  ): Promise<T> {
+    const data = await sendOperation<Record<string, unknown>>(
+      options,
+      INDEX_OPERATIONS[name],
+      variables,
+      signal,
+    );
+    return data[FIELD[name] ?? name] as T;
   }
   async function orBeforeDrives<T>(
     request: () => Promise<T>,
@@ -767,7 +779,6 @@ export function graphqlIndexApi(options: {
       }),
     removeMember: (input) => call("removeMember", input),
     leaveWorkspace: (input) => call("leaveWorkspace", input),
-    setWorkspaceSlug: (input) => call("setWorkspaceSlug", input),
     deleteWorkspace: (input) => call("deleteWorkspace", input),
     moveWorkspace: (input) => call("moveWorkspace", input),
     createInvite: (input) =>

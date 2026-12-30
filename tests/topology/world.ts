@@ -6,16 +6,12 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { hostKeyRoute } from "../desktop/switchboard-client.ts";
+import { claimAndDelegate } from "../desktop/switchboard-client.ts";
 import {
+  CONSOLE_STUB,
   RenownDouble,
-  testWallet,
   type TestIdentity,
 } from "../harness/renown/index.ts";
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.ts";
 
 const env = (name: string) => {
   const value = process.env[name];
@@ -29,7 +25,6 @@ const PH_CLI = "/work/node_modules/.bin/ph-cli";
 const DESKTOP_CONNECT_ORIGIN = "http://127.0.0.1:6879";
 
 export type Desktop = {
-  name: string;
   url: string;
   owner: TestIdentity;
 };
@@ -39,14 +34,7 @@ export type World = {
   homeUrl: string;
   /** The key the hosted Switchboard was signed in with, from `ph login --show-did`. */
   hostedBotKey: string;
-  operator: TestIdentity;
   desktops: { a: Desktop; b: Desktop };
-  /** The index subgraph of the hosted Switchboard, called with `caller`'s token. */
-  hosted<T = Record<string, unknown>>(
-    caller: TestIdentity,
-    query: string,
-    variables?: Record<string, unknown>,
-  ): Promise<{ data: T | null; errors: { message: string }[] }>;
 };
 
 /** Polls `read` until it returns a value, or throws with `what` after `ms`. */
@@ -94,22 +82,11 @@ function run(
 async function signInHostedBot(renown: RenownDouble, botName: string) {
   const bin = "/tmp/topology-bin";
   mkdirSync(bin, { recursive: true });
-  writeFileSync(
-    join(bin, "xdg-open"),
-    `#!/bin/sh
-exec node -e '
-const u = new URL(process.argv[1]);
-fetch(u.origin + "/console", { method: "POST", body: new URLSearchParams({
-  session: u.searchParams.get("session") ?? "",
-  connect: u.searchParams.get("connect") ?? "",
-  account: ${JSON.stringify(botName)},
-}) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));
-' "$1"
-`,
-  );
+  writeFileSync(join(bin, "xdg-open"), CONSOLE_STUB);
   chmodSync(join(bin, "xdg-open"), 0o755);
   const loginEnv = {
     ...process.env,
+    BOT_ACCOUNT: botName,
     PATH: `${bin}:${process.env.PATH ?? ""}`,
     PH_USER_DATA_DIR: HOSTED_DATA,
   };
@@ -141,31 +118,9 @@ async function claimDesktop(
     async () => (await fetch(`${url}/ready`)).ok,
     240_000,
   );
-  const token = await owner.bearerToken();
-  const claimed = await fetch(`${url}/api/issueyard/bootstrap/claim`, {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${token}`,
-      origin: DESKTOP_CONNECT_ORIGIN,
-    },
-  });
-  if (claimed.status !== 200) {
-    throw new Error(`${name} claim answered ${claimed.status}`);
-  }
-  const started = await hostKeyRoute(
-    url,
-    token,
-    "start",
-    DESKTOP_CONNECT_ORIGIN,
-  );
-  await renown.approveConsole(started.body.approveUrl ?? "", owner.name);
-  await eventually(
-    `${name} host key delegated`,
-    async () =>
-      (await hostKeyRoute(url, token, "status")).body.state === "delegated",
-    60_000,
-  );
-  return { name, url, owner };
+  const stack = { switchboardUrl: url, connectUrl: DESKTOP_CONNECT_ORIGIN };
+  await claimAndDelegate(stack, renown, owner, name);
+  return { url, owner };
 }
 
 async function build(): Promise<World> {
@@ -207,27 +162,7 @@ async function build(): Promise<World> {
     renown,
     homeUrl,
     hostedBotKey,
-    operator,
     desktops: { a, b },
-    async hosted<T>(caller: TestIdentity, query: string, variables = {}) {
-      const response = await fetch(`${homeUrl}/graphql/issueyard`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-          authorization: `Bearer ${await caller.bearerToken()}`,
-        },
-        body: JSON.stringify({ query, variables }),
-      });
-      const body = (await response.json()) as {
-        data?: unknown;
-        errors?: { message: string }[];
-      };
-      return {
-        data: (body.data ?? null) as T | null,
-        errors: body.errors ?? [],
-      };
-    },
   };
 }
 
@@ -238,5 +173,3 @@ export function topologyWorld(): Promise<World> {
   world ??= build();
   return world;
 }
-
-export { testWallet };

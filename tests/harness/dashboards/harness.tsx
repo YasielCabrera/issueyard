@@ -2,16 +2,7 @@
 // documents: a writer applies the real reducers, so a save changes the
 // documents the page then lists. Test files must mock
 // "@powerhousedao/reactor-browser" with mockReactorBrowser first.
-import { render } from "@testing-library/react";
-import {
-  RouterProvider,
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  useRouterState,
-  type AnyRouter,
-} from "@tanstack/react-router";
+import { useRouterState, type AnyRouter } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 import { DashboardV1 } from "../../../document-models/index.js";
 import { TooltipProvider } from "../../../ui/components/ui/tooltip.js";
@@ -21,6 +12,7 @@ import { IndexApiProvider } from "../../../ui/lib/use-index-api.js";
 import { WorkspaceProvider } from "../../../ui/lib/workspace-context.js";
 import { WorkspaceViewsProvider } from "../../../ui/lib/workspace-shell.js";
 import { FakeIndexApi } from "../../../ui/screens/testing/fake-index-api.js";
+import { renderInRouter } from "../../../ui/screens/testing/render.js";
 import { workspace, workspaceDataOf } from "../../views/fixture.js";
 import type { ViewsWorkspace } from "../../../ui/screens/views/model/workspace.js";
 import { DashboardsApiProvider } from "../../../ui/screens/dashboards/api.js";
@@ -82,7 +74,7 @@ export function renderDashboards(options: {
   dashboardId?: string;
   /** Sets the fake API up before anything loads. */
   prepare?: (api: FakeDashboardsApi) => void;
-}): ReturnType<typeof render> & DashboardHarness {
+}): DashboardHarness {
   const api = new FakeDashboardsApi();
   options.prepare?.(api);
   const index = new FakeIndexApi();
@@ -133,8 +125,7 @@ export function renderDashboards(options: {
         type: "INIT_DASHBOARD",
         input: { name: input.name, widgets: input.widgets },
       });
-      current = [...current, document];
-      publish(current);
+      publish([...current, document]);
       return Promise.resolve(id);
     },
     execute: (documentId, actions) =>
@@ -189,26 +180,11 @@ export function renderDashboards(options: {
     );
   }
 
-  const root = createRootRoute();
-  const any = createRoute({
-    getParentRoute: () => root,
-    path: "$",
-    component: Page,
-  });
-  const home = createRoute({
-    getParentRoute: () => root,
-    path: "/",
-    component: Page,
-  });
   const start = projectKey
     ? `/acme/${projectKey}/dashboards/${options.dashboardId ?? ""}`
     : `/acme/dashboards/${options.dashboardId ?? ""}`;
-  const router = createRouter({
-    routeTree: root.addChildren([home, any]),
-    history: createMemoryHistory({ initialEntries: [start] }),
-  });
-  const rendered = render(<RouterProvider router={router} />);
-  const harness: DashboardHarness = {
+  const { router } = renderInRouter(<Page />, start);
+  return {
     router,
     api,
     index,
@@ -216,5 +192,4 @@ export function renderDashboards(options: {
     documents: () => current,
     remote: (documentId, action) => apply(documentId, [action]),
   };
-  return { ...rendered, ...harness };
 }

@@ -10,7 +10,7 @@ import {
 import { cn } from "../../lib/utils.js";
 import { formatDate, formatLongDate, toDate } from "../../strings/dates.js";
 import { t } from "../../strings/index.js";
-import { dayDiff } from "../cycles/model.js";
+import { daysBetween } from "../cycles/model.js";
 import { calendarDay, DATE_SHORTCUTS, dateShortcuts } from "../issue/dates.js";
 import { PILL } from "./pill.js";
 
@@ -36,10 +36,10 @@ export function timeFrameLines(dates: InitiativeDates, now: Date): string[] {
   const today = calendarDay(now);
   const lines: string[] = [];
   if (target) {
-    const past = dayDiff(target, today);
-    const left = dayDiff(today, target) + 1;
+    const past = daysBetween(target, today);
+    const left = daysBetween(today, target) + 1;
     if (start) {
-      const days = dayDiff(start, target) + 1;
+      const days = daysBetween(start, target) + 1;
       lines.push(
         overdue
           ? t("initiatives.dates.past", { days, past })

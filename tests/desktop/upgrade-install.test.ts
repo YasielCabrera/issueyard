@@ -1,14 +1,12 @@
 /** @module-tag slow */
 // 15 criterion 14 on the desktop host in CI mode: a seeded desktop is
-// started by a release that finds the stores of another one. No previous
-// build exists to install over (this is 1.0.0), so the "previous release" is
-// the same build with `version.json` rewritten to 0.9.0. That proves the
-// copy, the migration start and the data's survival across the starts, not
-// that two different builds read each other's stores: the nightly test that
-// builds the last `v*` tag starts once a second release exists, and
-// installer-over-installer is on the release checklist. Five stack starts, so
-// it runs locally and in the nightly `slow` job. Opt-in like stack.test.ts:
-// `pnpm test:desktop` sets ISSUEYARD_STACK_TESTS=1.
+// started by a release that finds the stores of another one. The "previous
+// release" is the same build with `version.json` rewritten to 0.9.0, which
+// proves the copy, the migration start and the data's survival, not that two
+// builds read each other's stores: released-upgrade.test.ts covers real older
+// builds, and installer-over-installer is on the release checklist. Tagged
+// slow: it runs locally and in the hand-started `slow` job. Opt-in like
+// stack.test.ts: `pnpm test:desktop` sets ISSUEYARD_STACK_TESTS=1.
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,16 +14,14 @@ import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
 import { seededDesktop, type Seeded, waitFor } from "./seeded-desktop.ts";
 import {
   buildDesktopStack,
+  connectPort,
   freshDataDir,
   projectRoot,
   startDesktopStack,
   startPhRun,
+  switchboardPort,
 } from "./stack.ts";
 
-const switchboardPort = Number(
-  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
-);
-const connectPort = Number(process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879);
 const START = 180_000;
 
 const running = (
@@ -46,7 +42,6 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
       switchboardPort,
       connectPort,
       dataDir,
-      keepDataDir: true,
       renownUrl: renown.url,
     });
     const versionFile = path.join(issueyard, "version.json");

@@ -45,7 +45,6 @@ export function initiativeWorld() {
   }
 
   return {
-    stored,
     init(
       id: string,
       input: {
@@ -65,22 +64,6 @@ export function initiativeWorld() {
         "INIT_INITIATIVE",
         full,
         actions.initInitiative(full as never),
-      );
-    },
-    setStatus(id: string, status: string, at: string) {
-      return deliver(
-        id,
-        "SET_INITIATIVE_STATUS",
-        { status, at },
-        actions.setInitiativeStatus({ status, at } as never),
-      );
-    },
-    addProject(id: string, projectId: string, at: string) {
-      return deliver(
-        id,
-        "ADD_INITIATIVE_PROJECT",
-        { projectId, at },
-        actions.addInitiativeProject({ projectId, at }),
       );
     },
   };

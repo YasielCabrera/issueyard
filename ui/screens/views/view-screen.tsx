@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { Button } from "../../components/ui/button.js";
 import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
@@ -45,7 +46,7 @@ import { FilterMenu, FilterPills } from "./filter-bar.js";
 import { useDebounced } from "./hooks.js";
 import { composeGroups } from "./model/compose.js";
 import {
-  AVAILABLE_LAYOUTS,
+  LAYOUTS,
   defaultDisplay,
   hideOffFeatures,
   restoreHidden,
@@ -63,12 +64,7 @@ import { useTree } from "./tree/use-tree.js";
 import { useViewEdits } from "./undo/use-view-edits.js";
 import { Table } from "./table.js";
 import { ViewProvider, useSelection, type ViewApi } from "./view-context.js";
-import {
-  ConfirmDialog,
-  SaveViewDialog,
-  ViewTabs,
-  type FixedTab,
-} from "./view-tabs.js";
+import { SaveViewDialog, ViewTabs, type FixedTab } from "./view-tabs.js";
 
 const NO_FILTERS: readonly FilterSet[] = [];
 
@@ -131,7 +127,7 @@ export function ViewScreen(props: ViewScreenProps) {
     () => hideOffFeatures(effective.display, features),
     [effective.display, features],
   );
-  const layout: Layout = AVAILABLE_LAYOUTS.includes(effective.layout)
+  const layout: Layout = LAYOUTS.includes(effective.layout)
     ? effective.layout
     : "board";
   const dated = layout === "timeline" || layout === "calendar";
@@ -339,7 +335,7 @@ export function ViewScreen(props: ViewScreenProps) {
       }
       openInMode(
         data.slug,
-        mode === "page" ? ref : (row.key ?? key),
+        mode === "page" ? ref : key,
         mode === "page" ? "page" : undefined,
       );
     },
@@ -497,7 +493,7 @@ export function ViewScreen(props: ViewScreenProps) {
     if (index === -1 || !next) return index !== -1;
     selection.setFocused(next.id);
     // Stepping replaces the entry, so Back still closes the panel.
-    go(withIssue(here, next.key ?? issueKey(next, data)), { replace: true });
+    go(withIssue(here, issueKey(next, data)), { replace: true });
     return true;
   };
 
@@ -557,8 +553,7 @@ export function ViewScreen(props: ViewScreenProps) {
             dirty={effective.dirty}
             favorites={scopeViews.favorites}
             viewer={data.viewer}
-            canCreate={writer}
-            canWriteShared={writer}
+            canWrite={writer}
             actions={{
               onSelect: (view) => props.onOpenView(view.id),
               onCreate: () => setDialog({ kind: "create" }),
@@ -628,7 +623,7 @@ export function ViewScreen(props: ViewScreenProps) {
               aria-label={t("views.toolbar.layout")}
               className="flex items-center rounded-md bg-muted p-0.5"
             >
-              {AVAILABLE_LAYOUTS.map((l, i) => {
+              {LAYOUTS.map((l, i) => {
                 const Icon = {
                   board: LayoutGrid,
                   table: Rows3,
@@ -758,7 +753,6 @@ export function ViewScreen(props: ViewScreenProps) {
       <IssueDialogs dialog={issueDialog} onClose={() => setIssueDialog(null)} />
       {dialog?.kind === "create" && (
         <SaveViewDialog
-          open
           mode="create"
           initial={
             dialog.from
@@ -770,11 +764,10 @@ export function ViewScreen(props: ViewScreenProps) {
           }
           onOpenChange={(open) => !open && setDialog(null)}
           onSubmit={async (input) => {
-            const source = dialog.from ? dialog.from.base : { ...effective };
             const id = await viewActions.create({
               ...input,
               scope: props.tabScope,
-              base: { ...source, layout: source.layout },
+              base: dialog.from?.base ?? effective,
               position: Date.now(),
             });
             if (!dialog.from) state.discard();
@@ -784,7 +777,6 @@ export function ViewScreen(props: ViewScreenProps) {
       )}
       {dialog?.kind === "rename" && (
         <SaveViewDialog
-          open
           mode="rename"
           initial={{ name: dialog.view.name, icon: dialog.view.icon }}
           onOpenChange={(open) => !open && setDialog(null)}
@@ -793,11 +785,10 @@ export function ViewScreen(props: ViewScreenProps) {
       )}
       {dialog?.kind === "delete" && (
         <ConfirmDialog
-          open
           title={t("views.delete.title", { name: dialog.view.name })}
           body={t("views.delete.body")}
           confirm={t("views.tabs.delete")}
-          onOpenChange={(open) => !open && setDialog(null)}
+          onClose={() => setDialog(null)}
           onConfirm={() => {
             const view = dialog.view;
             void viewActions
@@ -807,6 +798,7 @@ export function ViewScreen(props: ViewScreenProps) {
                   props.onSelectFixed(props.fixed[0].id);
               })
               .catch(() => toast.error(t("views.delete.failed")));
+            setDialog(null);
           }}
         />
       )}

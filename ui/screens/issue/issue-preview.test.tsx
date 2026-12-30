@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import {
   act,
-  cleanup,
   fireEvent,
   screen,
   waitFor,
@@ -13,8 +12,6 @@ import { t } from "../../strings/index.js";
 import { issue, project } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
-
-afterEach(cleanup);
 
 const BOB = "0x0000000000000000000000000000000000000b0b";
 
@@ -93,7 +90,7 @@ describe("issue reference preview (05 Issue references)", () => {
     expect(text).toContain("Issueyard");
     expect(text).toContain("Fix login");
     expect(text).toContain("In Progress");
-    expect(text).toContain(t("priority.high"));
+    expect(text).toContain(t("priority.HIGH"));
     expect(within(card).getByLabelText("Bob Ray")).toBeTruthy();
     expect(text).toContain("bug");
     expect(text).toContain("+1");

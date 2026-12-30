@@ -73,8 +73,6 @@ export function WorkspaceGitHub(props: {
   api: GitHubApi | undefined;
   /** The hosted Switchboard's routes: the app's installations and webhook URL. */
   hosted?: HostedGitHubApi;
-  /** For tests: "now" for the rate-limit time. */
-  now?: Date;
 }) {
   const { api, workspace } = props;
   const workspaceId = workspace.header.id;
@@ -131,8 +129,6 @@ export function WorkspaceGitHub(props: {
               const state = status?.connections.find(
                 (item) => item.id === connection.id,
               );
-              const canRemove =
-                admin || connection.ownerAddress.toLowerCase() === props.me;
               return (
                 <li
                   key={connection.id}
@@ -157,22 +153,17 @@ export function WorkspaceGitHub(props: {
                       ? t("github.state.reconnect")
                       : state?.state === "RATE_LIMITED" && state.pausedUntil
                         ? t("github.state.rateLimited", {
-                            time: formatDate(
-                              new Date(state.pausedUntil),
-                              props.now ?? new Date(),
-                            ),
+                            time: formatDate(new Date(state.pausedUntil)),
                           })
                         : t("github.state.connected")}
                   </span>
-                  {canRemove && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => void disconnect(connection.id)}
-                    >
-                      {t("github.disconnect")}
-                    </Button>
-                  )}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => void disconnect(connection.id)}
+                  >
+                    {t("github.disconnect")}
+                  </Button>
                 </li>
               );
             })}
@@ -192,12 +183,10 @@ export function WorkspaceGitHub(props: {
             .filter((connection) => connection.kind === "APP_INSTALLATION")
             .map((connection) => connection.accountLogin)}
           onChanged={refresh}
-          now={props.now}
         />
       )}
       {api && connecting && (
         <ConnectGitHubDialog
-          open={connecting}
           onOpenChange={setConnecting}
           workspaceId={workspaceId}
           api={api}
@@ -224,7 +213,6 @@ type Step =
  * caller's login, both through the index subgraph.
  */
 export function ConnectGitHubDialog(props: {
-  open: boolean;
   onOpenChange: (open: boolean) => void;
   workspaceId: string;
   api: GitHubApi;
@@ -277,7 +265,7 @@ export function ConnectGitHubDialog(props: {
   const ghAccounts = accounts.filter((account) => account.source === "gh-cli");
   const envAccounts = accounts.filter((account) => account.source === "env");
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <Dialog open onOpenChange={props.onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t("github.connect")}</DialogTitle>

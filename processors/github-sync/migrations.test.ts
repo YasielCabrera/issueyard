@@ -2,6 +2,7 @@ import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { sql } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
+import { columnsByTable } from "../../tests/harness/columns.js";
 import { GITHUB_SYNC_TABLES, down, up } from "./migrations.js";
 
 let db: IRelationalDb | undefined;
@@ -43,7 +44,6 @@ const COLUMNS: Record<(typeof GITHUB_SYNC_TABLES)[number], string[]> = {
     "pr_watermark",
     "pr_pass_start",
     "pr_pass_page",
-    "pr_page1_etag",
     "next_run_at",
   ],
   request_etags: ["repository_id", "url", "etag"],
@@ -134,20 +134,12 @@ describe("github-sync tables", () => {
     db = createTestRelationalDb();
     await up(db);
     await up(db);
-    const { rows } = await sql<{ table_name: string; column_name: string }>`
-      select table_name, column_name from information_schema.columns
-      where table_schema not in ('pg_catalog', 'information_schema')`.execute(
-      db,
-    );
-    const created = new Map<string, string[]>();
-    for (const row of rows) {
-      if (!GITHUB_SYNC_TABLES.includes(row.table_name as never)) continue;
-      created.set(row.table_name, [
-        ...(created.get(row.table_name) ?? []),
-        row.column_name,
-      ]);
-    }
-    expect([...created.keys()].sort()).toEqual([...GITHUB_SYNC_TABLES].sort());
+    const created = await columnsByTable(db);
+    expect(
+      [...created.keys()]
+        .filter((table) => GITHUB_SYNC_TABLES.includes(table as never))
+        .sort(),
+    ).toEqual([...GITHUB_SYNC_TABLES].sort());
     for (const table of GITHUB_SYNC_TABLES) {
       expect([...(created.get(table) ?? [])].sort(), table).toEqual(
         [...COLUMNS[table]].sort(),

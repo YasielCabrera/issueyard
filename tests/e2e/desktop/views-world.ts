@@ -5,7 +5,7 @@
 // holds what the Switchboard sent.
 import type { BrowserContext, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { expect, test as desktopTest } from "./fixture.js";
+import { expect, openDesktopPage, test as desktopTest } from "./fixture.js";
 import { seedWorld, type IssueSeed, type World } from "./world.js";
 
 export const SLUG = "acme";
@@ -54,12 +54,7 @@ function specs(key: "IY" | "OPS"): IssueSeed[] {
 export const test = desktopTest.extend<{ page: Page }, { world: ViewsWorld }>({
   world: [
     async ({ desktop, browser }, provide) => {
-      const context = await browser.newContext({
-        baseURL: desktop.stack.connectUrl,
-        viewport: { width: 1440, height: 900 },
-        serviceWorkers: "block",
-      });
-      const page = await context.newPage();
+      const page = await openDesktopPage(browser, desktop);
       const world = await seedWorld(page, desktop, {
         name: "Acme",
         slug: SLUG,
@@ -74,8 +69,8 @@ export const test = desktopTest.extend<{ page: Page }, { world: ViewsWorld }>({
           },
         ],
       });
-      await provide({ ...world, context, page });
-      await context.close();
+      await provide({ ...world, context: page.context(), page });
+      await page.context().close();
     },
     { scope: "worker", timeout: 600_000 },
   ],

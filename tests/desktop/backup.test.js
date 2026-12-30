@@ -28,7 +28,7 @@ import {
   backupState,
   requestBackup,
 } from "../../subgraphs/issueyard/desktop-backup.ts";
-import { fakePhDir, OWNER } from "./backup-fixture.ts";
+import { fakePhDir, logger, OWNER } from "./backup-fixture.ts";
 
 const posix = process.platform !== "win32";
 
@@ -70,16 +70,6 @@ function desktopData() {
   mkdirSync(path.join(phDir, "run"), { recursive: true });
   writeFileSync(path.join(phDir, "run", "desktop.json"), "{}");
   writeFileSync(path.join(phDir, "reactor-storage.lock"), '{"pid":1}');
-}
-
-function logger() {
-  /** @type {string[]} */
-  const lines = [];
-  return {
-    lines,
-    info: (/** @type {string} */ line) => lines.push(line),
-    warn: (/** @type {string} */ line) => lines.push(line),
-  };
 }
 
 function ask(where = destination) {
@@ -205,7 +195,7 @@ describe("the desktop backup", () => {
       now: new Date("2026-12-09T11:00:05Z"),
       logger: log,
     });
-    const events = log.lines.map((line) => JSON.parse(line).event);
+    const events = log.events();
     expect(events.indexOf("backup_made")).toBeGreaterThanOrEqual(0);
     expect(events.indexOf("backup_made")).toBeLessThan(
       events.indexOf("stores_copied"),

@@ -73,9 +73,7 @@ export function useSaveState() {
           if (latest.current !== id) return;
           setState({
             kind: "failed",
-            code: errorCodeOf(
-              error as { message?: string; code?: string; kind?: string },
-            ),
+            code: errorCodeOf(error as Error),
             retry: () => {
               setState({ kind: "saving" });
               void attempt();

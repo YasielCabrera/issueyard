@@ -102,19 +102,27 @@ describe("the index API client", () => {
     });
   });
 
-  it("raises the error's catalog code", async () => {
+  it("raises the error's catalog code with its extensions", async () => {
     const api = graphqlIndexApi({
       origin: "http://x",
       token: async () => undefined,
       fetch: async () =>
         Response.json({
           data: null,
-          errors: [{ message: "taken", extensions: { code: "SLUG_TAKEN" } }],
+          errors: [
+            {
+              message: "taken",
+              extensions: { code: "SLUG_TAKEN", kind: "workspace" },
+            },
+          ],
         }),
     });
     const failure = api.createWorkspace({ name: "Acme", slug: "acme" });
     await expect(failure).rejects.toBeInstanceOf(IndexApiError);
-    await expect(failure).rejects.toMatchObject({ code: "SLUG_TAKEN" });
+    await expect(failure).rejects.toMatchObject({
+      code: "SLUG_TAKEN",
+      extensions: { kind: "workspace" },
+    });
   });
 
   it("asks a Switchboard from before several drives without the arguments it doesn't know", async () => {
@@ -468,28 +476,6 @@ describe("the change feed", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].auth).toBeNull();
     stop();
-  });
-
-  it("keeps a GraphQL error's extensions beside its code", async () => {
-    const api = graphqlIndexApi({
-      origin: "http://127.0.0.1:1",
-      token: async () => undefined,
-      fetch: async () =>
-        Response.json({
-          errors: [
-            {
-              message: "no",
-              extensions: { code: "NOT_FOUND", kind: "workspace" },
-            },
-          ],
-        }),
-    });
-    await expect(
-      api.resolveRef({ workspaceId: "w", ref: "IY-1" }),
-    ).rejects.toMatchObject({
-      code: "NOT_FOUND",
-      extensions: { kind: "workspace" },
-    });
   });
 
   it("asks nothing for an empty list of ids", async () => {

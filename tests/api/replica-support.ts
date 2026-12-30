@@ -1,14 +1,6 @@
 // Calls the replica tests make on a Switchboard's index subgraph.
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.js";
+import { postGraphql, type GraphQLBody } from "../harness/graphql.js";
 import type { TestIdentity } from "../harness/renown/index.js";
-
-export type GraphQLBody<T> = {
-  data?: T | null;
-  errors?: { message: string; extensions?: { code?: string } }[];
-};
 
 /** A call to the index subgraph of `switchboard` as `caller`. */
 export async function callIndex<T = Record<string, unknown>>(
@@ -17,16 +9,13 @@ export async function callIndex<T = Record<string, unknown>>(
   query: string,
   variables: Record<string, unknown> = {},
 ): Promise<GraphQLBody<T>> {
-  const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${await caller.bearerToken()}`,
-      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  return (await response.json()) as GraphQLBody<T>;
+  const { body } = await postGraphql<T>(
+    `${switchboard.url}/graphql/issueyard`,
+    query,
+    variables,
+    { token: await caller.bearerToken() },
+  );
+  return body;
 }
 
 export const ATTACH = `mutation ($ownerUrl: URL!, $driveId: PHID!) {

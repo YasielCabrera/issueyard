@@ -313,19 +313,7 @@ describe("delivery", () => {
       w.actions.issue.addAssignee({ address: BOB, at: AT }),
       ALICE,
     );
-    await w.redeliver({
-      operation: {
-        ...entry.operation,
-        id: "del",
-        action: {
-          ...entry.operation.action,
-          type: "DELETE_DOCUMENT",
-          scope: "document",
-          input: { documentId: w.issueId },
-        },
-      },
-      context: { ...entry.context, scope: "document" },
-    });
+    await w.deleteIssue();
     await w.redeliver(entry);
     const rows = await w.rows();
     expect(rows).toHaveLength(1);
@@ -335,27 +323,12 @@ describe("delivery", () => {
   it("announces the people whose badge a deleted issue changes, after the rows are committed", async () => {
     w = await world();
     await w.create(ALICE);
-    const entry = await w.issue(
-      w.actions.issue.addAssignee({ address: BOB, at: AT }),
-      ALICE,
-    );
+    await w.issue(w.actions.issue.addAssignee({ address: BOB, at: AT }), ALICE);
     const heard: { workspaceId: string; addresses: readonly string[] }[] = [];
     w.engine.onChanged((workspaceId, addresses) => {
       heard.push({ workspaceId, addresses });
     });
-    await w.redeliver({
-      operation: {
-        ...entry.operation,
-        id: "del",
-        action: {
-          ...entry.operation.action,
-          type: "DELETE_DOCUMENT",
-          scope: "document",
-          input: { documentId: w.issueId },
-        },
-      },
-      context: { ...entry.context, scope: "document" },
-    });
+    await w.deleteIssue();
     expect(heard).toEqual([{ workspaceId: "ws-1", addresses: [BOB] }]);
   });
 
@@ -422,10 +395,9 @@ describe("agents", () => {
       ALICE,
     );
     const rows = await w.rows();
-    expect(
-      rows.every((r) => r.agent_id === null || r.address !== r.agent_id),
-    ).toBe(true);
-    expect(rows.map((r) => r.address)).not.toContain("agent-1");
+    const addresses = rows.map((r) => r.address);
+    expect(addresses).not.toContain("agent-1");
+    expect(addresses).not.toContain(AGENT_KEY);
     expect(types(rows, ALICE)).toEqual([]);
   });
 

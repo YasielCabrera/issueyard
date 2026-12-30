@@ -2,11 +2,16 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "@playwright/test";
 import { expect, it } from "vitest";
 import { startTracker } from "../harness/tracker/index.js";
 import { localTitle } from "./member.js";
-import { installAndOpen, observe, packFixture, serveConnect } from "./site.js";
+import {
+  installAndOpen,
+  observe,
+  pageText,
+  packFixture,
+  serveConnect,
+} from "./site.js";
 
 const host = process.env.ISSUEYARD_CONNECT_FIXTURE;
 
@@ -29,15 +34,7 @@ it.skipIf(!host)(
         appKey: tracker.switchboard.identity.appKey,
       },
     });
-    const browser = await chromium.launchPersistentContext(
-      join(tmp, "profile"),
-      {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(),
-      },
-    );
+    const browser = await site.launch(join(tmp, "profile"));
     const page = await browser.newPage();
     const logs = observe(page);
     page.setDefaultTimeout(15000);
@@ -109,13 +106,7 @@ it.skipIf(!host)(
       expect(await createProject.isEnabled()).toBe(true);
       expect(await localTitle(page, initial)).toBe("First copy");
     } catch (error) {
-      console.error(
-        await page
-          .locator("body")
-          .innerText({ timeout: 3000 })
-          .catch(() => ""),
-        logs.slice(-12),
-      );
+      console.error(await pageText(page), logs.slice(-12));
       throw error;
     } finally {
       await browser.close();

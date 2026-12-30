@@ -19,6 +19,7 @@ const ONE_BAR_EACH = new Set(["STATUS", "PRIORITY", "PROJECT"]);
 
 export function BreakdownWidget(props: WidgetProps) {
   const { values, context, actions } = props;
+  const { drill } = actions;
   const api = useDashboardsApi();
   const filters = values.filters as FilterSet;
   const by = values.by as string;
@@ -63,12 +64,8 @@ export function BreakdownWidget(props: WidgetProps) {
               total={total}
               projectId={context.projectId}
               open={(bar) => {
-                const next = actions.drill
-                  ? barFilters(filters, by, bar.key, project)
-                  : null;
-                return next && actions.drill
-                  ? () => actions.drill!(next)
-                  : undefined;
+                const next = drill && barFilters(filters, by, bar.key, project);
+                return next ? () => drill(next) : undefined;
               }}
             />
           </>
@@ -120,9 +117,7 @@ function Bars(props: {
     <ul className="-mx-1.5 flex min-h-0 flex-1 flex-col gap-0.5 overflow-auto text-sm">
       {props.bars.map((bar) => {
         const onOpen = props.open(bar);
-        const share = props.total
-          ? Math.round((bar.value / props.total) * 100)
-          : 0;
+        const share = Math.round((bar.value / props.total) * 100);
         const row = (
           <>
             <span className="flex min-w-0 items-center gap-2">

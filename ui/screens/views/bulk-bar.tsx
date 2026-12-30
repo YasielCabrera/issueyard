@@ -3,7 +3,6 @@
 // Restore, Delete, Copy IDs, ×. Cycle and Initiative join in M5.
 import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
 import { Button } from "../../components/ui/button.js";
 import {
   DropdownMenu,
@@ -11,22 +10,20 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
-import { PriorityIcon, StatusIcon } from "./marks.js";
+import { PriorityIcon } from "../../components/priority-icon.js";
+import { StatusIcon } from "../../components/status-icon.js";
 import type { IssueRow } from "../../lib/index-api.js";
+import { PRIORITIES } from "../../lib/statuses.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";
 import type { BulkChange } from "./model/edits.js";
 import { resolveDay } from "./model/filters.js";
-import { PRIORITIES, statusesInScope } from "./model/groups.js";
+import { labelChoices, statusesInScope } from "./model/groups.js";
 import { viewerClock } from "./model/query.js";
 import { offeredCycles, utcDay } from "../cycles/model.js";
 import { InitiativePicker } from "../initiatives/initiative-picker.js";
-import {
-  canWrite,
-  memberName,
-  projectById,
-  issueKey,
-} from "./model/workspace.js";
+import { canWrite, memberName, projectById } from "./model/workspace.js";
+import { copyText, copyToClipboard } from "./actions/copy.js";
 import { isGitHubLinked } from "./actions/move-plan.js";
 import { MATCHING_LIMIT } from "./actions/select-matching.js";
 import { useView } from "./view-context.js";
@@ -63,21 +60,7 @@ export function BulkBar(props: {
   const writer = canWrite(data.role);
   const change = (c: BulkChange) => void view.bulk(rows, c);
   const workspaceScope = view.scope.kind === "workspace";
-  const labelChoices = workspaceScope
-    ? [
-        ...new Map(
-          data.projects
-            .flatMap((p) => p.labels)
-            .map((l) => [l.name.toLowerCase(), l]),
-        ).values(),
-      ].map((l) => ({
-        value: `name:${l.name.toLowerCase()}`,
-        label: l,
-      }))
-    : (
-        projectById(data, (view.scope as { projectId: string }).projectId)
-          ?.labels ?? []
-      ).map((l) => ({ value: l.id, label: l }));
+  const labels = labelChoices(data, view.scope);
   const labelState = (value: string) => {
     const on = rows.filter((r) =>
       projectById(data, r.projectId)?.labels.some(
@@ -165,9 +148,9 @@ export function BulkBar(props: {
               );
             })}
           </Menu>
-          {labelChoices.length > 0 && (
+          {labels.length > 0 && (
             <Menu label={t("views.menu.labels")}>
-              {labelChoices.map(({ value, label }) => {
+              {labels.map(({ value, name, color }) => {
                 const state = labelState(value);
                 return (
                   <DropdownMenuItem
@@ -192,9 +175,9 @@ export function BulkBar(props: {
                     <span
                       aria-hidden
                       className="size-1.5 rounded-full"
-                      style={{ background: label.color }}
+                      style={{ background: color }}
                     />
-                    {label.name}
+                    {name}
                   </DropdownMenuItem>
                 );
               })}
@@ -293,12 +276,7 @@ export function BulkBar(props: {
       <Button
         variant="ghost"
         size="sm"
-        onClick={() => {
-          void navigator.clipboard
-            ?.writeText(rows.map((r) => issueKey(r, data)).join(", "))
-            .catch(() => undefined);
-          toast(t("views.menu.copied"));
-        }}
+        onClick={() => void copyToClipboard(copyText("id", rows, data))}
       >
         {t("views.bulk.copyIds")}
       </Button>

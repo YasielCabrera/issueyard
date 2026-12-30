@@ -64,7 +64,7 @@ export function replicaOwners(syncManager, driveId) {
 }
 
 /** @param {Res} res @param {number} status @param {object} body */
-function sendJson(res, status, body) {
+export function sendJson(res, status, body) {
   res.statusCode = status;
   res.setHeader("Content-Type", "application/json");
   res.end(JSON.stringify(body));
@@ -133,8 +133,7 @@ async function readBody(req) {
 export function proxied(method, path, handler, owners, reservations) {
   const verb = method.toUpperCase();
   const reservationRoute = path.startsWith("/attachments/reservations");
-  const byReservation =
-    reservationRoute && path === "/attachments/reservations/:reservationId";
+  const byReservation = path === "/attachments/reservations/:reservationId";
   const download =
     (verb === "GET" || verb === "HEAD") &&
     path.startsWith("/attachments/:hash");
@@ -200,18 +199,16 @@ export function proxied(method, path, handler, owners, reservations) {
       const [owner] = known;
       if (known.length > 1 || !owner)
         return sendJson(res, 409, { error: "ambiguous_owner" });
-      {
-        const answer = await fetch(`${owner}${route}`, {
-          method: verb,
-          redirect: "error",
-          credentials: "omit",
-          headers: forwardedHeaders(req),
-        }).catch(() => undefined);
-        if (answer && answer.status !== 404) return relay(res, answer);
-        await answer?.body?.cancel();
-        // The local store may hold the only copy: a move to another server
-        // doesn't copy attachment bytes. Its route checks the caller itself.
-      }
+      const answer = await fetch(`${owner}${route}`, {
+        method: verb,
+        redirect: "error",
+        credentials: "omit",
+        headers: forwardedHeaders(req),
+      }).catch(() => undefined);
+      if (answer && answer.status !== 404) return relay(res, answer);
+      await answer?.body?.cancel();
+      // The local store may hold the only copy: a move to another server
+      // doesn't copy attachment bytes. Its route checks the caller itself.
     }
     return handler(req, res, body);
   };

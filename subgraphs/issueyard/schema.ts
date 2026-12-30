@@ -13,29 +13,15 @@ import {
   GitHubAuthKind,
   InitiativeStatus,
   GitHubIssueState,
-  PlanStatus,
   Priority,
   RelationKind,
-  ReviewStatus,
   Role,
   StatusCategory,
   IssueSource,
   calendarDate,
 } from "../../document-models/shared/types.js";
 
-export {
-  ActorKind,
-  AgentAccess,
-  InitiativeStatus,
-  GitHubIssueState,
-  PlanStatus,
-  Priority,
-  RelationKind,
-  ReviewStatus,
-  Role,
-  StatusCategory,
-  IssueSource,
-};
+export { InitiativeStatus, Role };
 
 const required = { required: true } as const;
 const list = <T extends Parameters<typeof ph.list>[0]>(item: T) =>
@@ -354,21 +340,6 @@ export const CreateProjectResult = ph.object("CreateProjectResult", {
 });
 
 // ---- Plans and agents (M4). Resolvers register these in getSchema. ----
-
-export const PlanRow = ph.object("PlanRow", {
-  fields: {
-    id: ph.PHID(required),
-    issueId: ph.PHID(required),
-    number: ph.Int(),
-    title: ph.String(required),
-    reviewStatus: ph.ref(ReviewStatus, required),
-    status: ph.ref(PlanStatus, required),
-    revision: ph.Int(required),
-    openCommentCount: ph.Int(required),
-    updatedAt: ph.DateTime(required),
-    attachmentIds: list(ph.OID(required)),
-  },
-});
 
 export const ActorRef = ph.object("ActorRef", {
   fields: {

@@ -6,7 +6,7 @@
 import type { IRelationalDb } from "@powerhousedao/reactor-browser";
 import type { IRelationalQueryBuilder } from "@powerhousedao/shared/processors";
 import { sql, type ExpressionBuilder, type Selectable } from "kysely";
-import { systemClock, type Clock } from "../shared/index.js";
+import { chunks, systemClock, type Clock } from "../shared/index.js";
 import type { NotifierEngine } from "./engine.js";
 import type { DB, NotificationsTable } from "./schema.js";
 
@@ -85,14 +85,12 @@ function emit(workspaceId: string, addresses: readonly string[]): void {
   for (const listener of listeners) listener(workspaceId, addresses);
 }
 
-const clockNow = () => (started?.clock ?? systemClock).now();
-
 /** The notifier's clock, for the subgraph's checks of `until` (the clock seam of 16 "Shared harnesses"). */
-export const notifierNow = clockNow;
+export const notifierNow = () => (started?.clock ?? systemClock).now();
 
-function writer() {
+function running() {
   if (!started) throw new Error("The notifier has not started.");
-  return started.db;
+  return started;
 }
 
 type Db = IRelationalQueryBuilder<DB>;
@@ -122,12 +120,8 @@ const encode = (at: Date, id: string) =>
   Buffer.from(`${new Date(at).toISOString()}|${id}`).toString("base64url");
 
 function decode(cursor: string): { at: string; id: string } | undefined {
-  try {
-    const [at, id] = Buffer.from(cursor, "base64url").toString().split("|");
-    return at && id && !Number.isNaN(Date.parse(at)) ? { at, id } : undefined;
-  } catch {
-    return undefined;
-  }
+  const [at, id] = Buffer.from(cursor, "base64url").toString().split("|");
+  return at && id && !Number.isNaN(Date.parse(at)) ? { at, id } : undefined;
 }
 
 /** Newest first by `created_at` or `snoozed_until`, whichever is later; keyset-paged. */
@@ -136,7 +130,7 @@ export async function inboxPage(
   scope: InboxScope,
   args: InboxPageArgs,
 ): Promise<InboxRows> {
-  const now = clockNow();
+  const now = notifierNow();
   const filter = args.filter;
   let query = visible(db, scope).selectAll().select(sortAt.as("sort_at"));
   if (filter?.types?.length)
@@ -148,13 +142,10 @@ export async function inboxPage(
   const cursor = args.after ? decode(args.after) : undefined;
   if (cursor)
     query = query.where(
-      sql<boolean>`(greatest(created_at, coalesce(snoozed_until, created_at)), id) < (${cursor.at}::timestamptz, ${cursor.id})`,
+      sql<boolean>`(${sortAt}, id) < (${cursor.at}::timestamptz, ${cursor.id})`,
     );
   const rows = await query
-    .orderBy(
-      sql`greatest(created_at, coalesce(snoozed_until, created_at))`,
-      "desc",
-    )
+    .orderBy(sortAt, "desc")
     .orderBy("id", "desc")
     .limit(args.first + 1)
     .execute();
@@ -172,7 +163,7 @@ export async function inboxCount(
   db: Db,
   scope: InboxScope,
 ): Promise<InboxTotals> {
-  const now = clockNow();
+  const now = notifierNow();
   const unread = await visible(db, scope)
     .select((eb) => eb.fn.countAll<string>().as("count"))
     .where("read_at", "is", null)
@@ -189,8 +180,8 @@ export async function inboxCount(
 }
 
 function own(caller: string, workspaceId: string) {
-  return writer()
-    .updateTable("notifications")
+  return running()
+    .db.updateTable("notifications")
     .where("workspace_id", "=", workspaceId)
     .where("address", "=", caller.toLowerCase())
     .where("deleted_at", "is", null);
@@ -209,11 +200,6 @@ async function count(
   return changed;
 }
 
-const chunks = <T>(items: readonly T[]) =>
-  Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, i) =>
-    items.slice(i * CHUNK, (i + 1) * CHUNK),
-  );
-
 export function setRead(
   caller: string,
   workspaceId: string,
@@ -223,7 +209,7 @@ export function setRead(
   return count(caller, workspaceId, async () => {
     const q = own(caller, workspaceId).where("id", "in", [...ids]);
     return q
-      .set({ read_at: read ? clockNow() : null })
+      .set({ read_at: read ? notifierNow() : null })
       .where("read_at", read ? "is" : "is not", null)
       .execute();
   });
@@ -235,7 +221,7 @@ export function markAllRead(
   filter: InboxFilterArgs | null | undefined,
 ): Promise<number> {
   return count(caller, workspaceId, async () => {
-    const now = clockNow();
+    const now = notifierNow();
     let q = own(caller, workspaceId).where("read_at", "is", null);
     if (filter?.types?.length) q = q.where("type", "in", [...filter.types]);
     if (filter?.projectIds?.length)
@@ -272,7 +258,7 @@ export function deleteByIds(
   return count(caller, workspaceId, () =>
     own(caller, workspaceId)
       .where("id", "in", [...ids])
-      .set({ deleted_at: clockNow() })
+      .set({ deleted_at: notifierNow() })
       .execute(),
   );
 }
@@ -284,14 +270,14 @@ export function deleteWhere(
   completedIssueIds: readonly string[],
 ): Promise<number> {
   return count(caller, workspaceId, async () => {
-    const now = clockNow();
+    const now = notifierNow();
     if (kind === "READ")
       return own(caller, workspaceId)
         .where("read_at", "is not", null)
         .set({ deleted_at: now })
         .execute();
     const results = [];
-    for (const ids of chunks(completedIssueIds))
+    for (const ids of chunks(completedIssueIds, CHUNK))
       results.push(
         ...(await own(caller, workspaceId)
           .where("issue_id", "in", ids)
@@ -308,7 +294,7 @@ export async function deleteNotificationsOf(
   address: string,
 ): Promise<void> {
   if (!started) return;
-  await own(address, workspaceId).set({ deleted_at: clockNow() }).execute();
+  await own(address, workspaceId).set({ deleted_at: notifierNow() }).execute();
   emit(workspaceId, [address.toLowerCase()]);
 }
 
@@ -322,8 +308,7 @@ export function onInboxChanged(
 
 /** Whether `address` is an owner or admin of the workspace, by the rosters the notifier follows. */
 async function isAdmin(workspaceId: string, address: string): Promise<boolean> {
-  if (!started) throw new Error("The notifier has not started.");
-  const { access } = started.engine;
+  const { access } = running().engine;
   // The last workspace the notifier stored, however old: this is read while it can't read documents.
   const workspace = await access.knownWorkspace(workspaceId);
   return (
@@ -341,7 +326,7 @@ export async function notifierStatus(
   caller: string,
 ): Promise<NotifierStatus | null> {
   if (!(await isAdmin(workspaceId, caller))) return null;
-  const db = writer();
+  const { db } = running();
   const mine = (eb: ExpressionBuilder<DB, "notifier_errors">) =>
     eb.and([eb("entry", "is not", null), eb("workspace_id", "=", workspaceId)]);
   const { count } = await db
@@ -369,8 +354,7 @@ export async function retryNotifier(
   workspaceId: string,
   caller: string,
 ): Promise<{ retried: number; failed: number } | null> {
-  if (!started) throw new Error("The notifier has not started.");
-  const { engine } = started;
+  const { engine } = running();
   if (!(await isAdmin(workspaceId, caller))) return null;
   return engine.retry(workspaceId);
 }

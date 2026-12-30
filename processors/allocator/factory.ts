@@ -84,7 +84,7 @@ export async function dropSlug(
 export async function releaseSlug(
   slug: string,
   workspaceId: string,
-  now: Date = new Date(),
+  now: Date,
 ): Promise<void> {
   const { db } = await allocator();
   await store.releaseSlug(db, slug, workspaceId, now);
@@ -93,7 +93,7 @@ export async function releaseSlug(
 /** Whether a deleted workspace's slug is still held (18 `membershipStatus`). */
 export async function slugHeld(
   workspaceId: string,
-  now: Date = new Date(),
+  now: Date,
 ): Promise<boolean> {
   const { db } = await allocator();
   return store.slugHeld(db, workspaceId, now);

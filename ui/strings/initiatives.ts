@@ -1,6 +1,5 @@
-/** Initiatives (09, 12 §5.6): this lane's messages only; the shell's stay in en.ts. */
+/** Initiatives (09, 12 §5.6). */
 export const initiativeStrings = {
-  "initiatives.title": "Initiatives",
   "initiatives.new": "New initiative",
   "initiatives.empty.title": "No initiatives yet",
   "initiatives.empty.body":
@@ -16,7 +15,6 @@ export const initiativeStrings = {
   "initiatives.tab.planned": "Planned",
   "initiatives.tab.active": "Active",
   "initiatives.tab.completed": "Completed",
-  "initiatives.tab.count": "{label} {count, number}",
   "initiatives.col.name": "Name",
   "initiatives.col.priority": "Priority",
   "initiatives.col.owner": "Owner",
@@ -117,7 +115,6 @@ export const initiativeStrings = {
     "No start date: time counts from {created}, when the initiative was created.",
   "initiatives.dates.noTarget":
     "No target date: health needs one to compare progress with time.",
-  "initiatives.detail.saveFailed": "That change couldn't be saved.",
 
   "initiatives.star.add": "Add to favorites",
   "initiatives.star.remove": "Remove from favorites",
@@ -138,9 +135,6 @@ export const initiativeStrings = {
   "initiatives.updates.cancel": "Cancel",
   "initiatives.updates.latest": "Latest update",
   "initiatives.updates.earlier": "Earlier updates",
-  "initiatives.updates.deleteConfirm": "Delete this update?",
-  "initiatives.updates.failed": "The update couldn't be saved.",
-  "initiatives.updates.author": "Update by {name}",
 
   "initiatives.removeProject.title": "Unlink {name}?",
   "initiatives.removeProject.body":
@@ -169,7 +163,6 @@ export const initiativeStrings = {
   "initiatives.progress.total":
     "{total, plural, one {# issue} other {# issues}}",
 
-  "initiatives.issues.empty": "No issues in this initiative yet.",
   "initiatives.issues.tab": "Issues of this initiative",
 
   "initiatives.picker.label": "Initiative",

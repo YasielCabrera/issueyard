@@ -36,7 +36,6 @@ export type ListStatus =
 export const firstPerGroup = (query: IssueQuery) =>
   query.subGroup === "NONE" ? 50 : 20;
 
-const PAGE = 50;
 const NO_GROUPS: LoadedGroup[] = [];
 const COALESCE_MS = 250;
 // A replica can list the drive before its workspace and roster are indexed.
@@ -240,7 +239,7 @@ export function useIssueList(query: IssueQuery | null) {
         query,
         groupKey: key,
         subGroupKey: subKey,
-        first: query.subGroup === "NONE" ? PAGE : 20,
+        first: firstPerGroup(query),
         after: group.endCursor,
       });
       if (latest.current.reads !== reads || applied !== reads.applied) return;

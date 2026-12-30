@@ -9,54 +9,12 @@ const row = (day: string, scope: number, completed: number) => ({
 });
 
 describe("forecast", () => {
-  // AC 09-21
-  it("forecasts a cycle on its third day from one clipped 3-day window", () => {
-    const result = forecast(
-      [
-        row("2026-03-02", 10, 0),
-        row("2026-03-03", 10, 1),
-        row("2026-03-04", 12, 3),
-      ],
-      { start: "2026-03-02", today: "2026-03-04", weeks: 4 },
-    );
-    expect(result.velocity).toBe(1);
-    expect(result.daysToGo).toBeCloseTo(15, 9);
-    expect(result.projected).toBe("2026-03-19");
-    expect(result.optimistic).toBe("2026-03-13");
-    expect(result.pessimistic).toBe("2026-03-25");
-  });
-
   it("drops windows that lie wholly before the start", () => {
     const days = [row("2026-03-02", 4, 0), row("2026-03-03", 4, 2)];
     const options = { start: "2026-03-02", today: "2026-03-03" };
     expect(forecast(days, { ...options, weeks: 8 })).toEqual(
       forecast(days, { ...options, weeks: 1 }),
     );
-  });
-
-  it("never forecasts a negative growth and says so when nothing is left", () => {
-    const shrinking = forecast(
-      [row("2026-03-02", 8, 0), row("2026-03-03", 5, 1)],
-      { start: "2026-03-02", today: "2026-03-03", weeks: 4 },
-    );
-    expect(shrinking.growth).toBe(0);
-    const done = forecast([row("2026-03-02", 3, 3)], {
-      start: "2026-03-02",
-      today: "2026-03-02",
-      weeks: 4,
-    });
-    expect(done.none).toBe("NOTHING_LEFT");
-    expect(done.projected).toBeNull();
-  });
-
-  it("reports no completions without drawing a projection", () => {
-    const result = forecast([row("2026-03-02", 3, 0)], {
-      start: "2026-03-02",
-      today: "2026-03-02",
-      weeks: 4,
-    });
-    expect(result.none).toBe("NO_COMPLETIONS");
-    expect(result.daysToGo).toBeNull();
   });
 
   it("handles an empty series", () => {

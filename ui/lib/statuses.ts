@@ -1,14 +1,21 @@
 // Statuses as 05 "Statuses" orders them: by category, then by their order in
 // `statuses` within the category.
-import type { StatusCategory } from "./index-api.js";
+import type { Priority, StatusCategory } from "./index-api.js";
 import type { ProjectState, Status } from "./workspace.js";
 
-export const CATEGORIES: StatusCategory[] = [
+export const CATEGORIES: readonly StatusCategory[] = [
   "BACKLOG",
   "UNSTARTED",
   "STARTED",
   "COMPLETED",
   "CANCELED",
+];
+export const PRIORITIES: readonly Priority[] = [
+  "URGENT",
+  "HIGH",
+  "MEDIUM",
+  "LOW",
+  "NONE",
 ];
 
 export const isClosed = (category: StatusCategory) =>

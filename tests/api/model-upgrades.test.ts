@@ -4,7 +4,9 @@
 // can force it past a lagging device.
 import { rmSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { IssueDocument } from "../../ui/lib/workspace.js";
 import { versionOf } from "../harness/device/accounts.js";
+import { registerDevice } from "../harness/device/index.js";
 import { addV1Issue } from "../harness/device/issues.js";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.js";
 import { freshDataDir } from "../harness/switchboard/index.js";
@@ -25,7 +27,6 @@ let phone: TestIdentity;
 let workspace: TrackerWorkspace;
 let projectId: string;
 
-const REGISTER = `mutation ($input: DeviceInput!) { registerDevice(input: $input) }`;
 const PENDING = `query ($id: PHID!) { pendingUpgrades(workspaceId: $id) {
   documentType toVersion release documents failed
   blockingDevices { label accountAddress clientVersion }
@@ -41,18 +42,12 @@ const register = async (
   label: string,
   version: string,
 ) => {
-  const result = await owner.call(
-    REGISTER,
-    {
-      input: {
-        id: `id-${device.appKey.slice(-6)}`,
-        label,
-        switchboardKey: device.appKey,
-        clientVersion: version,
-      },
-    },
-    who,
-  );
+  const result = await registerDevice(owner, who, {
+    id: `id-${device.appKey.slice(-6)}`,
+    label,
+    key: device.appKey,
+    version,
+  });
   expect(result.errors).toEqual([]);
 };
 
@@ -106,13 +101,9 @@ describe("the owner's issue upgrade", () => {
     await owner.stop();
     owner = await start();
     expect(await upgraded(issue)).toBe(2);
-    const document = await owner.switchboard.client.read.get(issue);
-    const { agents } = (
-      document.state as unknown as {
-        global: { agents: { id: string; agentId: string; state: string }[] };
-      }
-    ).global;
-    expect(agents).toMatchObject([
+    const document =
+      await owner.switchboard.client.read.get<IssueDocument>(issue);
+    expect(document.state.global.agents).toMatchObject([
       { id: "agent-v1", agentId: "agent-1", state: "WORKING" },
     ]);
   }, 60_000);

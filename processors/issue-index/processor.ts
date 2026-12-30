@@ -5,7 +5,7 @@ import {
   type ProcessorFilter,
 } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
-import { messageOf } from "../shared/index.js";
+import { messageOf, serialized } from "../shared/index.js";
 import { up } from "./migrations.js";
 import {
   IndexDependencyPending,
@@ -33,23 +33,16 @@ export function onIndexChanged(listener: () => void): () => void {
 /** `index_changes` keeps a day of changes (03 "Index tables"). */
 export const CHANGE_RETENTION_MS = 24 * 60 * 60 * 1000;
 
-const chains = new Map<string, Promise<void>>();
-
 /**
  * Every drive's instance receives the same operations at once, and the
  * projection reads a row's head before it rewrites the row's children, so two
  * instances on one document would both pass the head check and both insert.
- * One document's operations run one at a time across the instances.
+ * One document's operations run one at a time across the instances. The key
+ * has a prefix because a mutation holds a workspace's own id while it waits
+ * for the index of that workspace.
  */
-async function serially(documentId: string, run: () => Promise<void>) {
-  const turn = (chains.get(documentId) ?? Promise.resolve()).then(run, run);
-  chains.set(documentId, turn);
-  try {
-    await turn;
-  } finally {
-    if (chains.get(documentId) === turn) chains.delete(documentId);
-  }
-}
+const serially = (documentId: string, run: () => Promise<void>) =>
+  serialized(`index:${documentId}`, run);
 
 /**
  * Shared by every drive writing this index. A Reactor delivery can precede

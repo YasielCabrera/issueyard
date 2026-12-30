@@ -48,7 +48,6 @@ function harnessWriter(
       apply(id, actions as IssueAction[]);
       return Promise.resolve();
     },
-    moveNode: () => Promise.resolve(),
   };
 }
 
@@ -132,7 +131,6 @@ export function renderIssue(options: {
       workspace: options.workspace,
       slug: "acme",
       driveId: "drive",
-      folders: new Map(),
       me,
       role: options.role === undefined ? "owner" : options.role,
       roleFor: () => "member",

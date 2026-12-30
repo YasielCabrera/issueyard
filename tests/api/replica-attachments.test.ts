@@ -6,17 +6,17 @@
 // attachments plugin; `attachReplica` adds the remote. Replication across
 // processes is tests/topology/replica-attachments.test.ts.
 import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
-import type { HostPlugin } from "@powerhousedao/host-core";
-import { createHash, randomUUID } from "node:crypto";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Issue } from "../../document-models/issue/index.js";
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
+import { download, hashOf, reserve, upload } from "../harness/attachments.js";
+import { REPLICA_PLUGIN, replicaPlugin } from "../harness/device/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   freshDataDir,
-  REPO_ROOT,
+  HOSTED_AUTH,
+  PROJECT_PACKAGE,
   startTestSwitchboard,
   type TestSwitchboard,
 } from "../harness/switchboard/index.js";
@@ -28,8 +28,6 @@ import {
 import { scopedAttachments } from "../../ui/lib/attachment-client.js";
 import { ATTACH, DETACH, callIndex } from "./replica-support.js";
 
-const REPLICA_PLUGIN = "./hosts/desktop/plugins/replica-reactor.js";
-
 let owner: Tracker;
 let desktop: TestSwitchboard;
 let alice: TestIdentity;
@@ -39,47 +37,6 @@ let projectId: string;
 const BYTES = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13,
 ]);
-const hashOf = (bytes: Uint8Array) =>
-  createHash("sha256").update(bytes).digest("hex");
-
-const authed = async () => ({
-  authorization: `Bearer ${await alice.bearerToken()}`,
-});
-
-async function replicaPlugin() {
-  const module = (await import(
-    pathToFileURL(join(REPO_ROOT, REPLICA_PLUGIN)).href
-  )) as { default: () => HostPlugin };
-  return module.default();
-}
-
-const reserve = async (base: string, bytes: Uint8Array) =>
-  fetch(`${base}/attachments/reservations`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...(await authed()) },
-    body: JSON.stringify({
-      mimeType: "image/png",
-      fileName: "pixel.png",
-      clientHash: hashOf(bytes),
-      sizeBytes: bytes.length,
-    }),
-  });
-
-async function upload(base: string, reservationId: string, bytes: Uint8Array) {
-  return fetch(`${base}/attachments/reservations/${reservationId}`, {
-    method: "PUT",
-    headers: {
-      "content-type": "application/octet-stream",
-      ...(await authed()),
-    },
-    body: bytes as Uint8Array<ArrayBuffer>,
-  });
-}
-
-const read = async (base: string, issueId: string, bytes: Uint8Array) =>
-  fetch(`${base}/attachments/${hashOf(bytes)}?documentId=${issueId}`, {
-    headers: await authed(),
-  });
 
 const attachIssue = (name: string, bytes: Uint8Array) =>
   owner.createIssue(workspace, projectId, name, [
@@ -110,24 +67,8 @@ beforeAll(async () => {
     renown: owner.renown,
     signInAs: "alice",
     dataDir: freshDataDir("desktop-attachments"),
-    package: {
-      documentModels: `${REPO_ROOT}/document-models/index.ts`,
-      processors: `${REPO_ROOT}/processors/index.ts`,
-      subgraphs: `${REPO_ROOT}/subgraphs/index.ts`,
-    },
-    auth: {
-      enabled: true,
-      resolveIdentity: true,
-      requireAuthenticatedCaller: true,
-      requireAuthenticatedCallerExemptPaths: [
-        "/health",
-        "/ready",
-        "/graphql/issueyard-public",
-      ],
-      documentPermissions: { enabled: true },
-      defaultProtection: false,
-      admins: [alice.address],
-    },
+    package: PROJECT_PACKAGE,
+    auth: { ...HOSTED_AUTH, admins: [alice.address] },
     plugins: {
       "./hosts/switchboard/plugins/attachment-guard.js": attachmentGuard,
       "@powerhousedao/switchboard/plugins/attachments": attachmentsPlugin,
@@ -146,15 +87,20 @@ describe("attachments on a replica", () => {
     expect((await setReplica(owner.switchboard.url)).errors).toBeUndefined();
     const issueId = await attachIssue("through the replica", BYTES);
 
-    const reserved = await reserve(desktop.url, BYTES);
+    const reserved = await reserve(desktop.url, alice, BYTES, {
+      mimeType: "image/png",
+      fileName: "pixel.png",
+    });
     expect(reserved.status).toBe(201);
     const { reservationId } = (await reserved.json()) as {
       reservationId: string;
     };
-    expect((await upload(desktop.url, reservationId, BYTES)).status).toBe(200);
+    expect(
+      (await upload(desktop.url, alice, reservationId, BYTES)).status,
+    ).toBe(200);
 
     for (const base of [owner.switchboard.url, desktop.url]) {
-      const answer = await read(base, issueId, BYTES);
+      const answer = await download(base, alice, BYTES, issueId);
       expect(answer.status).toBe(200);
       expect(new Uint8Array(await answer.arrayBuffer())).toEqual(BYTES);
     }
@@ -173,17 +119,17 @@ describe("attachments on a replica", () => {
     );
     const preprocessed = await client.preprocess(file, { documentId });
     await client.upload({ preprocessed });
-    const download = () =>
+    const downloadBlob = () =>
       client.downloadBlob({ documentId, ref: preprocessed.ref });
-    const { blob } = await download();
+    const { blob } = await downloadBlob();
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes);
     expect(
       (await callIndex(desktop, alice, DETACH, { driveId: workspace.driveId }))
         .errors,
     ).toBeUndefined();
-    await expect(download()).rejects.toThrow();
-    expect((await read(owner.switchboard.url, documentId, bytes)).status).toBe(
-      200,
-    );
+    await expect(downloadBlob()).rejects.toThrow();
+    expect(
+      (await download(owner.switchboard.url, alice, bytes, documentId)).status,
+    ).toBe(200);
   }, 120000);
 });

@@ -6,7 +6,7 @@ const WorkspaceContext = createContext<WorkspaceData | null>(null);
 
 /** Gives the screens under a workspace route its documents and the caller's role. */
 export function WorkspaceProvider(props: {
-  data: WorkspaceData;
+  data: WorkspaceData | null;
   children: ReactNode;
 }) {
   return (

@@ -17,7 +17,7 @@ import { Label } from "../../components/ui/label.js";
 import { explained } from "../../lib/errors.js";
 import { t } from "../../strings/index.js";
 import type { CyclesApi } from "./api.js";
-import { stateIn, type ProjectCycle } from "./model.js";
+import { offeredCycles, stateIn, type ProjectCycle } from "./model.js";
 
 type Writer = {
   write: {
@@ -89,9 +89,9 @@ export async function transferAll(options: {
   client: Writer;
   projectId: string;
   fromCycleId: string;
-  toCycleId: string | null;
+  toCycleId: string;
   toName: string;
-}): Promise<TransferResult | null> {
+}): Promise<void> {
   let ids: string[];
   try {
     ids = await options.api.unfinishedIssueIds(
@@ -100,7 +100,7 @@ export async function transferAll(options: {
     );
   } catch (error) {
     failureToast(t("cycles.transfer.lookupFailed"), error);
-    return null;
+    return;
   }
   const result = await transferIssues({
     client: options.client,
@@ -117,7 +117,6 @@ export async function transferAll(options: {
   failureToasts(result.failed, (alike) =>
     t("cycles.transfer.failed", { key: alike.map((f) => f.key).join(", ") }),
   );
-  return result;
 }
 
 const NONE = "";
@@ -129,19 +128,16 @@ export function TransferDialog(props: {
   today: string;
   api: CyclesApi | undefined;
   onClose: () => void;
-  onDone?: (result: TransferResult) => void;
+  onDone?: () => void;
 }) {
   const client = useReactorClient() as Writer | undefined;
   const [ids, setIds] = useState<string[]>();
   const [chosen, setChosen] = useState<string>();
   const [progress, setProgress] = useState<number>();
   const [result, setResult] = useState<TransferResult>();
-  const offered = props.cycles
-    .filter(
-      (c) =>
-        c.id !== props.source.id && stateIn(c, props.today) !== "COMPLETED",
-    )
-    .sort((a, b) => (a.startDate ?? "").localeCompare(b.startDate ?? ""));
+  const offered = offeredCycles(props.cycles, props.today).filter(
+    (c) => c.id !== props.source.id,
+  );
   const earliestUpcoming = offered.find(
     (c) => stateIn(c, props.today) === "UPCOMING",
   );
@@ -171,7 +167,7 @@ export function TransferDialog(props: {
     toast(
       t("cycles.transfer.done", { count: outcome.moved.length, target: name }),
     );
-    props.onDone?.(outcome);
+    props.onDone?.();
     if (outcome.failed.length === 0) return props.onClose();
     setIds(
       await props.api?.unfinishedIssueIds(props.projectId, props.source.id),

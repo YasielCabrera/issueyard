@@ -72,13 +72,17 @@ type State =
   | { status: "choose"; workspaces: AgentWorkspace[] }
   | { status: "paired"; workspace: AgentWorkspace };
 
-const describe = (workspaces: AgentWorkspace[]) =>
+export const describe = (workspaces: AgentWorkspace[]) =>
   workspaces
     .map(
       (workspace) =>
         `${workspace.name} (${workspace.slug}, ${workspace.access})`,
     )
     .join(", ");
+
+/** What a grant shows of each workspace. */
+export const summaries = (workspaces: AgentWorkspace[]) =>
+  workspaces.map(({ slug, name, access }) => ({ slug, name, access }));
 
 export class PairingTools implements ToolSource {
   readonly #settings: PairingSettings;
@@ -242,11 +246,7 @@ export class PairingTools implements ToolSource {
           content: [{ type: "text", text }],
           structuredContent: {
             status: "paired",
-            workspaces: state.workspaces.map(({ slug, name, access }) => ({
-              slug,
-              name,
-              access,
-            })),
+            workspaces: summaries(state.workspaces),
           },
         };
       }
@@ -260,13 +260,7 @@ export class PairingTools implements ToolSource {
           ],
           structuredContent: {
             status: "paired",
-            workspaces: [
-              {
-                slug: state.workspace.slug,
-                name: state.workspace.name,
-                access: state.workspace.access,
-              },
-            ],
+            workspaces: summaries([state.workspace]),
           },
         };
       case "rejected":

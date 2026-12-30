@@ -19,6 +19,7 @@ import {
   workspaceData,
 } from "../screens/testing/documents.js";
 import { t } from "../strings/index.js";
+import { account } from "../../tests/views/fixture.js";
 import { reactor, resetReactor } from "../../tests/views/reactor-mock.js";
 import { AccountMenu, useAccount } from "./account-menu.js";
 import { NameGate } from "./name-gate.js";
@@ -36,19 +37,8 @@ vi.mock("@powerhousedao/reactor-browser", async (original) => ({
 
 /** The account document Connect holds for ALICE, with `displayName` when given. */
 function holdAccount(displayName?: string | null) {
-  reactor.accounts = [
-    {
-      header: { id: "account-1" },
-      state: {
-        global: {
-          address: ALICE,
-          memberships: [],
-          preferences: "{}",
-          ...(displayName === undefined ? {} : { displayName }),
-        },
-      },
-    },
-  ];
+  const name = displayName === undefined ? {} : { displayName };
+  reactor.accounts = [account({}, { memberships: [], ...name })];
 }
 
 function show(ui: ReactNode, path = "/acme/my") {
@@ -72,7 +62,6 @@ function show(ui: ReactNode, path = "/acme/my") {
 }
 
 beforeEach(resetReactor);
-afterEach(cleanup);
 
 describe("the name gate", () => {
   // AC 04-22

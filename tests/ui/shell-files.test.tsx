@@ -106,8 +106,6 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
   };
 });
 
-afterEach(cleanup);
-
 function Probe() {
   const files = useWorkspaceFiles();
   const data = useOptionalWorkspace();

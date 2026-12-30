@@ -1,11 +1,5 @@
 // @vitest-environment happy-dom
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Project } from "document-models/project";
 import { afterEach, describe, expect, it } from "vitest";
@@ -14,8 +8,6 @@ import { t } from "../../strings/index.js";
 import { documentStore, project, issue } from "../testing/documents.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { ProjectStatuses } from "./project-statuses.js";
-
-afterEach(cleanup);
 
 function setup(role: "admin" | "member" = "admin") {
   const store = documentStore<ProjectDocument, ProjectAction>(
@@ -61,7 +53,7 @@ describe("Project → Statuses", () => {
     await userEvent.click(
       screen.getByRole("button", {
         name: t("settings.project.statuses.add", {
-          category: t("status.category.started"),
+          category: t("status.category.STARTED"),
         }),
       }),
     );

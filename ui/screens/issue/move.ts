@@ -3,6 +3,7 @@
 import { Issue } from "document-models/issue";
 import { defaultStatus } from "../../lib/statuses.js";
 import type {
+  Label,
   ProjectState,
   Status,
   IssueAction,
@@ -17,8 +18,8 @@ export type StatusMapping = {
 
 /** The target status with the same name ignoring case, else the target's default of the same category. */
 export function mapStatus(
-  source: ProjectState,
-  target: ProjectState,
+  source: { statuses: readonly Status[] },
+  target: { statuses: readonly Status[] },
   statusId: string,
 ): StatusMapping | undefined {
   const from = source.statuses.find((s) => s.id === statusId);
@@ -28,21 +29,20 @@ export function mapStatus(
       (s) => s.name.toLowerCase() === from.name.toLowerCase(),
     );
   if (named) return { from, to: named, byDefault: false };
-  const fallback = defaultStatus(
-    target.statuses,
-    from?.category ?? "UNSTARTED",
-  );
-  return fallback ? { from, to: fallback, byDefault: true } : undefined;
+  const to =
+    defaultStatus(target.statuses, from?.category ?? "UNSTARTED") ??
+    target.statuses.at(0);
+  return to && { from, to, byDefault: true };
 }
 
-/** Labels matched by name ignoring case; the names that match nothing are dropped. */
+/** Labels matched by name ignoring case; the rest are dropped and listed. */
 export function mapLabels(
-  source: ProjectState,
-  target: ProjectState,
+  source: { labels: readonly Label[] },
+  target: { labels: readonly Label[] },
   labelIds: readonly string[],
 ) {
   const kept: string[] = [];
-  const dropped: string[] = [];
+  const dropped: Label[] = [];
   for (const id of labelIds) {
     const label = source.labels.find((l) => l.id === id);
     if (!label) continue;
@@ -50,7 +50,7 @@ export function mapLabels(
       (l) => l.name.toLowerCase() === label.name.toLowerCase(),
     );
     if (match) kept.push(match.id);
-    else dropped.push(label.name);
+    else dropped.push(label);
   }
   return { kept, dropped };
 }

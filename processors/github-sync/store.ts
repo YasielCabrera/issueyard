@@ -5,32 +5,14 @@ import { GRANT_TTL_MS } from "./config.js";
 import { encryptToken } from "./crypto.js";
 import { GitHubError } from "./errors.js";
 import { assertPublicHost, type HostResolver } from "./hosts.js";
-import type { GithubSyncDB } from "./schema.js";
+import type {
+  GithubGrantsTable,
+  GithubSecretsTable,
+  GithubSyncDB,
+} from "./schema.js";
 
-export type StoredSecret = {
-  secret_ref: string;
-  owner_address: string;
-  host: string;
-  kind: string;
-  account_login: string;
-  github_user_id: number | null;
-  access_token: string | null;
-  access_token_expires_at: Date | null;
-  refresh_token: string | null;
-  refresh_token_expires_at: Date | null;
-};
-
-export type Grant = {
-  grant_id: string;
-  caller_address: string;
-  secret_ref: string;
-  host: string;
-  kind: string;
-  account_login: string;
-  github_user_id: number | null;
-  expires_at: Date;
-  spent_at: Date | null;
-};
+export type StoredSecret = GithubSecretsTable;
+export type Grant = GithubGrantsTable;
 
 export type NewSecret = {
   ownerAddress: string;
@@ -89,7 +71,6 @@ export class TokenStore {
         ? encryptToken(input.refreshToken)
         : null,
       refresh_token_expires_at: input.refreshTokenExpiresAt ?? null,
-      refreshing_at: null,
     };
     await this.db
       .insertInto("github_secrets")
@@ -111,18 +92,7 @@ export class TokenStore {
   getSecret(ref: string): Promise<StoredSecret | undefined> {
     return this.db
       .selectFrom("github_secrets")
-      .select([
-        "secret_ref",
-        "owner_address",
-        "host",
-        "kind",
-        "account_login",
-        "github_user_id",
-        "access_token",
-        "access_token_expires_at",
-        "refresh_token",
-        "refresh_token_expires_at",
-      ])
+      .selectAll()
       .where("secret_ref", "=", ref)
       .executeTakeFirst();
   }
@@ -143,7 +113,6 @@ export class TokenStore {
         access_token_expires_at: tokens.accessTokenExpiresAt,
         refresh_token: encryptToken(tokens.refreshToken),
         refresh_token_expires_at: tokens.refreshTokenExpiresAt,
-        refreshing_at: null,
       })
       .where("secret_ref", "=", ref)
       .execute();
@@ -159,18 +128,7 @@ export class TokenStore {
   listSecrets(owner: string): Promise<StoredSecret[]> {
     return this.db
       .selectFrom("github_secrets")
-      .select([
-        "secret_ref",
-        "owner_address",
-        "host",
-        "kind",
-        "account_login",
-        "github_user_id",
-        "access_token",
-        "access_token_expires_at",
-        "refresh_token",
-        "refresh_token_expires_at",
-      ])
+      .selectAll()
       .where("owner_address", "=", owner.toLowerCase())
       .execute();
   }
@@ -224,21 +182,7 @@ export class TokenStore {
    * another caller's grant is `GRANT_NOT_FOUND` (08).
    */
   async spendGrant(grantId: string, caller: string): Promise<Grant> {
-    const grant = await this.db
-      .selectFrom("github_grants")
-      .selectAll()
-      .where("grant_id", "=", grantId)
-      .executeTakeFirst();
-    if (
-      !grant ||
-      grant.caller_address !== caller.toLowerCase() ||
-      grant.spent_at ||
-      new Date(grant.expires_at).getTime() <= this.clock.nowMs()
-    )
-      throw new GitHubError(
-        "GRANT_NOT_FOUND",
-        "The GitHub sign-in didn't finish. Try again.",
-      );
+    await this.peekGrant(grantId, caller);
     const spent = await this.db
       .updateTable("github_grants")
       .set({ spent_at: this.clock.now() })

@@ -5,7 +5,7 @@ import {
 
 /** A slug suggestion from a workspace name: lowercase ASCII words joined by dashes. */
 export function slugFromName(name: string) {
-  const slug = name
+  return name
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
@@ -13,10 +13,9 @@ export function slugFromName(name: string) {
     .replace(/^[^a-z]+/, "")
     .slice(0, 40)
     .replace(/-+$/, "");
-  return slug;
 }
 
-export type SlugProblem = "pattern" | "reserved" | null;
+type SlugProblem = "pattern" | "reserved" | null;
 
 /** What is wrong with a slug as typed (12 §5.10, §6.1); null when it may be submitted. */
 export function slugProblem(slug: string): SlugProblem {

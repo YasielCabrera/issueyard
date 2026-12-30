@@ -3,11 +3,14 @@
  * per-day series with hand-computed expected dates, and a seed step that
  * materializes one of them as issues with pinned action timestamps.
  */
-import type { BurnupDayInput } from "../../packages/planning/src/forecast.js";
 import { generateId } from "document-model/core";
 import { Project } from "../../document-models/project/index.js";
 import { Issue } from "../../document-models/issue/index.js";
-import type { SeedContext } from "./context.js";
+import {
+  addDays,
+  type BurnupDayInput,
+} from "../../packages/planning/src/index.js";
+import { execute, type SeedContext } from "./context.js";
 
 export type BurnupFixture = {
   name: string;
@@ -25,10 +28,6 @@ export type BurnupFixture = {
     none: "NO_COMPLETIONS" | "NOTHING_LEFT" | null;
   };
 };
-
-const DAY_MS = 86_400_000;
-const addDays = (day: string, count: number) =>
-  new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10);
 
 /** One row per day from `start`; `started` stays 0 where a series does not use it. */
 function series(
@@ -196,11 +195,6 @@ export async function seedBurnupFixtures(ctx: SeedContext): Promise<void> {
   )!;
   const stamp = (day: string, hour: number) =>
     `${day}T${String(hour).padStart(2, "0")}:00:00.000Z`;
-  const execute = (id: string, actions: ReturnType<typeof action>[]) =>
-    ctx.reactor(
-      `mutation ($id: String!, $actions: [ActionInput!]!) { execute(documentIdOrSlug: $id, actions: $actions) { id } }`,
-      { id, actions },
-    );
   const action = (
     value: { type: string; input: unknown; scope: string },
     at: string,
@@ -213,7 +207,7 @@ export async function seedBurnupFixtures(ctx: SeedContext): Promise<void> {
   });
 
   const cycleId = ctx.timeline?.id() ?? generateId();
-  await execute(projectId, [
+  await execute(ctx, projectId, [
     action(
       Project.actions.addCycle({
         id: cycleId,
@@ -254,6 +248,6 @@ export async function seedBurnupFixtures(ctx: SeedContext): Promise<void> {
           stamp(completedOn, 2),
         ),
       );
-    await execute(issue.id, actions);
+    await execute(ctx, issue.id, actions);
   }
 }

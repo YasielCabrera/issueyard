@@ -46,16 +46,15 @@ describe("restricted project repositories", () => {
       world.route("POST", "github/issue/prepare", caller, {
         body: { workspaceId: WORKSPACE_ID, repositoryId, number: 1 },
       });
-    const labelWrites = () =>
-      world.docs.get("project-web") &&
+    const projectState = () =>
       JSON.stringify(world.docs.get("project-web")!.state);
 
     expect(await status(ALICE)).toHaveLength(1);
     expect(await status(BOB)).toHaveLength(0);
     expect((await githubIssue(BOB)).status).toBe(404);
-    const before = labelWrites();
+    const before = projectState();
     expect((await prepare(BOB)).status).toBe(404);
-    expect(labelWrites()).toBe(before);
+    expect(projectState()).toBe(before);
 
     (
       world.docs.get("roster-project-web")!.state.global as {

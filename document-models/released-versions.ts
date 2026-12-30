@@ -18,10 +18,7 @@ import * as models from "./index.js";
 
 export type ReleasedVersions = Record<string, Record<string, string>>;
 
-export const RELEASED_FILE = join(
-  import.meta.dirname,
-  "released-versions.json",
-);
+const RELEASED_FILE = join(import.meta.dirname, "released-versions.json");
 
 type Definition = {
   specifications: {
@@ -124,9 +121,7 @@ export function withNewVersions(
     versions[String(model.version)] ??= fingerprint(model);
   }
   return Object.fromEntries(
-    Object.entries(next)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([type, versions]) => [type, versions]),
+    Object.entries(next).sort(([a], [b]) => a.localeCompare(b)),
   );
 }
 

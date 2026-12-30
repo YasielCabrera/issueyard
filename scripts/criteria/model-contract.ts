@@ -7,6 +7,7 @@ import {
   type InputObjectTypeDefinitionNode,
   type ObjectTypeDefinitionNode,
 } from "graphql";
+import { errorToken, PASCAL, screamingCase } from "./error-catalog.ts";
 import { codeSpans, proseLines, tables } from "./markdown.ts";
 
 /**
@@ -19,29 +20,8 @@ export type ModelContract = {
   operations: { type: string; inputSdl: string; errors: string[] }[];
 };
 
-/**
- * Operations that 03 lists on a model and that arrive with a later milestone
- * (03 "Milestones" convention). A listed operation must be absent from the
- * code until its milestone, and leaves this list when it is declared.
- */
-export const LATER: Record<string, Record<string, number>> = {
-  Workspace: {},
-  Project: {},
-  Issue: {},
-  Account: {},
-  View: {},
-};
-
-/** Shared enums of 03 that belong to models of later milestones. */
-const LATER_ENUMS = new Set<string>();
-
 const OPERATION = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
-const PASCAL = /^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$/;
 const FIELD = /^[a-z][A-Za-z0-9]*/;
-
-export function actionType(operationName: string): string {
-  return operationName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
-}
 
 function withoutParentheses(text: string): string {
   let previous: string;
@@ -151,11 +131,6 @@ function inputFields(cell: string): string[] | null {
   );
 }
 
-/** `EditNotFound {index}` names the error EditNotFound. */
-function errorToken(span: string): string {
-  return span.replace(/\s*\{[^}]*\}\s*$/, "");
-}
-
 /** The rows of the operation tables of 03 and 05: Operation, Input, Errors. */
 export function catalogRows(file: string, text: string): CatalogRow[] {
   const rows: CatalogRow[] = [];
@@ -227,7 +202,6 @@ export function compareModels(
   domainSpec: string,
   issueSpec: string,
   models: ModelContract[],
-  milestone: number,
   planSpec = "",
   planningSpec = "",
 ): string[] {
@@ -281,21 +255,11 @@ export function compareModels(
       }
     }
 
-    const later = LATER[model.name] ?? {};
     const specOps = specOperations(domainSpec, model.name);
     const codeOps = new Map(model.operations.map((op) => [op.type, op]));
     for (const op of specOps) {
-      const due = later[op];
-      if (due === undefined && !codeOps.has(op))
+      if (!codeOps.has(op))
         failures.push(`${model.name}: ${op} is in 03 and not in the code`);
-      if (due !== undefined && codeOps.has(op))
-        failures.push(
-          `${model.name}: ${op} is declared; remove it from LATER in scripts/criteria/model-contract.ts`,
-        );
-      if (due !== undefined && due <= milestone && !codeOps.has(op))
-        failures.push(
-          `${model.name}: ${op} arrives with M${due} and MILESTONE is ${milestone}`,
-        );
     }
     for (const op of codeOps.keys()) {
       if (!specOps.includes(op))
@@ -318,7 +282,7 @@ export function compareModels(
       const input = parse(op.inputSdl).definitions.find(
         (node): node is InputObjectTypeDefinitionNode =>
           node.kind === Kind.INPUT_OBJECT_TYPE_DEFINITION &&
-          actionType(node.name.value.replace(/Input$/, "")) === type,
+          screamingCase(node.name.value.replace(/Input$/, "")) === type,
       );
       const fields = (input?.fields ?? [])
         .map((field) => field.name.value)
@@ -334,7 +298,7 @@ export function compareModels(
   for (const node of shared) {
     if (node.kind !== Kind.ENUM_TYPE_DEFINITION) continue;
     const name = node.name.value;
-    if (!declaredEnums.has(name) && !LATER_ENUMS.has(name))
+    if (!declaredEnums.has(name))
       failures.push(`the shared enum ${name} of 03 is in no model`);
   }
   return failures;

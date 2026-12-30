@@ -2,12 +2,18 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../strings/index.js";
-import { graphqlInboxApi, InboxApiProvider, POLL_MS } from "./api.js";
+import {
+  graphqlInboxApi,
+  InboxApiProvider,
+  POLL_MS,
+  type InboxApi,
+} from "./api.js";
 import { resetCounts } from "./counts.js";
 import { setDeviceEnabled } from "./desktop.js";
 import { InboxCountBadge } from "./sidebar-badge.js";
 import { InboxEffects } from "./signals.js";
 import { FakeInboxApi, item } from "./testing/fake-inbox-api.js";
+import { FakeNotification } from "./testing/fake-notification.js";
 
 const targets = [{ id: "ws1", name: "Acme", slug: "acme" }];
 
@@ -22,7 +28,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const effects = (api: FakeInboxApi, go = vi.fn(), path = "/acme") => (
+const effects = (api: InboxApi, go = vi.fn(), path = "/acme") => (
   <InboxApiProvider api={api}>
     <InboxEffects
       api={api}
@@ -68,20 +74,7 @@ describe("the count", () => {
       origin: "http://x",
       token: async () => undefined,
     });
-    render(
-      <InboxApiProvider api={api}>
-        <InboxEffects
-          api={api}
-          targets={targets}
-          current="ws1"
-          preferences={{}}
-          path="/acme"
-          go={vi.fn()}
-          source={undefined}
-        />
-        <InboxCountBadge workspaceId="ws1" />
-      </InboxApiProvider>,
-    );
+    render(effects(api));
     await act(async () => vi.advanceTimersByTimeAsync(10));
     expect(document.title).toBe("(3) Issueyard");
     unread = 5;
@@ -94,24 +87,10 @@ describe("the count", () => {
 });
 
 describe("desktop notifications", () => {
-  class FakeNotification {
-    static permission: NotificationPermission = "granted";
-    static requestPermission = vi.fn(async () => "granted" as const);
-    static shown: FakeNotification[] = [];
-    onclick: (() => void) | null = null;
-    constructor(
-      public title: string,
-      public options?: { body?: string; tag?: string },
-    ) {
-      FakeNotification.shown.push(this);
-    }
-    close() {}
-  }
   beforeEach(() => {
     FakeNotification.shown = [];
     FakeNotification.requestPermission.mockClear();
     vi.stubGlobal("Notification", FakeNotification);
-    vi.spyOn(Date, "now");
   });
 
   // AC 11-16

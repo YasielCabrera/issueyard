@@ -1,17 +1,12 @@
 import { AppLink } from "../../../lib/links.js";
 import { formatDate, t } from "../../../strings/index.js";
 import { useDashboardsApi, type InitiativeProgressRow } from "../api.js";
+import { HEALTH_COLOR } from "../../initiatives/health-badge.js";
 import { StateView, WidgetNote } from "../state-view.js";
 import { useWidgetData } from "../use-widget-data.js";
 import { keyOf, type WidgetProps } from "./shared.js";
 
 const OPEN_STATUSES = ["PLANNED", "ACTIVE"];
-
-const HEALTH_DOT = {
-  ON_TRACK: "bg-health-on-track",
-  AT_RISK: "bg-health-at-risk",
-  OFF_TRACK: "bg-health-off-track",
-} as const;
 
 export function HealthBadge(props: {
   health: InitiativeProgressRow["health"];
@@ -19,7 +14,7 @@ export function HealthBadge(props: {
   return (
     <span className="flex items-center gap-1.5 text-xs whitespace-nowrap">
       <span
-        className={`size-2 rounded-full ${props.health ? HEALTH_DOT[props.health] : "border border-muted-foreground"}`}
+        className={`size-2 rounded-full ${props.health ? HEALTH_COLOR[props.health] : "border border-muted-foreground"}`}
       />
       {props.health
         ? t(`dashboards.health.${props.health}`)

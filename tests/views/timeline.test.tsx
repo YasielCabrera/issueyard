@@ -3,7 +3,6 @@
 // and each drag is one SET_DATES.
 import {
   act,
-  cleanup,
   configure,
   fireEvent,
   screen,
@@ -14,32 +13,19 @@ import { t } from "../../ui/strings/index.js";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { reactor, resetReactor } from "./reactor-mock.js";
+import { allTab, renderView, setupViews } from "./harness.js";
+import { reactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => {
-  stubLayout();
-  // The first render of a view is slow on a busy machine.
-  configure({ asyncUtilTimeout: 10_000 });
-});
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
+// The first render of a view is slow on a busy machine.
+configure({ asyncUtilTimeout: 10_000 });
 
 const PX = 32;
-const fixed = [
-  {
-    id: "all",
-    label: "All",
-    fixedFilters: [],
-    base: { ...fixedBase("board"), layout: "timeline" as const },
-  },
-];
+const fixed = allTab({ ...fixedBase("board"), layout: "timeline" });
 
 async function setup() {
   const index = new FakeIndexApi();
@@ -141,9 +127,7 @@ describe("timeline", () => {
       await screen.findByRole("button", { name: /1 without dates/ }),
     );
     const track = await screen.findByTestId(`timeline-empty-${bare.id}`);
-    fireEvent.pointerDown(track, { clientX: 640 });
-    fireEvent.pointerMove(track, { clientX: 640 + PX * 4 });
-    fireEvent.pointerUp(track);
+    drag(track, 640, 640 + PX * 4);
     await waitFor(() => expect(reactor.writes).toHaveLength(1));
     const [[type, input]] = datesOf(bare.id)!;
     expect(type).toBe("SET_DATES");

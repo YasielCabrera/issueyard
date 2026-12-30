@@ -30,10 +30,12 @@ import {
   type InboxScope,
   type NotificationsTable,
 } from "../../processors/notifier/index.js";
+import { chunks } from "../../processors/shared/index.js";
 import * as admin from "./admin.js";
 import { fail, invalid, limit, notFound } from "./errors.js";
 import type { IssueyardSubgraph } from "./index.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
+import { oncePerConnection } from "./once-per-connection.js";
 import { readable, type Scope } from "./reads.js";
 import {
   InboxCount,
@@ -77,11 +79,6 @@ function inboxScope(scope: Scope): InboxScope {
     driveIds: scope.drives.map((drive) => drive.driveId),
   };
 }
-
-const chunks = <T>(items: readonly T[]): T[][] =>
-  Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, i) =>
-    items.slice(i * CHUNK, (i + 1) * CHUNK),
-  );
 
 /** The first line of an activity summary's `excerpt`, or null. */
 const excerptOf = (summary: unknown): string | null => {
@@ -240,8 +237,7 @@ export async function count(
   );
 }
 
-type Connection = object;
-const openInbox = new WeakSet<Connection>();
+const openInbox = new WeakSet<object>();
 
 /**
  * `inboxChanged`: one count per change to the caller's rows in the workspace,
@@ -252,79 +248,43 @@ export function changed(
   request: unknown,
   workspaceId: string,
 ): AsyncIterableIterator<unknown> {
-  const connection: Connection =
-    (request as { headers?: object } | undefined)?.headers ??
-    (request as object);
-  const control: { stopped: boolean; owned: boolean; wake?: () => void } = {
-    stopped: false,
-    owned: false,
-  };
-  const release = () => {
-    control.stopped = true;
-    if (control.owned) openInbox.delete(connection);
-    control.owned = false;
-    control.wake?.();
-  };
-  const inner = (async function* () {
-    if (openInbox.has(connection))
-      fail(
-        "LIMIT_EXCEEDED",
-        "This connection already has an inboxChanged subscription.",
-        {
-          argument: "inboxChanged",
-          limit: 1,
-        },
-      );
-    openInbox.add(connection);
-    control.owned = true;
-    let pending = false;
-    let stop: (() => void) | undefined;
-    try {
-      const scope = await subgraph.scope(request, workspaceId);
-      stop = onInboxChanged((changedWorkspace, addresses) => {
-        if (
-          changedWorkspace !== workspaceId ||
-          !addresses.includes(scope.viewer)
-        )
-          return;
-        pending = true;
-        control.wake?.();
-      });
-      while (!control.stopped) {
-        if (!pending)
-          await new Promise<void>((resolve) => {
-            control.wake = resolve;
-          });
-        if (control.stopped) break;
-        pending = false;
-        yield {
-          inboxChanged: await inboxCount(
-            Notifier.query("", subgraph.relationalDb),
-            inboxScope(scope),
-          ),
-        };
+  return oncePerConnection(
+    openInbox,
+    request,
+    "inboxChanged",
+    async function* (control) {
+      let pending = false;
+      let stop: (() => void) | undefined;
+      try {
+        const scope = await subgraph.scope(request, workspaceId);
+        stop = onInboxChanged((changedWorkspace, addresses) => {
+          if (
+            changedWorkspace !== workspaceId ||
+            !addresses.includes(scope.viewer)
+          )
+            return;
+          pending = true;
+          control.wake?.();
+        });
+        while (!control.stopped) {
+          if (!pending)
+            await new Promise<void>((resolve) => {
+              control.wake = resolve;
+            });
+          if (control.stopped) break;
+          pending = false;
+          yield {
+            inboxChanged: await inboxCount(
+              Notifier.query("", subgraph.relationalDb),
+              inboxScope(scope),
+            ),
+          };
+        }
+      } finally {
+        stop?.();
       }
-    } finally {
-      stop?.();
-      control.wake = undefined;
-      if (control.owned) openInbox.delete(connection);
-      control.owned = false;
-    }
-  })();
-  return {
-    next: () => inner.next(),
-    return: () => {
-      release();
-      return inner.return(undefined);
     },
-    throw: (error?: unknown) => {
-      release();
-      return inner.throw(error);
-    },
-    [Symbol.asyncIterator]() {
-      return this;
-    },
-  };
+  );
 }
 
 function checkIds(ids: readonly string[]) {
@@ -356,7 +316,7 @@ async function completedIssuesOf(
     .execute();
   const ids = own.flatMap((row) => (row.issue_id ? [row.issue_id] : []));
   const done: string[] = [];
-  for (const part of chunks(ids))
+  for (const part of chunks(ids, CHUNK))
     done.push(
       ...(
         await subgraph
@@ -387,7 +347,7 @@ export async function setAutoWatch(
   await admin.run(context, args.workspaceId, [
     context.ids.action(
       Workspace.actions.upsertMemberProfile({
-        profile: { ...own, autoWatch } as never,
+        profile: { ...own, autoWatch },
         at: context.now().toISOString(),
       }),
     ),

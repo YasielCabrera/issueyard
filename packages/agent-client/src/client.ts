@@ -193,9 +193,6 @@ export async function agentCrypto(
   return { crypto, keys: held.pair };
 }
 
-/** The last 8 characters of the `did:key` (14 §5). */
-export const fingerprint = (did: string) => did.slice(-8);
-
 /** Media types by extension; anything else uploads as `application/octet-stream`. */
 const MEDIA_TYPES: Record<string, string> = {
   ".png": "image/png",
@@ -352,16 +349,8 @@ export class AgentClient {
     };
   }
 
-  get connection(): Connection {
-    return this.#connection;
-  }
-
   get workspace(): AgentWorkspace {
     return this.#workspace;
-  }
-
-  get did(): string {
-    return this.#crypto.did;
   }
 
   /** A JWT in Renown's bearer format, valid one hour, renewed before it runs out. */
@@ -752,12 +741,7 @@ export class AgentClient {
     context: CallContext,
   ): Promise<ToolResult> {
     const shape = inputError(CREATE_MANY, args);
-    if (shape)
-      return toolError("invalid_input", shape.message, {
-        field: shape.field,
-        ...(shape.index === undefined ? {} : { index: shape.index }),
-        ...(shape.allowed ? { allowed: shape.allowed } : {}),
-      });
+    if (shape) return toolError("invalid_input", shape.message, shape.details);
     const items = args.items as Record<string, unknown>[];
     if (Buffer.byteLength(JSON.stringify({ items })) > MAX_REQUEST_BYTES)
       return toolError("invalid_input", TOO_LARGE_MESSAGE, { field: "items" });

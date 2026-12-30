@@ -107,19 +107,11 @@ export function useAllDashboards(): DashboardDoc[] {
 
 /** The dashboards of a scope in tab order: `position`, then name. */
 export function useScopeDashboards(scope: DashboardScopeRef): DashboardDoc[] {
-  const provided = useContext(DocumentsContext);
-  const files = useWorkspaceFiles();
-  const ids = useMemo(
-    () => filesOfType(files ?? [], DASHBOARD_TYPE).map((node) => node.id),
-    [files],
-  );
-  const loaded = useDocuments(provided ? null : ids);
+  const all = useAllDashboards();
   const projectId = scope.kind === "PROJECT" ? scope.projectId : null;
   return useMemo(
     () =>
-      (provided ?? loaded)
-        .map(dashboardOf)
-        .filter((dashboard): dashboard is DashboardDoc => !!dashboard)
+      all
         .filter((dashboard) =>
           projectId
             ? dashboard.scope.kind === "PROJECT" &&
@@ -129,7 +121,7 @@ export function useScopeDashboards(scope: DashboardScopeRef): DashboardDoc[] {
         .sort(
           (a, b) => a.position - b.position || a.name.localeCompare(b.name),
         ),
-    [provided, loaded, projectId],
+    [all, projectId],
   );
 }
 

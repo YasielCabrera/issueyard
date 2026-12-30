@@ -4,7 +4,6 @@
  * Writes are signed by the bot unless a test signs as a member, and each
  * applied operation is delivered to the service as `onOperations` would.
  */
-import { generateKeyPairSync } from "node:crypto";
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import type { Action, OperationWithContext, PHDocument } from "document-model";
@@ -14,7 +13,12 @@ import { projectDefaults } from "../../../document-models/project/defaults.js";
 import { Issue } from "../../../document-models/issue/index.js";
 import { Workspace } from "../../../document-models/workspace/index.js";
 import { signedBy } from "../../../document-models/shared/testing.js";
-import { GitHubDouble, type RepoState } from "./index.js";
+import {
+  APP_PRIVATE_KEY,
+  APP_PUBLIC_KEY,
+  GitHubDouble,
+  type RepoState,
+} from "./index.js";
 import { TestClock } from "../clock/index.js";
 import type { Clock } from "../../../processors/shared/index.js";
 import {
@@ -55,15 +59,6 @@ export const BOB = "0x00000000000000000000000000000000000000b2";
 export const WORKSPACE_ID = "workspace-1";
 export const DRIVE_ID = "drive-1";
 export const APP_ID = "424242";
-
-/** The team's app key pair: the world signs with the private half, the double checks the public half. */
-const APP_KEYS = generateKeyPairSync("rsa", {
-  modulusLength: 2048,
-  publicKeyEncoding: { type: "spki", format: "pem" },
-  privateKeyEncoding: { type: "pkcs8", format: "pem" },
-});
-export const APP_PRIVATE_KEY = APP_KEYS.privateKey;
-export const APP_PUBLIC_KEY = APP_KEYS.publicKey;
 
 type Doc = PHDocument & { state: { global: unknown } };
 
@@ -539,34 +534,12 @@ export class World {
   /** A `GH_CLI` connection owned by Alice: `gh` is logged in as `login`. */
   async connectGhCli(login = "alice-gh", id = "connection-1"): Promise<string> {
     if (this.transport === this.github) this.github.ghLogin(login);
-    const secretRef = `gh-cli:github.com:${login}`;
-    await this.service.sources.store.putSecret({
-      secretRef,
-      ownerAddress: ALICE,
-      host: "github.com",
+    await this.addConnection(id, {
+      secretRef: `gh-cli:github.com:${login}`,
       kind: "GH_CLI",
       accountLogin: login,
       githubUserId: 1,
     });
-    await this.apply(
-      WORKSPACE_ID,
-      [
-        Workspace.actions.addGithubConnection({
-          connection: {
-            id,
-            host: "github.com",
-            kind: "GH_CLI",
-            accountLogin: login,
-            ownerAddress: ALICE,
-            secretRef,
-            createdAt: this.clock.iso(),
-          },
-          at: this.clock.iso(),
-        }),
-      ],
-      BOT,
-      BOT_KEY,
-    );
     return id;
   }
 
@@ -576,22 +549,36 @@ export class World {
    */
   async connectInstallation(
     repos: Pick<RepoState, "id">[],
-    login = "acme",
-    id = "connection-1",
   ): Promise<{ connectionId: string; installationId: number }> {
     this.github.registerApp(APP_ID, APP_PUBLIC_KEY);
     const installationId = this.github.addInstallation(
-      login,
+      "acme",
       repos as RepoState[],
     );
-    const secretRef = installationRef(installationId);
+    const connectionId = "connection-1";
+    await this.addConnection(connectionId, {
+      secretRef: installationRef(installationId),
+      kind: "APP_INSTALLATION",
+      accountLogin: "acme",
+      githubUserId: null,
+    });
+    return { connectionId, installationId };
+  }
+
+  /** Stores the secret and adds Alice's connection to it, as the bot does. */
+  private async addConnection(
+    id: string,
+    secret: {
+      secretRef: string;
+      kind: "GH_CLI" | "APP_INSTALLATION";
+      accountLogin: string;
+      githubUserId: number | null;
+    },
+  ): Promise<void> {
     await this.service.sources.store.putSecret({
-      secretRef,
+      ...secret,
       ownerAddress: ALICE,
       host: "github.com",
-      kind: "APP_INSTALLATION",
-      accountLogin: login,
-      githubUserId: null,
     });
     await this.apply(
       WORKSPACE_ID,
@@ -600,10 +587,10 @@ export class World {
           connection: {
             id,
             host: "github.com",
-            kind: "APP_INSTALLATION",
-            accountLogin: login,
+            kind: secret.kind,
+            accountLogin: secret.accountLogin,
             ownerAddress: ALICE,
-            secretRef,
+            secretRef: secret.secretRef,
             createdAt: this.clock.iso(),
           },
           at: this.clock.iso(),
@@ -612,23 +599,19 @@ export class World {
       BOT,
       BOT_KEY,
     );
-    return { connectionId: id, installationId };
   }
 
   /** Binds `repo` to the project as Alice, which starts its import. */
   async bind(
     repo: Pick<RepoState, "owner" | "name" | "id">,
     options: Partial<{
-      id: string;
-      projectId: string;
       connectionId: string;
       syncMode: "OFF" | "IMPORT" | "TWO_WAY";
       importClosedSince: string | null;
-      intakeStatusId: string;
     }> = {},
   ): Promise<string> {
-    const id = options.id ?? `repo-${generateId().slice(0, 8)}`;
-    await this.as(ALICE, options.projectId ?? this.projectId, [
+    const id = `repo-${generateId().slice(0, 8)}`;
+    await this.as(ALICE, this.projectId, [
       Project.actions.addRepository({
         repository: {
           id,
@@ -638,7 +621,7 @@ export class World {
           githubRepoId: repo.id,
           connectionId: options.connectionId ?? "connection-1",
           syncMode: options.syncMode ?? "TWO_WAY",
-          intakeStatusId: options.intakeStatusId ?? "status-backlog",
+          intakeStatusId: "status-backlog",
           importClosedSince: options.importClosedSince ?? null,
           isDefault: false,
           publishNewIssues: true,
@@ -647,6 +630,25 @@ export class World {
       }),
     ]);
     return id;
+  }
+
+  /** The workspace and a bound repository with `count` open GitHub issues, imported. */
+  async imported(options: {
+    count: number;
+    syncMode?: "IMPORT" | "TWO_WAY";
+  }): Promise<{ repo: RepoState; repositoryId: string }> {
+    await this.workspace();
+    await this.project();
+    await this.connectGhCli();
+    const repo = this.github.addRepo({ owner: "acme", name: "api" });
+    for (let i = 0; i < options.count; i++)
+      this.github.addGitHubIssue(repo, {
+        title: `Issue ${i + 1}`,
+        body: `Body ${i + 1}`,
+      });
+    const repositoryId = await this.bind(repo, { syncMode: options.syncMode });
+    await this.settle();
+    return { repo, repositoryId };
   }
 
   /** A native issue Alice creates in the project. */
@@ -751,6 +753,17 @@ export class World {
       await this.service.scheduler.tick();
       await this.settle();
     }
+  }
+
+  /** One minute of an app in use: the next run is due. */
+  async poll(): Promise<void> {
+    this.service.scheduler.noteActivity(WORKSPACE_ID);
+    await this.advance(60_000);
+  }
+
+  /** The requests that changed something on GitHub. */
+  writes() {
+    return this.github.requests().filter((request) => request.method !== "GET");
   }
 
   workspaceView(): WorkspaceView {

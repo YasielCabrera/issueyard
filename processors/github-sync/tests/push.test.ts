@@ -1,12 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Project } from "../../../document-models/project/index.js";
 import { Issue } from "../../../document-models/issue/index.js";
-import type { RepoState } from "../../../tests/harness/github/index.js";
-import {
-  ALICE,
-  WORKSPACE_ID,
-  World,
-} from "../../../tests/harness/github/world.js";
+import { ALICE, World } from "../../../tests/harness/github/world.js";
 
 let world: World;
 
@@ -17,27 +12,12 @@ afterEach(async () => {
 /** A bound repository with `count` open GitHub issues, imported. */
 async function imported(
   options: { count?: number; syncMode?: "IMPORT" | "TWO_WAY" } = {},
-): Promise<{ repo: RepoState; repositoryId: string }> {
+) {
   world = await World.start();
-  await world.workspace();
-  await world.project();
-  await world.connectGhCli();
-  const repo = world.github.addRepo({ owner: "acme", name: "api" });
-  for (let i = 0; i < (options.count ?? 2); i++)
-    world.github.addGitHubIssue(repo, {
-      title: `Issue ${i + 1}`,
-      body: `Body ${i + 1}`,
-    });
-  const repositoryId = await world.bind(repo, { syncMode: options.syncMode });
-  await world.settle();
-  return { repo, repositoryId };
+  return world.imported({ count: 2, ...options });
 }
 
-/** One minute of an app in use: the next poll is due. */
-async function poll(): Promise<void> {
-  world.service.scheduler.noteActivity(WORKSPACE_ID);
-  await world.advance(60_000);
-}
+const poll = () => world.poll();
 
 const at = () => world.clock.iso();
 const patches = (number = 1) =>
@@ -227,12 +207,7 @@ describe("field pushes", () => {
     expect(after.github!.remoteUpdatedAt).toBe(githubIssue.updated_at);
     expect(after.github!.remoteUpdatedAt).not.toBe(before);
 
-    const operations = (
-      world.docs.get(issue.id)!.operations as Record<
-        string,
-        { action: { type: string; input: { remoteUpdatedAt?: string } } }[]
-      >
-    ).global;
+    const operations = world.docs.get(issue.id)!.operations.global;
     const apply = operations.findLastIndex(
       (op) => op.action.type === "APPLY_REMOTE",
     );
@@ -241,9 +216,9 @@ describe("field pushes", () => {
     );
     expect(apply).toBeGreaterThan(-1);
     expect(marked).toBeGreaterThan(apply);
-    expect(operations[apply].action.input.remoteUpdatedAt).toBe(
-      githubIssue.updated_at,
-    );
+    expect(operations[apply].action.input).toMatchObject({
+      remoteUpdatedAt: githubIssue.updated_at,
+    });
   });
 
   // AC 08-31

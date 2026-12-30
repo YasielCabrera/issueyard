@@ -94,11 +94,8 @@ test.describe("AC 12-5 dark mode", { tag: "@slow" }, () => {
       .first()
       .click();
     await page.getByRole("menuitem", { name: t("account.signIn") }).click();
-    const dialog = page.locator("dialog[open]");
-    await expect(dialog).toBeVisible();
-    expect(
-      await dialog.evaluate((el) => getComputedStyle(el).backgroundColor),
-    ).toBe(POPOVER_BG.dark);
+    await expect(page.locator("dialog[open]")).toBeVisible();
+    expect(await backgroundOf(page, "dialog[open]")).toBe(POPOVER_BG.dark);
   });
 
   test("a tab opened after the choice starts in it", async ({ context }) => {

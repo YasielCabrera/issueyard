@@ -5,15 +5,7 @@ import type {
   FilterCondition,
   FilterSet,
 } from "../../../packages/filters/src/index.js";
-
-const CATEGORIES = [
-  "BACKLOG",
-  "UNSTARTED",
-  "STARTED",
-  "COMPLETED",
-  "CANCELED",
-] as const;
-const PRIORITIES = ["URGENT", "HIGH", "MEDIUM", "LOW", "NONE"] as const;
+import { CATEGORIES, PRIORITIES } from "../../lib/statuses.js";
 
 const oneOf = <T extends string>(
   list: readonly T[],

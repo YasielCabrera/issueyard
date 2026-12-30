@@ -3,17 +3,7 @@
 // an install record. The bootstrap here is the plugin's own `bootstrap`
 // function with a file secret store, so the test never writes to the OS
 // keychain of the machine it runs on.
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.js";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { HostPlugin } from "@powerhousedao/host-core";
@@ -21,10 +11,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { trustedTeam, type FeatureFlags } from "../../scripts/trusted-team.ts";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.js";
 import {
+  projectFeatureFlags,
   REPO_ROOT,
   startTestSwitchboard,
   type TestSwitchboard,
 } from "../harness/switchboard/index.js";
+import { callIndex, codeOf } from "./replica-support.js";
 
 type DesktopAuth = Record<string, unknown> & {
   attachmentReadsFollowDocumentPolicy?: boolean;
@@ -53,15 +45,12 @@ const { default: desktop } = (await import(
 const { bootstrap } = (await import(
   `${REPO_ROOT}/hosts/desktop/plugins/bootstrap.js`
 )) as { bootstrap: (input: BootstrapInput) => unknown };
-const projectConfig = JSON.parse(
-  readFileSync(join(REPO_ROOT, "powerhouse.config.json"), "utf8"),
-) as { connect: { reactor: { featureFlags: FeatureFlags } } };
 
 const desktopAuth =
   desktop.children["desktop-switchboard"].config.switchboard.auth;
 
 const build = trustedTeam({
-  featureFlags: projectConfig.connect.reactor.featureFlags,
+  featureFlags: projectFeatureFlags(),
   auth: desktopAuth,
 });
 
@@ -84,7 +73,6 @@ beforeAll(async () => {
   renown = await RenownDouble.start();
   owner = await renown.identity("alice", "user");
   member = await renown.identity("bob", "user");
-  mkdirSync(installDir, { recursive: true });
   writeFileSync(
     join(installDir, "install.json"),
     JSON.stringify({
@@ -145,21 +133,8 @@ afterAll(async () => {
 
 const CLEAR = `mutation { clearDeadLetter(remoteName: "none", id: "none") }`;
 
-async function clearAs(caller: TestIdentity) {
-  const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-      authorization: `Bearer ${await caller.bearerToken()}`,
-    },
-    body: JSON.stringify({ query: CLEAR }),
-  });
-  const body = (await response.json()) as {
-    errors?: { extensions?: { code?: string } }[];
-  };
-  return body.errors?.[0]?.extensions?.code;
-}
+const clearAs = async (caller: TestIdentity) =>
+  codeOf(await callIndex(switchboard, caller, CLEAR));
 
 describe("trusted-team build", () => {
   // AC 14-5

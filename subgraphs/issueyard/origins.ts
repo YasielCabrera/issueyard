@@ -1,6 +1,6 @@
 import { invalid } from "./errors.js";
 
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]", "::1"]);
+export const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /** `https` or loopback, the only URLs a home or an owner may have (04 "First run", 14 §2). */
 export function requireSecureUrl(argument: string, value: string): URL {

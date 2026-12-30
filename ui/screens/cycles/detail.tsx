@@ -9,6 +9,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "../../components/ui/tabs.js";
+import type { Dispatch } from "../../lib/dispatch.js";
 import {
   atLeast,
   type ProjectAction,
@@ -25,7 +26,7 @@ import { formatDate, formatRange, t } from "../../strings/index.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { BurnupChart } from "../dashboards/burnup-chart.js";
 import {
-  memberName,
+  memberNameOf,
   membersOf,
   type MemberInfo,
 } from "../views/model/workspace.js";
@@ -38,7 +39,7 @@ import {
   type CycleDetail as Detail,
   type CyclesApi,
 } from "./api.js";
-import { dayDiff, percent, stateIn, utcDay } from "./model.js";
+import { daysBetween, percent, stateIn, utcDay } from "./model.js";
 import { useCycleChanges } from "./use-cycle-changes.js";
 
 export type CycleTab = "issues" | "progress";
@@ -95,11 +96,7 @@ export function CycleDetail(props: {
   workspaceId: string;
   members?: readonly MemberInfo[];
   role: Role | null;
-  dispatch: (
-    action: ProjectAction | ProjectAction[],
-    onErrors?: (errors: Error[]) => void,
-    onSuccess?: (document: unknown, outcome: { rejected: Error[] }) => void,
-  ) => void;
+  dispatch: Dispatch<ProjectAction>;
   api: CyclesApi | undefined;
   cycleId: string;
   tab: CycleTab;
@@ -117,12 +114,8 @@ export function CycleDetail(props: {
   const [assignees, setAssignees] = useState<AssigneeProgress[]>([]);
   const [version, setVersion] = useState(0);
   const signature = JSON.stringify(project.state.global.cycles);
-  const transfer = useTransfer({
-    project,
-    today,
-    api,
-    onChanged: () => setVersion((v) => v + 1),
-  });
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+  const transfer = useTransfer({ project, today, api, onChanged: reload });
   const [measure, setMeasure] = useState<"COUNT" | "POINTS">("COUNT");
 
   useEffect(() => {
@@ -137,7 +130,6 @@ export function CycleDetail(props: {
     };
   }, [api, projectId, cycleId, signature, version]);
 
-  const reload = useCallback(() => setVersion((v) => v + 1), []);
   useCycleChanges(props.workspaceId, reload);
   // A cycle created a moment ago may not be in the index yet; its change arrives on the feed.
   const behind = !!api && !!doc && detail === null;
@@ -178,7 +170,7 @@ export function CycleDetail(props: {
                 row={row}
                 today={today}
                 api={api}
-                onChanged={() => setVersion((v) => v + 1)}
+                onChanged={reload}
                 onTransfer={transfer.open}
                 onDeleted={props.onDeleted}
               />
@@ -193,7 +185,7 @@ export function CycleDetail(props: {
             ? t("cycles.finishedEarly", { date: formatDate(doc.completedAt) })
             : state === "ACTIVE"
               ? t("cycles.daysLeft", {
-                  count: dayDiff(today, doc.endDate ?? today) + 1,
+                  count: daysBetween(today, doc.endDate ?? today) + 1,
                 })
               : null}
         </p>
@@ -291,11 +283,7 @@ export function CycleDetail(props: {
 
 function assigneeName(row: AssigneeProgress, members: readonly MemberInfo[]) {
   const { address, githubLogin } = row.assignee ?? {};
-  if (address)
-    return memberName(
-      members.find((m) => m.address === address.toLowerCase()),
-      address,
-    );
+  if (address) return memberNameOf(members, address);
   return githubLogin ?? t("cycles.assignees.unassigned");
 }
 

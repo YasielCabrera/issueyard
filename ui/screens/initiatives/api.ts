@@ -14,6 +14,7 @@ import {
 import type { Priority } from "../../lib/index-api.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import { useIndexGraphql, type IndexGraphql } from "../../lib/index-graphql.js";
+import type { ActivityRow } from "../dashboards/api.js";
 import { INITIATIVES_OPERATIONS } from "./operations.js";
 import { coalesce } from "../../lib/coalesce.js";
 
@@ -73,23 +74,6 @@ export type InitiativeDetailData = {
   byProject: { projectId: string; progress: Progress }[];
 };
 
-export type FeedRow = {
-  id: string;
-  issueId: string;
-  issueKey: string | null;
-  issueTitle: string;
-  type: string;
-  family: string;
-  actor: {
-    kind: string;
-    address: string | null;
-    agentId: string | null;
-    label: string | null;
-  };
-  at: string;
-  summary: Record<string, unknown>;
-};
-
 export type ListInput = {
   workspaceId: string;
   projectId?: string | null;
@@ -108,7 +92,7 @@ export interface InitiativesApi {
     workspaceId: string,
     initiativeId: string,
     first: number,
-  ): Promise<FeedRow[]>;
+  ): Promise<ActivityRow[]>;
   /** Calls `onChange` when issues or initiatives of the workspace change; returns the stop function. */
   watch(workspaceId: string, onChange: () => void): () => void;
 }
@@ -117,7 +101,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export function graphqlInitiativesApi(
   send: IndexGraphql,
-  watch: InitiativesApi["watch"] = () => () => undefined,
+  watch: InitiativesApi["watch"],
 ): InitiativesApi {
   return {
     async list(input) {
@@ -135,7 +119,7 @@ export function graphqlInitiativesApi(
       return data.initiative;
     },
     async activity(workspaceId, initiativeId, first) {
-      const data = await send<{ activityFeed: { rows: FeedRow[] } }>(
+      const data = await send<{ activityFeed: { rows: ActivityRow[] } }>(
         INITIATIVES_OPERATIONS.initiativeActivity,
         {
           query: {

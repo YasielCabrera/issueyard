@@ -6,8 +6,6 @@ import { renderInRouter } from "../testing/render.js";
 import { HealthBadge, healthSentence } from "./health-badge.js";
 import { initiativeRow, progress } from "./testing/fake-initiatives-api.js";
 
-afterEach(cleanup);
-
 const badge = async (patch: Parameters<typeof initiativeRow>[0]) => {
   renderInRouter(<HealthBadge row={initiativeRow(patch)} />);
   await waitFor(() =>

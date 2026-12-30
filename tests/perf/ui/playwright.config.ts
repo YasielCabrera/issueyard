@@ -17,8 +17,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [["github"], ["list"]] : "list",
   timeout: 120_000,
-  // Seeding and the six measurements fit well inside the perf job's
-  // five-minute stop; a hang fails here first.
+  // Below the perf job's timeout-minutes, so a hang fails here first.
   globalTimeout: 8 * 60_000,
   expect: { timeout: 20_000 },
   use: {

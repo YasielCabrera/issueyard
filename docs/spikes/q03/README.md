@@ -14,7 +14,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q03
 ```
 
-It takes about a minute and a half, prints the report and writes it to [`last-run.json`](last-run.json). Addresses are stable; document ids and app keys change on every run.
+It takes about a minute and a half, prints the report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q03/last-run.json). Addresses are stable; document ids and app keys change on every run.
 
 ## Setup
 

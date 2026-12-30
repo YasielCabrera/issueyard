@@ -7,7 +7,7 @@ import {
   useRecordRecentIssue,
   useRememberProject,
 } from "../../ui/lib/account.js";
-import { ALICE } from "./fixture.js";
+import { account } from "./fixture.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
@@ -24,12 +24,7 @@ describe("a navigation session", () => {
   // AC 03-8
   it("writes at most 60 operations per churn key in an hour, ending with the latest value", async () => {
     vi.useFakeTimers();
-    reactor.accounts = [
-      {
-        header: { id: "account-1" },
-        state: { global: { address: ALICE, preferences: "{}" } },
-      },
-    ];
+    reactor.accounts = [account()];
     const { result } = renderHook(() => ({
       recent: useRecordRecentIssue("workspace-1"),
       project: useRememberProject("workspace-1"),

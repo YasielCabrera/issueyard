@@ -1,4 +1,3 @@
-// Owner: lane L2. For each owner the account knows, asks `myMemberships` and adds a missing membership to the home with `addMembership` (04-11).
 import { userKey } from "../browser-profile.js";
 import { readLocal, writeLocal } from "../local-store.js";
 import { storedAddress } from "../organization-owner.js";

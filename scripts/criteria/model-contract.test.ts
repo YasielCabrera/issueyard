@@ -11,19 +11,14 @@ import { Plan } from "../../document-models/plan/index.ts";
 import { planOperations } from "../../document-models/plan/policy.ts";
 import { Project } from "../../document-models/project/index.ts";
 import { projectOperations } from "../../document-models/project/policy.ts";
-import type { OperationClasses } from "../../document-models/shared/policy.ts";
 import { Issue } from "../../document-models/issue/index.ts";
 import { issueOperations } from "../../document-models/issue/policy.ts";
 import { View } from "../../document-models/view/index.ts";
 import { viewOperations } from "../../document-models/view/policy.ts";
 import { Workspace } from "../../document-models/workspace/index.ts";
 import { workspaceOperations } from "../../document-models/workspace/policy.ts";
-import { readMilestone } from "./milestone.ts";
-import {
-  actionType,
-  compareModels,
-  type ModelContract,
-} from "./model-contract.ts";
+import { screamingCase } from "./error-catalog.ts";
+import { compareModels, type ModelContract } from "./model-contract.ts";
 
 const root = join(import.meta.dirname, "../..");
 const spec = (file: string) =>
@@ -54,7 +49,7 @@ function contract(
     stateSdl: latest.state.global.schema,
     operations: latest.modules.flatMap((module) =>
       module.operations.map((op) => ({
-        type: actionType(op.name),
+        type: screamingCase(op.name),
         inputSdl: op.schema,
         errors: op.errors.map((error) => error.name),
       })),
@@ -80,7 +75,6 @@ describe("the models match 03", () => {
         spec("03-domain-model.md"),
         spec("05-issues.md"),
         models,
-        readMilestone(root, process.env.MILESTONE),
         spec("07-plans.md"),
         spec("09-planning.md"),
       ),
@@ -112,7 +106,6 @@ describe("the models match 03", () => {
       spec("03-domain-model.md"),
       spec("05-issues.md"),
       broken,
-      0,
     );
     expect(failures).toContainEqual(expect.stringContaining("type ViewState"));
     expect(failures).toContainEqual(
@@ -125,7 +118,7 @@ describe("the models match 03", () => {
 });
 
 describe("the policy templates of 04 name every operation once", () => {
-  const cases: [string, OperationClasses][] = [
+  const cases: [string, Record<string, readonly string[]>][] = [
     ["Workspace", workspaceOperations],
     ["Project", projectOperations],
     ["Issue", issueOperations],
@@ -133,19 +126,12 @@ describe("the policy templates of 04 name every operation once", () => {
     ["Plan", planOperations],
     ["Initiative", initiativeOperations],
     ["Dashboard", dashboardOperations],
+    ["Account", accountOperations],
   ];
   it.each(cases)("%s", (name, classes) => {
     const listed = Object.values(classes).flat();
     const declared = models
       .find((m) => m.name === name)!
-      .operations.map((op) => op.type);
-    expect([...listed].sort()).toEqual([...declared].sort());
-  });
-
-  it("Account", () => {
-    const listed = Object.values(accountOperations).flat();
-    const declared = models
-      .find((m) => m.name === "Account")!
       .operations.map((op) => op.type);
     expect([...listed].sort()).toEqual([...declared].sort());
   });

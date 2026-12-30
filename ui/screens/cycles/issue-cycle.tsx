@@ -11,7 +11,7 @@ import { permissions } from "../issue/scope.js";
 import { useCyclesApi, type IssueCycles } from "./api.js";
 import { offeredCycles, stateIn, utcDay, type ProjectCycle } from "./model.js";
 
-const NONE = "none";
+export const NONE = "none";
 
 /** The items of a cycle picker: active and upcoming cycles, and the one the issue has. */
 export function cycleItems(

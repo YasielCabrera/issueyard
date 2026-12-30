@@ -4,9 +4,12 @@
 // (tests/e2e/desktop/world.ts), then the stack stopped while ./bulk-index.ts
 // fills the index to 2,000 issues in IY (1,500 Done) and 10,000 in all, and
 // started again on the same data.
-import type { BrowserContext, Page } from "@playwright/test";
-import { t } from "../../../ui/strings/index.js";
-import { expect, test as desktopTest } from "../../e2e/desktop/fixture.js";
+import type { Page } from "@playwright/test";
+import {
+  expect,
+  openDesktopPage,
+  test as desktopTest,
+} from "../../e2e/desktop/fixture.js";
 import { seedWorld, type World } from "../../e2e/desktop/world.js";
 import { bulkLoadIndex, type BulkProject } from "./bulk-index.js";
 
@@ -27,19 +30,13 @@ const STATUSES = [
 const OTHER_KEYS = ["PA", "PB", "PC", "PD", "PE", "PF", "PG"];
 
 export type PerfWorld = World & {
-  context: BrowserContext;
   page: Page;
 };
 
 export const test = desktopTest.extend<{ page: Page }, { world: PerfWorld }>({
   world: [
     async ({ desktop, browser }, provide) => {
-      const context = await browser.newContext({
-        baseURL: desktop.stack.connectUrl,
-        viewport: { width: 1440, height: 900 },
-        serviceWorkers: "block",
-      });
-      const page = await context.newPage();
+      const page = await openDesktopPage(browser, desktop);
       const world = await seedWorld(page, desktop, {
         name: "Perf",
         slug: SLUG,
@@ -97,8 +94,8 @@ export const test = desktopTest.extend<{ page: Page }, { world: PerfWorld }>({
       await expect(
         page.getByTestId("issue-card").filter({ hasText: DROP_ISSUE }),
       ).toBeVisible({ timeout: 60_000 });
-      await provide({ ...world, context, page });
-      await context.close();
+      await provide({ ...world, page });
+      await page.context().close();
     },
     { scope: "worker", timeout: 600_000 },
   ],
@@ -109,5 +106,4 @@ export const test = desktopTest.extend<{ page: Page }, { world: PerfWorld }>({
 
 export { expect };
 
-export const sidebar = (page: Page) =>
-  page.getByRole("navigation", { name: t("sidebar.label") });
+export { sidebar } from "../../e2e/shell.js";

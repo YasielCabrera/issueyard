@@ -3,11 +3,10 @@
 // Below 768 px the grid stacks into two columns and editing is off.
 import {
   useCallback,
-  useEffect,
-  useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { useIsNarrow } from "../views/hooks.js";
 import {
   COLUMNS,
   GAP_X,
@@ -25,22 +24,6 @@ export type Handles = {
   resize: { onPointerDown: (event: ReactPointerEvent) => void };
 };
 
-/** Whether the viewport is narrower than 768 px. */
-export function useNarrow(): boolean {
-  const query = `(max-width: ${NARROW_BELOW - 1}px)`;
-  const [narrow, setNarrow] = useState(
-    () => window.matchMedia?.(query).matches ?? false,
-  );
-  useEffect(() => {
-    const media = window.matchMedia?.(query);
-    if (!media) return;
-    const update = () => setNarrow(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, [query]);
-  return narrow;
-}
-
 export function DashboardGrid(props: {
   widgets: Widget[];
   editing: boolean;
@@ -49,7 +32,7 @@ export function DashboardGrid(props: {
   renderWidget: (widget: Widget, handles: Handles | null) => ReactNode;
 }) {
   const { widgets, editing, onChange, minHeight } = props;
-  const narrow = useNarrow();
+  const narrow = useIsNarrow(NARROW_BELOW);
   const columns = narrow ? 2 : COLUMNS;
   const shown = narrow ? narrowLayout(widgets) : widgets;
 

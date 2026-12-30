@@ -6,26 +6,29 @@
  * by the bot, as spec 16 "Several members before M8" says.
  */
 import type { HostPlugin } from "@powerhousedao/host-core";
+import type { IReactorClient } from "@powerhousedao/reactor";
 import { generateId, type Action } from "document-model";
 import { Issue } from "../../../document-models/issue/index.js";
 import { issuePolicy } from "../../../document-models/issue/policy.js";
+import { Plan } from "../../../document-models/plan/index.js";
+import { planPolicy } from "../../../document-models/plan/policy.js";
 import { Workspace } from "../../../document-models/workspace/index.js";
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../../packages/agent-client/src/version.js";
 import type { RosterIds } from "../../../document-models/shared/policy.js";
+import type { ChangeBatch } from "../../../ui/lib/index-api.js";
+import { postGraphql } from "../graphql.js";
 import {
   RenownDouble,
   testWallet,
   type TestIdentity,
 } from "../renown/index.js";
 import {
-  REPO_ROOT,
+  HOSTED_AUTH,
+  PROJECT_PACKAGE,
   startTestSwitchboard,
   type TestSwitchboard,
   type TestSwitchboardOptions,
 } from "../switchboard/index.js";
+import { storeDocument } from "../store-document.js";
 
 export type Role = "owners" | "admins" | "members" | "guests";
 
@@ -81,6 +84,7 @@ export type TrackerOptions = {
   admins?: string[];
   plugins?: Record<string, HostPlugin>;
   auth?: TestSwitchboardOptions["auth"];
+  featureFlags?: TestSwitchboardOptions["featureFlags"];
   port?: number;
   postgres?: TestSwitchboardOptions["postgres"];
   dataDir?: string;
@@ -101,7 +105,7 @@ const CREATE_PROJECT = `mutation ($workspaceId: PHID!, $key: String!) {
   createProject(input: { workspaceId: $workspaceId, key: $key, name: $key }) { projectId }
 }`;
 
-function failed(step: string, result: GraphQLResult): never {
+function failed(step: string, result: GraphQLResult<unknown>): never {
   throw new Error(`${step}: ${JSON.stringify(result.errors)}`);
 }
 
@@ -112,26 +116,13 @@ export async function startTracker(
   const switchboard = await startTestSwitchboard({
     renown,
     signInAs: options.signInAs ?? "bot",
+    featureFlags: options.featureFlags,
     auth: {
-      enabled: true,
-      resolveIdentity: true,
-      requireAuthenticatedCaller: true,
-      requireAuthenticatedCallerExemptPaths: [
-        "/health",
-        "/ready",
-        "/graphql/issueyard-public",
-      ],
-      documentPermissions: { enabled: true },
-      defaultProtection: false,
+      ...HOSTED_AUTH,
       admins: options.admins ?? [testWallet("alice").address],
       ...options.auth,
     },
-    package: {
-      documentModels: `${REPO_ROOT}/document-models/index.ts`,
-      processors: `${REPO_ROOT}/processors/index.ts`,
-      subgraphs: `${REPO_ROOT}/subgraphs/index.ts`,
-      ...options.package,
-    },
+    package: { ...PROJECT_PACKAGE, ...options.package },
     ...(options.keypairPath ? { keypairPath: options.keypairPath } : {}),
     ...(options.plugins ? { plugins: options.plugins } : {}),
     ...(options.dataDir ? { dataDir: options.dataDir } : {}),
@@ -155,27 +146,13 @@ export async function startTracker(
     caller?: TestIdentity,
     headers: Record<string, string> = {},
   ): Promise<GraphQLResult<T>> => {
-    const all: Record<string, string> = {
-      "content-type": "application/json",
-      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-      ...headers,
-    };
-    if (caller) all.authorization = `Bearer ${await caller.bearerToken()}`;
-    const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
-      method: "POST",
-      headers: all,
-      body: JSON.stringify({ query, variables }),
-    });
-    const text = await response.text();
-    try {
-      const body = JSON.parse(text) as Partial<GraphQLResult<T>>;
-      return { data: body.data ?? null, errors: body.errors ?? [] };
-    } catch {
-      return {
-        data: null,
-        errors: [{ message: `HTTP ${response.status}: ${text}` }],
-      };
-    }
+    const { body } = await postGraphql<T>(
+      `${switchboard.url}/graphql/issueyard`,
+      query,
+      variables,
+      { token: await caller?.bearerToken(), headers },
+    );
+    return { data: body.data ?? null, errors: body.errors ?? [] };
   };
 
   const run = async (documentId: string, actions: Action[]) => {
@@ -235,32 +212,12 @@ export async function startTracker(
           global: { statuses: { id: string; category: string }[] };
         }
       ).global.statuses.find((status) => status.category === "UNSTARTED")!;
-      const policy = issuePolicy(workspace.rosters, workspace.botAddress);
-      const issue = await switchboard.client.read.newDocument(
-        "issueyard/issue",
-        { initialState: { auth: policy } },
+      return createIssueOn(
+        switchboard.client,
+        workspace,
+        { projectId, title, statusId: initialStatusId ?? todo.id },
+        actions,
       );
-      (issue.state as { auth?: unknown }).auth = policy;
-      const added = await switchboard.client.write.drives.addFile(
-        workspace.driveId,
-        issue,
-      );
-      await added.readable;
-      await run(added.documentId, [
-        Issue.actions.initIssue({
-          projectId,
-          title,
-          description: "",
-          revisionId: generateId(),
-          statusId: initialStatusId ?? todo.id,
-          sortKey: `a${Date.now().toString(36)}`,
-          priority: "NONE",
-          source: "NATIVE",
-          at: new Date().toISOString(),
-        } as never),
-        ...actions,
-      ]);
-      return added.documentId;
     },
     async addMember(workspace, member, role = "members") {
       const group = await switchboard.client.read.getDocumentModelModule(
@@ -295,6 +252,77 @@ export async function startTracker(
   };
 }
 
+/** An issue as `client` creates it, with `init` over the `INIT_ISSUE` defaults. */
+export async function createIssueOn(
+  client: IReactorClient,
+  workspace: TrackerWorkspace,
+  init: Record<string, unknown> & {
+    projectId: string;
+    title: string;
+    statusId: string;
+  },
+  actions: Action[] = [],
+): Promise<string> {
+  const policy = issuePolicy(workspace.rosters, workspace.botAddress);
+  return storeDocument(client, workspace.driveId, "issueyard/issue", policy, [
+    Issue.actions.initIssue({
+      description: "",
+      revisionId: generateId(),
+      sortKey: `a${Date.now().toString(36)}`,
+      priority: "NONE",
+      source: "NATIVE",
+      at: new Date().toISOString(),
+      ...init,
+    } as never),
+    ...actions,
+  ]);
+}
+
+/** A plan as a client creates it: born with the template, then `INIT_PLAN`. */
+export async function createPlan(
+  client: IReactorClient,
+  workspace: TrackerWorkspace,
+  issueId: string,
+  title: string,
+  body: string,
+): Promise<string> {
+  const policy = planPolicy(workspace.rosters, workspace.botAddress);
+  return storeDocument(client, workspace.driveId, "issueyard/plan", policy, [
+    Plan.actions.initPlan({
+      issueId,
+      title,
+      body,
+      revisionId: generateId(),
+      at: new Date().toISOString(),
+    }),
+  ]);
+}
+
+const SET_ROLE = `mutation ($input: SetRoleInput!) { setRole(input: $input) }`;
+
+export const setRole = (
+  tracker: Tracker,
+  caller: TestIdentity | undefined,
+  { workspaceId }: Pick<TrackerWorkspace, "workspaceId">,
+  member: TestIdentity,
+  role: string,
+  projectIds?: string[],
+) =>
+  tracker.call(
+    SET_ROLE,
+    { input: { workspaceId, address: member.address, role, projectIds } },
+    caller,
+  );
+
+export const codeOf = (result: GraphQLResult<unknown>) =>
+  result.errors[0]?.extensions?.code as string | undefined;
+
+/** The data of an answer without errors; throws on any. */
+export function expectOk<T>(result: GraphQLResult<T>): T {
+  if (result.errors.length > 0) failed("GraphQL", result);
+  return result.data!;
+}
+
 /** Polls `read` every 100 ms until `done` or `ms` pass; returns the last value. */
 export async function until<T>(
   read: () => Promise<T>,
@@ -318,6 +346,16 @@ export type WsMessage = {
     errors?: { message: string; extensions?: Record<string, unknown> }[];
   } & Record<string, unknown>;
 };
+
+export const CHANGES = `subscription ($workspaceId: PHID!, $cursor: String) {
+  indexChanges(workspaceId: $workspaceId, cursor: $cursor) {
+    cursor reset changes { kind id projectId }
+  }
+}`;
+
+export const batchOf = (message: WsMessage) =>
+  (message.payload?.data as { indexChanges?: ChangeBatch } | undefined)
+    ?.indexChanges;
 
 /**
  * One graphql-ws connection (`graphql-transport-ws`) to the Switchboard's

@@ -13,9 +13,6 @@ import type {
   TableCell,
 } from "mdast";
 
-/** A Markdown construct the schema has no node for, such as raw HTML or a footnote. */
-class Unrepresentable extends Error {}
-
 /**
  * The editor node a top-level Markdown block opens to, or null when the
  * block holds something the schema has no node for.
@@ -72,7 +69,7 @@ function flowNode(node: Nodes, schema: Schema): PMNode {
       );
     }
     default:
-      throw new Unrepresentable(node.type);
+      throw new Error(`No node for ${node.type}`);
   }
 }
 
@@ -81,7 +78,7 @@ function listNode(list: List, schema: Schema): PMNode {
   const { nodes } = schema;
   const tasks = list.children.filter((item) => item.checked != null).length;
   if (tasks > 0 && (tasks < list.children.length || list.ordered))
-    throw new Unrepresentable("list");
+    throw new Error("No node for a mixed list");
   const [type, item]: [NodeType, NodeType] =
     tasks > 0
       ? [nodes.taskList, nodes.taskItem]
@@ -166,7 +163,7 @@ function phrasing(
         out.push(nodes.hardBreak.create(null, null, marks));
         break;
       default:
-        throw new Unrepresentable(child.type);
+        throw new Error(`No node for ${child.type}`);
     }
   }
   return out;

@@ -3,7 +3,6 @@
 // start-to-due duration, and a drop on Unscheduled clears only `dateField`.
 import {
   act,
-  cleanup,
   configure,
   fireEvent,
   screen,
@@ -16,32 +15,19 @@ import { fixedBase } from "../../ui/screens/views/model/view-state.js";
 import { viewerClock } from "../../ui/screens/views/model/query.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { reactor, resetReactor } from "./reactor-mock.js";
+import { allTab, renderView, setupViews } from "./harness.js";
+import { reactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => {
-  stubLayout();
-  // The first render of a view is slow on a busy machine.
-  configure({ asyncUtilTimeout: 10_000 });
-});
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
+// The first render of a view is slow on a busy machine.
+configure({ asyncUtilTimeout: 10_000 });
 
 const today = viewerClock().today;
-const fixed = [
-  {
-    id: "all",
-    label: "All",
-    fixedFilters: [],
-    base: { ...fixedBase("board"), layout: "calendar" as const },
-  },
-];
+const fixed = allTab({ ...fixedBase("board"), layout: "calendar" });
 
 async function setup() {
   const index = new FakeIndexApi();
@@ -58,15 +44,13 @@ async function setup() {
   return { span, later, index, router };
 }
 
-const drop = (target: HTMLElement) => fireEvent.drop(target);
-
 describe("calendar", () => {
   // AC 06-24
   it("keeps the duration when an issue with both dates moves by its due date", async () => {
     const { span } = await setup();
     const card = await screen.findByTestId(`calendar-issue-${span.id}`);
     fireEvent.dragStart(card);
-    drop(screen.getByTestId(`calendar-day-${addDays(today, 1)}`));
+    fireEvent.drop(screen.getByTestId(`calendar-day-${addDays(today, 1)}`));
     await waitFor(() => expect(reactor.writes).toHaveLength(1));
     expect(reactor.writes[0].actions.map((a) => [a.type, a.input])).toEqual([
       [
@@ -84,7 +68,7 @@ describe("calendar", () => {
     const { span } = await setup();
     const card = await screen.findByTestId(`calendar-issue-${span.id}`);
     fireEvent.dragStart(card);
-    drop(screen.getByTestId("calendar-unscheduled"));
+    fireEvent.drop(screen.getByTestId("calendar-unscheduled"));
     await waitFor(() => expect(reactor.writes).toHaveLength(1));
     expect(reactor.writes[0].actions.map((a) => [a.type, a.input])).toEqual([
       [
@@ -109,7 +93,7 @@ describe("calendar", () => {
     const { later } = await setup();
     const card = await screen.findByTestId(`calendar-issue-${later.id}`);
     fireEvent.dragStart(card);
-    drop(screen.getByTestId(`calendar-day-${today}`));
+    fireEvent.drop(screen.getByTestId(`calendar-day-${today}`));
     await waitFor(() => expect(reactor.writes).toHaveLength(1));
     expect(reactor.writes[0].actions.map((a) => [a.type, a.input])).toEqual([
       [

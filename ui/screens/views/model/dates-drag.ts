@@ -1,15 +1,12 @@
 // The date arithmetic of dragging on the timeline and the calendar (06
 // "Timeline", "Calendar"): whole days, and each drop is one `SET_DATES`.
-import { addDays } from "../../../../packages/planning/src/index.js";
+import {
+  addDays,
+  daysBetween,
+} from "../../../../packages/planning/src/index.js";
 
 export type Dates = { startDate: string | null; dueDate: string | null };
 export type DateField = "startDate" | "dueDate";
-
-const DAY_MS = 86_400_000;
-export const daysBetween = (from: string, to: string) =>
-  Math.round(
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS,
-  );
 
 const shift = (day: string | null, days: number) =>
   day === null ? null : addDays(day, days);

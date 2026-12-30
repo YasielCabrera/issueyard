@@ -325,13 +325,7 @@ export function readDisplay(
   };
 }
 
-export const AVAILABLE_LAYOUTS: readonly Layout[] = LAYOUTS;
-
 export type ListLayout = "board" | "table";
-export const listDisplay = (
-  display: Display,
-  layout: ListLayout,
-): ListDisplay => display[layout];
 
 /**
  * The keys of `next` that differ from `base`, so an overlay holds only what

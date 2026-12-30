@@ -1,21 +1,16 @@
 // @vitest-environment happy-dom
 // Group collapse survives a reload and follows the status default when the
 // user never toggled it (06 "Display schema", groupCollapse).
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { IY, row, workspace } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { resetReactor } from "./reactor-mock.js";
+import { renderView, setupViews } from "./harness.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
 
 const column = (group: string) =>
   screen

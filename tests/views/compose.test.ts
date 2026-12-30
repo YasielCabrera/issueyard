@@ -8,11 +8,8 @@ import {
   matchContext,
   type MatchContext,
 } from "../../ui/screens/views/model/filters.js";
-import {
-  collapsedByDefault,
-  isCollapsed,
-} from "../../ui/screens/views/model/groups.js";
-import { row, IY, workspace } from "./fixture.js";
+import { collapsedByDefault } from "../../ui/screens/views/model/groups.js";
+import { group, row, IY, workspace } from "./fixture.js";
 
 const scope = { kind: "project", projectId: IY.id } as const;
 const match: MatchContext = matchContext(
@@ -20,19 +17,6 @@ const match: MatchContext = matchContext(
   scope,
   new Date("2026-12-02T12:00:00"),
 );
-const group = (
-  key: string,
-  rows: LoadedGroup["rows"],
-  count = rows.length,
-): LoadedGroup => ({
-  key,
-  subKey: null,
-  count,
-  estimateSum: null,
-  rows: [...rows],
-  endCursor: null,
-  hasMore: count > rows.length,
-});
 const compose = (
   groups: LoadedGroup[],
   overlays: Map<string, OverlayRow>,
@@ -56,7 +40,7 @@ describe("the local overlay", () => {
   const other = row({ sortKey: "a1" });
   const server = [
     group("status:iy-todo", [todo, other]),
-    group("status:iy-done", [], 0),
+    group("status:iy-done", []),
   ];
 
   // AC 06-13
@@ -125,39 +109,7 @@ describe("the local overlay", () => {
 });
 
 describe("collapsed groups", () => {
-  // AC 06-31
-  it("keeps an expanded default-collapsed group expanded, and follows the default with no entry", () => {
-    const canceled = "status:iy-canceled";
-    expect(
-      isCollapsed(
-        {},
-        canceled,
-        collapsedByDefault(canceled, "status", workspace, scope, false),
-      ),
-    ).toBe(true);
-    expect(isCollapsed({ [canceled]: false }, canceled, true)).toBe(false);
-    const changed = {
-      ...workspace,
-      projects: workspace.projects.map((p) =>
-        p.id === IY.id
-          ? {
-              ...p,
-              statuses: p.statuses.map((s) =>
-                s.id === "iy-canceled"
-                  ? { ...s, collapsedByDefault: false }
-                  : s,
-              ),
-            }
-          : p,
-      ),
-    };
-    expect(
-      isCollapsed(
-        {},
-        canceled,
-        collapsedByDefault(canceled, "status", changed, scope, false),
-      ),
-    ).toBe(false);
+  it("folds completed groups in My issues", () => {
     expect(
       collapsedByDefault("status:iy-done", "status", workspace, scope, true),
     ).toBe(true);

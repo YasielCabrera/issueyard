@@ -1,10 +1,43 @@
 // The local Switchboard as a test calls it with a bearer token: its own
 // writes, which it signs as the bot, and the first-run routes.
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.js";
+import { connect } from "node:net";
 import { initializeAuth } from "document-model";
+import { postGraphql } from "../harness/graphql.js";
+import type { RenownDouble, TestIdentity } from "../harness/renown/index.ts";
+
+/** Whether a TCP connection to `host:port` succeeds. */
+export function reachable(host: string, port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect({ host, port, timeout: 2000 });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => resolve(false));
+    socket.once("timeout", () => {
+      socket.destroy();
+      resolve(false);
+    });
+  });
+}
+
+/** The index subgraph, `/graphql/issueyard`, called with `token`. */
+export async function graphql<T>(
+  stack: { switchboardUrl: string },
+  token: string,
+  query: string,
+  variables = {},
+) {
+  const { body } = await postGraphql<T>(
+    `${stack.switchboardUrl}/graphql/issueyard`,
+    query,
+    variables,
+    { token },
+  );
+  if (!body.data || body.errors?.length)
+    throw new Error(JSON.stringify(body.errors));
+  return body.data;
+}
 
 export type Signer = { address: string; key: string };
 
@@ -20,16 +53,12 @@ export function switchboardGraphql(switchboardUrl: string, token: string) {
     text: string,
     variables: Record<string, unknown> = {},
   ): Promise<T> => {
-    const response = await fetch(`${switchboardUrl}/graphql/r`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-        authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ query: text, variables }),
-    });
-    const body = (await response.json()) as { data?: T; errors?: unknown[] };
+    const { body } = await postGraphql<T>(
+      `${switchboardUrl}/graphql/r`,
+      text,
+      variables,
+      { token },
+    );
     if (!body.data || body.errors) {
       throw new Error(`GraphQL failed: ${JSON.stringify(body.errors)}`);
     }
@@ -63,6 +92,8 @@ export function switchboardGraphql(switchboardUrl: string, token: string) {
       },
     );
   return {
+    query,
+    execute,
     /**
      * A drive the Switchboard creates as the bot, with an in-document policy
      * that grants `member` read and execute, as a workspace drive has: under
@@ -172,4 +203,45 @@ export async function hostKeyRoute(
     status: response.status,
     body: (await response.json().catch(() => ({}))) as HostKeyBody,
   };
+}
+
+/** Claims the install of `name` as `owner`, and waits until its host key is delegated. */
+export async function claimAndDelegate(
+  stack: { switchboardUrl: string; connectUrl: string },
+  renown: RenownDouble,
+  owner: TestIdentity,
+  name = "the desktop",
+) {
+  const { switchboardUrl, connectUrl } = stack;
+  const token = await owner.bearerToken();
+  const claimed = await fetch(
+    `${switchboardUrl}/api/issueyard/bootstrap/claim`,
+    {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, origin: connectUrl },
+    },
+  );
+  if (claimed.status !== 200)
+    throw new Error(`${name} claim answered ${claimed.status}`);
+  const started = await hostKeyRoute(
+    switchboardUrl,
+    token,
+    "start",
+    connectUrl,
+  );
+  await renown.approveConsole(started.body.approveUrl ?? "", owner.name);
+  const deadline = Date.now() + 60_000;
+  let last: unknown;
+  while (Date.now() < deadline) {
+    try {
+      last = (await hostKeyRoute(switchboardUrl, token, "status")).body.state;
+      if (last === "delegated") return;
+    } catch (error) {
+      last = error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(
+    `${name} host key was not delegated in 60 s: ${String(last)}`,
+  );
 }

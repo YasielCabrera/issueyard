@@ -1,16 +1,10 @@
 // The issue panel and page, the new-issue dialog and their pieces (05).
 export const issueStrings = {
-  "status.category.backlog": "Backlog",
-  "status.category.unstarted": "Unstarted",
-  "status.category.started": "Started",
-  "status.category.completed": "Completed",
-  "status.category.canceled": "Canceled",
-
-  "priority.urgent": "Urgent",
-  "priority.high": "High",
-  "priority.medium": "Medium",
-  "priority.low": "Low",
-  "priority.none": "No priority",
+  "status.category.BACKLOG": "Backlog",
+  "status.category.UNSTARTED": "Unstarted",
+  "status.category.STARTED": "Started",
+  "status.category.COMPLETED": "Completed",
+  "status.category.CANCELED": "Canceled",
 
   "issue.title": "Title",
   "issue.properties": "Properties",

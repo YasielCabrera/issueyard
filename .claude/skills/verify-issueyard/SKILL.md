@@ -38,7 +38,7 @@ Read-only. Checks Node 24+, installed dependencies, `PH_NO_TELEMETRY=1`, Playwri
 Playwright, with the repo's own helpers. Read `features/README.md` for the conventions, then the feature file for the recipe:
 
 - `import { test, expect, finishFirstRun, signIn, approveHostKey } from "../../tests/e2e/desktop/fixture.js"` gives the `desktop` worker fixture (`desktop.stack.switchboardUrl`, `desktop.stack.connectUrl`, `desktop.renown`, `desktop.address`) and sets `baseURL` to Connect.
-- `../../tests/e2e/desktop/product.js`: `onboard(page, "owner", "Acme")`, `firstProject(page, "Issueyard", "IY")`, `openNewIssue`, `newIssue`, `createIssues`, `pick`.
+- `../../tests/e2e/desktop/product.js`: `onboard(page, "owner", "Acme")`, `firstProject(page, "Issueyard", "IY")`, `openNewIssue`, `newIssue`, `createIssue`, `pick`.
 - `../../tests/e2e/desktop/world.js`: `seedWorld(page, desktop, spec)` for a workspace with projects and numbered issues made through product paths, and `graphql(url, token)` for Switchboard reads.
 - `../../tests/e2e/desktop/views-world.js`: a `test` that seeds the shared `acme` world, plus `board`, `column`, `card`, `row`, `drag`, `openWorkspace`. Use its `test` instead of the fixture's for view recipes.
 - Name controls by role and `t("<key>")` from `../../ui/strings/index.js`, never hard-coded English; use `data-*` handles (`[data-issue-key]`, `[data-slot=issue-panel]`, `[data-created-toast]`) the feature files list.

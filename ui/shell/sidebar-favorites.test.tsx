@@ -1,20 +1,14 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
-import {
-  RouterProvider,
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-} from "@tanstack/react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "../components/ui/sidebar.js";
 import { WorkspaceProvider } from "../lib/workspace-context.js";
 import { WorkspaceViewsProvider } from "../lib/workspace-shell.js";
 import { DashboardDocumentsProvider } from "../screens/dashboards/documents.js";
+import { renderInRouter } from "../screens/testing/render.js";
 import { dashboardDocument } from "../../tests/harness/dashboards/harness.js";
 import {
-  ALICE,
+  account,
   workspace,
   workspaceDataOf,
 } from "../../tests/views/fixture.js";
@@ -29,33 +23,19 @@ vi.mock("@powerhousedao/reactor-browser", async (original) =>
 
 beforeEach(() => {
   resetReactor();
-  reactor.accounts = [
-    {
-      header: { id: "account-1" },
-      state: {
-        global: {
-          address: ALICE,
-          memberships: [],
-          preferences: JSON.stringify({
-            favorites: {
-              "workspace-1": [
-                { id: "d2", kind: "dashboard", position: 2 },
-                { id: "gone", kind: "dashboard", position: 1.5 },
-                { id: "d1", kind: "dashboard", position: 1 },
-                { id: "p1", kind: "dashboard", position: 3 },
-              ],
-            },
-          }),
-        },
-      },
-    },
-  ];
+  const favorites = {
+    "workspace-1": [
+      { id: "d2", kind: "dashboard", position: 2 },
+      { id: "gone", kind: "dashboard", position: 1.5 },
+      { id: "d1", kind: "dashboard", position: 1 },
+      { id: "p1", kind: "dashboard", position: 3 },
+    ],
+  };
+  reactor.accounts = [account({ favorites }, { memberships: [] })];
 });
-afterEach(cleanup);
 
 function show(scope: FavoritesScope) {
-  const root = createRootRoute();
-  const page = () => (
+  renderInRouter(
     <WorkspaceProvider data={workspaceDataOf(workspace)}>
       <WorkspaceViewsProvider views={[]}>
         <DashboardDocumentsProvider
@@ -75,25 +55,8 @@ function show(scope: FavoritesScope) {
           </SidebarProvider>
         </DashboardDocumentsProvider>
       </WorkspaceViewsProvider>
-    </WorkspaceProvider>
-  );
-  const any = createRoute({
-    getParentRoute: () => root,
-    path: "$",
-    component: page,
-  });
-  const home = createRoute({
-    getParentRoute: () => root,
-    path: "/",
-    component: page,
-  });
-  return render(
-    <RouterProvider
-      router={createRouter({
-        routeTree: root.addChildren([home, any]),
-        history: createMemoryHistory({ initialEntries: ["/acme/all"] }),
-      })}
-    />,
+    </WorkspaceProvider>,
+    "/acme/all",
   );
 }
 

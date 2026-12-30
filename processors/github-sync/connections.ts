@@ -8,10 +8,11 @@
  */
 import type { Action } from "document-model";
 import { Workspace } from "../../document-models/workspace/index.js";
+import { githubUser } from "./client.js";
 import { isDesktop, isEnvTokenName } from "./config.js";
 import { GitHubError } from "./errors.js";
 import { assertPublicHost } from "./hosts.js";
-import type { GithubSyncService, Role } from "./service.js";
+import { RANK, type GithubSyncService, type Role } from "./service.js";
 
 export type Dispatch = (
   workspaceId: string,
@@ -69,11 +70,7 @@ export async function addGitHubConnection(
 ): Promise<ConnectionInfo> {
   const store = service.sources.store;
   const grant = await store.peekGrant(input.grantId, input.caller);
-  if (
-    grant.kind === "APP_INSTALLATION" &&
-    input.role !== "ADMIN" &&
-    input.role !== "OWNER"
-  )
+  if (grant.kind === "APP_INSTALLATION" && RANK[input.role] < RANK.ADMIN)
     throw new GitHubError(
       "GRANT_NOT_FOUND",
       "The GitHub sign-in didn't finish. Try again.",
@@ -131,7 +128,7 @@ export async function removeGitHubConnection(
     );
   const owns =
     connection.ownerAddress.toLowerCase() === input.caller.toLowerCase();
-  if (!owns && input.role !== "ADMIN" && input.role !== "OWNER")
+  if (!owns && RANK[input.role] < RANK.ADMIN)
     throw new GitHubError(
       "FORBIDDEN",
       "Only its owner or an admin removes a connection.",
@@ -179,7 +176,7 @@ export async function setMemberGitHub(
   )
     throw new GitHubError("MEMBER_NOT_FOUND", "No member with this address.");
   if (!input.connectionId) {
-    if (address !== caller && input.role !== "ADMIN" && input.role !== "OWNER")
+    if (address !== caller && RANK[input.role] < RANK.ADMIN)
       throw new GitHubError(
         "FORBIDDEN",
         "Only an admin clears another member's GitHub login.",
@@ -209,14 +206,8 @@ export async function setMemberGitHub(
       "No connection with this id.",
     );
   const client = await service.sources.client(connection.secretRef);
-  const user = await client.get<{ login?: string; id?: number }>(
-    "/user",
-    undefined,
-    {
-      budget: "interactive",
-    },
-  );
-  if (user.status !== 200 || !user.body?.login || user.body.id == null)
+  const user = await githubUser(client);
+  if (!user)
     throw new GitHubError(
       "RECONNECT_NEEDED",
       "GitHub didn't identify the account.",
@@ -224,8 +215,8 @@ export async function setMemberGitHub(
   await dispatch(input.workspaceId, [
     Workspace.actions.setMemberGithub({
       address: caller,
-      githubLogin: user.body.login,
-      githubUserId: user.body.id,
+      githubLogin: user.login,
+      githubUserId: user.id,
       at,
     }),
   ]);

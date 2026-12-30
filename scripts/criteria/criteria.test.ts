@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { ERRORS_JSON } from "./error-catalog.ts";
 import { CI_CONFIG, CONVENTIONS_SPEC, makeRepo, testId } from "./fixture.ts";
 import { DEFAULT_CHECKLIST, runCriteriaJob } from "./main.ts";
 import { readMilestone } from "./milestone.ts";
@@ -33,21 +34,14 @@ The tag example below is in a code block and is not a criterion:
 1. [M9] Not a criterion either.
 `;
 
-let cleanups: (() => void)[] = [];
-afterEach(() => {
-  for (const cleanup of cleanups) cleanup();
-  cleanups = [];
-});
-
 function repo(files: Record<string, string>): string {
-  const made = makeRepo({
+  return makeRepo({
     ".github/workflows/ci.yml": CI_CONFIG(0),
     "docs/specs/05-issues.md": ISSUES_SPEC,
     "docs/specs/17-conventions.md": CONVENTIONS_SPEC,
+    [ERRORS_JSON]: JSON.stringify({ errors: [] }),
     ...files,
   });
-  cleanups.push(made.cleanup);
-  return made.root;
 }
 
 const testOf = (...ids: string[]) =>

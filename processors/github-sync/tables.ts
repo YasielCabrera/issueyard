@@ -25,20 +25,15 @@ export type Binding = {
   boundAt: Date;
   /** The mode-switch answer; `PENDING` while the question is open (08 "Sync modes"). */
   modeSwitchKeep: "LOCAL" | "REMOTE" | "PENDING" | null;
-  defaultBranch: string | null;
 };
 
 export type ImportState = {
-  phase: "open" | "closed";
   page: number;
   imported: number;
   total: number | null;
 };
 
 export type RunRow = {
-  repositoryId: string;
-  workspaceId: string;
-  projectId: string;
   lastRunAt: Date | null;
   lastSyncedAt: Date | null;
   lastError: string | null;
@@ -137,13 +132,6 @@ export class SyncTables {
       .execute();
   }
 
-  async dropLinkOfIssue(issueId: string): Promise<void> {
-    await this.db
-      .deleteFrom("github_issue_links")
-      .where("issue_id", "=", issueId)
-      .execute();
-  }
-
   // ---- Repository bindings ----
 
   async bindings(): Promise<Binding[]> {
@@ -180,7 +168,7 @@ export class SyncTables {
    * Records a binding. The earlier binding of a repository in a workspace
    * wins (08 "Binding"): a second one is refused with the first's row.
    */
-  async bind(binding: Omit<Binding, "modeSwitchKeep" | "defaultBranch">) {
+  async bind(binding: Omit<Binding, "modeSwitchKeep">) {
     await this.db
       .insertInto("repository_bindings")
       .values({
@@ -190,7 +178,6 @@ export class SyncTables {
         repository_id: binding.repositoryId,
         bound_at: binding.boundAt,
         mode_switch_keep: null,
-        default_branch: null,
       })
       .onConflict((conflict) =>
         conflict.columns(["workspace_id", "github_repo_id"]).doNothing(),
@@ -301,18 +288,16 @@ export class SyncTables {
   }
 
   async setSeen(
-    workspaceId: string,
-    githubRepoId: number,
-    number: number,
-    at: string,
+    binding: Binding,
+    githubIssue: { number: number; updated_at: string },
   ): Promise<void> {
-    const seen = new Date(at);
+    const seen = new Date(githubIssue.updated_at);
     await this.db
       .insertInto("github_issue_cursors")
       .values({
-        workspace_id: workspaceId,
-        github_repo_id: githubRepoId,
-        number,
+        workspace_id: binding.workspaceId,
+        github_repo_id: binding.githubRepoId,
+        number: githubIssue.number,
         seen_updated_at: seen,
       })
       .onConflict((conflict) =>
@@ -324,20 +309,6 @@ export class SyncTables {
   }
 
   // ---- Comment map ----
-
-  async commentOf(
-    workspaceId: string,
-    githubRepoId: number,
-    githubCommentId: number,
-  ) {
-    return this.db
-      .selectFrom("comment_map")
-      .select(["issue_id", "comment_id"])
-      .where("workspace_id", "=", workspaceId)
-      .where("github_repo_id", "=", githubRepoId)
-      .where("github_comment_id", "=", githubCommentId)
-      .executeTakeFirst();
-  }
 
   async putComment(row: {
     workspaceId: string;
@@ -428,9 +399,6 @@ export class SyncTables {
       .executeTakeFirst();
     if (!row) return undefined;
     return {
-      repositoryId: row.repository_id,
-      workspaceId: row.workspace_id,
-      projectId: row.project_id,
       lastRunAt: date(row.last_run_at),
       lastSyncedAt: date(row.last_synced_at),
       lastError: row.last_error,
@@ -445,11 +413,7 @@ export class SyncTables {
     };
   }
 
-  async setRun(
-    repositoryId: string,
-    ids: { workspaceId: string; projectId: string },
-    patch: Partial<Omit<RunRow, "repositoryId" | "workspaceId" | "projectId">>,
-  ): Promise<void> {
+  async setRun(binding: Binding, patch: Partial<RunRow>): Promise<void> {
     const values = {
       ...("lastRunAt" in patch ? { last_run_at: patch.lastRunAt } : {}),
       ...("lastSyncedAt" in patch
@@ -478,9 +442,9 @@ export class SyncTables {
     await this.db
       .insertInto("repository_runs")
       .values({
-        repository_id: repositoryId,
-        workspace_id: ids.workspaceId,
-        project_id: ids.projectId,
+        repository_id: binding.repositoryId,
+        workspace_id: binding.workspaceId,
+        project_id: binding.projectId,
         error_count: 0,
         ...values,
       })
@@ -511,6 +475,5 @@ function bindingOf(row: GithubSyncDB["repository_bindings"]): Binding {
     repositoryId: row.repository_id,
     boundAt: new Date(row.bound_at),
     modeSwitchKeep: row.mode_switch_keep as Binding["modeSwitchKeep"],
-    defaultBranch: row.default_branch,
   };
 }

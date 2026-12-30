@@ -13,7 +13,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { describe, expect, it } from "vitest";
-import { generateId } from "document-model";
+import { generateId, type Action } from "document-model";
 import { reactorDriveCreateDocument } from "@powerhousedao/reactor-drive";
 import {
   IssueV1,
@@ -45,6 +45,42 @@ type Doc = {
 };
 type Reactor = ReturnType<typeof seededDesktop>["reactor"];
 
+async function create(
+  stack: DesktopStack,
+  reactor: Reactor,
+  doc: unknown,
+  parent?: string,
+) {
+  const { createDocument } = await reactor<{ createDocument: { id: string } }>(
+    stack,
+    "mutation($doc:JSONObject!,$parent:String){createDocument(document:$doc,parentIdOrSlug:$parent){id}}",
+    { doc, parent },
+  );
+  return createDocument.id;
+}
+
+function execute(
+  stack: DesktopStack,
+  reactor: Reactor,
+  id: string,
+  actions: Action[],
+) {
+  return reactor(
+    stack,
+    "mutation($id:String!,$actions:[ActionInput!]!){execute(documentIdOrSlug:$id,actions:$actions){id}}",
+    {
+      id,
+      actions: actions.map(({ id, type, input, scope, timestampUtcMs }) => ({
+        id,
+        type,
+        input,
+        scope,
+        timestampUtcMs,
+      })),
+    },
+  );
+}
+
 // Include an unrelated generic drive. Startup cannot adopt it as an
 // organization, discard its children or rewrite its selected editor.
 async function unrelatedDrive(stack: DesktopStack, reactor: Reactor) {
@@ -57,19 +93,8 @@ async function unrelatedDrive(stack: DesktopStack, reactor: Reactor) {
   };
   const group = ReactorGroupV1.utils.createDocument();
   group.header.name = "Unrelated group";
-  const create =
-    "mutation($doc:JSONObject!,$parent:String){createDocument(document:$doc,parentIdOrSlug:$parent){id}}";
-  const {
-    createDocument: { id },
-  } = await reactor<{ createDocument: { id: string } }>(stack, create, {
-    doc: drive,
-  });
-  const file = await reactor<{ createDocument: { id: string } }>(
-    stack,
-    create,
-    { doc: group, parent: id },
-  );
-  return { drive: id, group: file.createDocument.id };
+  const id = await create(stack, reactor, drive);
+  return { drive: id, group: await create(stack, reactor, group, id) };
 }
 
 // Register the old client before creating the legacy issue. The normal
@@ -100,13 +125,7 @@ async function legacyIssue(
     workspace.rosters,
     workspace.switchboard.address,
   );
-  const {
-    createDocument: { id },
-  } = await reactor<{ createDocument: { id: string } }>(
-    stack,
-    "mutation($doc:JSONObject!,$parent:String){createDocument(document:$doc,parentIdOrSlug:$parent){id}}",
-    { doc: draft, parent: second.driveId },
-  );
+  const id = await create(stack, reactor, draft, second.driveId);
   const at = new Date().toISOString();
   const actions = [
     IssueV1.actions.initIssue({
@@ -125,18 +144,8 @@ async function legacyIssue(
       note: "Keep this context",
       at,
     }),
-  ].map(({ id, type, input, scope, timestampUtcMs }) => ({
-    id,
-    type,
-    input,
-    scope,
-    timestampUtcMs,
-  }));
-  await reactor(
-    stack,
-    "mutation($id:String!,$actions:[ActionInput!]!){execute(documentIdOrSlug:$id,actions:$actions){id}}",
-    { id, actions },
-  );
+  ];
+  await execute(stack, reactor, id, actions);
   await expect
     .poll(async () => (await read<{ number: number }>(id)).number, {
       timeout: 60000,
@@ -148,15 +157,7 @@ async function legacyIssue(
     workspace.rosters,
     workspace.switchboard.address,
   );
-  const {
-    createDocument: { id: planId },
-  } = await reactor<{
-    createDocument: { id: string };
-  }>(
-    stack,
-    "mutation($doc:JSONObject!,$parent:String){createDocument(document:$doc,parentIdOrSlug:$parent){id}}",
-    { doc: plan, parent: second.driveId },
-  );
+  const planId = await create(stack, reactor, plan, second.driveId);
   const init = PlanV1.actions.initPlan({
     issueId: id,
     title: "Plan from the previous desktop",
@@ -165,22 +166,7 @@ async function legacyIssue(
     revisionId: generateId(),
     at: new Date().toISOString(),
   });
-  await reactor(
-    stack,
-    "mutation($id:String!,$actions:[ActionInput!]!){execute(documentIdOrSlug:$id,actions:$actions){id}}",
-    {
-      id: planId,
-      actions: [
-        {
-          id: init.id,
-          type: init.type,
-          input: init.input,
-          scope: init.scope,
-          timestampUtcMs: init.timestampUtcMs,
-        },
-      ],
-    },
-  );
+  await execute(stack, reactor, planId, [init]);
   await expect
     .poll(() => read(planId), { timeout: 60000 })
     .toMatchObject({

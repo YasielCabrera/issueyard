@@ -7,13 +7,17 @@
  * (`started`, no member yet) and the member claims it with the code.
  */
 import type { Kysely } from "kysely";
+import type { IncomingPairing } from "../../packages/agent-client/src/agent-routes.js";
 import {
   fingerprintOf,
   pairingCode,
+  type PairPoll,
+  type StartedPairing,
 } from "../../packages/agent-client/src/pairing.js";
 import { randomHex } from "./random.js";
 import type { DB } from "./schema.js";
 import type { TailnetCaller } from "./tailnet.js";
+import { parsed } from "./writes.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
@@ -34,23 +38,10 @@ export type MemberView = {
 };
 
 /** A workspace an agent may work in, as the bridge stores it. */
-export type BridgeWorkspace = {
-  id: string;
-  name: string;
-  slug: string;
-  access: "read-only" | "issues";
-  projects: { key: string; name: string }[];
-};
-
-/** What the bridge sees before approval, and the agent after it. */
-export type BridgeView =
-  | { status: "pending" | "rejected" | "expired" }
-  | {
-      status: "approved";
-      agentId: string;
-      address: string;
-      workspaces: BridgeWorkspace[];
-    };
+export type BridgeWorkspace = Extract<
+  PairPoll,
+  { status: "approved" }
+>["workspaces"][number];
 
 type PairingCode =
   | "PAIRING_NOT_FOUND"
@@ -78,18 +69,31 @@ export type NewPairing = {
   renew?: { agentId: string; appKey: string; label: string };
 };
 
-async function pairingsInLastHour(
+async function checkPairingQuota(
   db: Kysely<DB>,
   member: string,
   now: Date,
-): Promise<number> {
+): Promise<void> {
   const recent = await db
     .selectFrom("agent_pairings")
     .select(db.fn.countAll<number>().as("count"))
     .where("member_address", "=", member)
     .where("created_at", ">", new Date(now.getTime() - HOUR_MS))
     .executeTakeFirstOrThrow();
-  return Number(recent.count);
+  if (Number(recent.count) >= PAIRINGS_PER_HOUR)
+    throw new PairingError(
+      "RATE_LIMITED",
+      "You opened 20 pairings in the last hour. Wait before you open another.",
+    );
+}
+
+function checkedLabel(label: unknown): string {
+  if (typeof label !== "string" || !label.trim() || label.length > LABEL_MAX)
+    throw new PairingError(
+      "INVALID_INPUT",
+      "Enter a label of 1 to 80 characters.",
+    );
+  return label.trim();
 }
 
 /** `POST …/agents/pairings`: at most 20 per member per hour, with the pairings it claimed. */
@@ -98,18 +102,9 @@ export async function createPairing(
   input: NewPairing,
   now: Date,
 ): Promise<{ pairingId: string; code: string; expiresAt: string }> {
-  if ((await pairingsInLastHour(db, input.member, now)) >= PAIRINGS_PER_HOUR)
-    throw new PairingError(
-      "RATE_LIMITED",
-      "You opened 20 pairings in the last hour. Wait before you open another.",
-    );
+  await checkPairingQuota(db, input.member, now);
   const renew = input.renew;
-  const label = renew?.label ?? input.label;
-  if (typeof label !== "string" || !label.trim() || label.length > LABEL_MAX)
-    throw new PairingError(
-      "INVALID_INPUT",
-      "Enter a label of 1 to 80 characters.",
-    );
+  const label = checkedLabel(renew?.label ?? input.label);
   const id = randomHex();
   const code = pairingCode();
   const expiresAt = new Date(now.getTime() + PAIRING_TTL_MS);
@@ -118,7 +113,7 @@ export async function createPairing(
     .values({
       id,
       member_address: input.member,
-      label: label.trim(),
+      label,
       code,
       expires_at: expiresAt,
       // A renewal names its key already, so it waits for approval only.
@@ -246,16 +241,7 @@ export async function startPairing(
   },
   now: Date,
 ): Promise<
-  | {
-      status: 201;
-      body: {
-        pairingId: string;
-        code: string;
-        expiresAt: string;
-        connectUrl: string | null;
-        approval: "device" | "code";
-      };
-    }
+  | { status: 201; body: StartedPairing }
   | { status: 400 | 429; body: { error: string } }
 > {
   if (starts.blocked(input.ip, now.getTime()))
@@ -306,17 +292,6 @@ export async function startPairing(
   };
 }
 
-/** A started pairing from one of the owner's Tailscale devices, as the desktop prompt shows it. */
-export type IncomingPairing = {
-  pairingId: string;
-  code: string;
-  label: string;
-  fingerprint: string;
-  client: string | null;
-  device: { name: string; os: string; dnsName: string };
-  expiresAt: string;
-};
-
 /** `GET …/agents/incoming-pairings`: unclaimed device pairings, newest first, at most 5. */
 export async function incomingPairings(
   db: Kysely<DB>,
@@ -333,11 +308,7 @@ export async function incomingPairings(
     .limit(5)
     .execute();
   return rows.flatMap((row) => {
-    const source = (
-      typeof row.tailnet_device === "string"
-        ? JSON.parse(row.tailnet_device)
-        : row.tailnet_device
-    ) as Partial<TailnetCaller> | null;
+    const source = parsed<Partial<TailnetCaller> | null>(row.tailnet_device);
     if (!source?.device || !row.fingerprint) return [];
     return [
       {
@@ -370,7 +341,7 @@ export async function claimStarted(
   now: Date,
 ): Promise<
   | { status: 200; body: { pairingId: string; expiresAt: string } }
-  | { status: 400 | 404 | 429; body: { error: string; code?: string } }
+  | { status: 404 | 429; body: { error: string; code?: string } }
 > {
   if (wrongClaims.blocked(input.member, now.getTime()))
     return {
@@ -381,31 +352,15 @@ export async function claimStarted(
       },
     };
   const body = (input.body ?? {}) as Record<string, unknown>;
-  const label = body.label;
-  if (typeof label !== "string" || !label.trim() || label.length > LABEL_MAX)
-    return {
-      status: 400,
-      body: {
-        error: "Enter a label of 1 to 80 characters.",
-        code: "INVALID_INPUT",
-      },
-    };
-  if ((await pairingsInLastHour(db, input.member, now)) >= PAIRINGS_PER_HOUR)
-    return {
-      status: 429,
-      body: {
-        error:
-          "You opened 20 pairings in the last hour. Wait before you open another.",
-        code: "RATE_LIMITED",
-      },
-    };
+  const label = checkedLabel(body.label);
+  await checkPairingQuota(db, input.member, now);
   const code =
     typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
   const claimed = await db
     .updateTable("agent_pairings")
     .set({
       member_address: input.member,
-      label: label.trim(),
+      label,
       status: "requested",
     })
     .where("code", "=", code)
@@ -487,8 +442,8 @@ export async function bridgeView(
     agent_id: string;
     did: string;
     member_address: string;
-  }) => Promise<Extract<BridgeView, { status: "approved" }>>,
-): Promise<BridgeView> {
+  }) => Promise<Extract<PairPoll, { status: "approved" }>>,
+): Promise<PairPoll> {
   const row = await db
     .selectFrom("agent_pairings")
     .selectAll()
@@ -548,21 +503,15 @@ export async function checkApproval(
       "FINGERPRINT_MISMATCH",
       "Five wrong fingerprints locked this pairing. Start the pairing again.",
     );
-  if (row.status !== "requested" || !row.did) {
-    if (expired(row, now))
-      throw new PairingError(
-        "PAIRING_EXPIRED",
-        "This pairing code has expired. Start the pairing again.",
-      );
-    throw new PairingError(
-      "PAIRING_NOT_FOUND",
-      "No agent has claimed this pairing yet. Run the pair command first.",
-    );
-  }
   if (expired(row, now))
     throw new PairingError(
       "PAIRING_EXPIRED",
       "This pairing code has expired. Start the pairing again.",
+    );
+  if (row.status !== "requested" || !row.did)
+    throw new PairingError(
+      "PAIRING_NOT_FOUND",
+      "No agent has claimed this pairing yet. Run the pair command first.",
     );
   if (row.fingerprint !== input.fingerprint.trim()) {
     const tries = row.failed_fingerprints + 1;

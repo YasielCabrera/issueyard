@@ -58,22 +58,18 @@ export function openHtmlWindow(
   );
 }
 
-/** Whether "Open in new window" is offered: on the web, not in the desktop app. */
-export const canOpenWindow = () => !desktopShell();
-
 /** "Open in new window" for one HTML attachment. */
 export function OpenWindowButton(props: {
   documentId: string;
   attachment: { ref: string; name: string };
-  className?: string;
 }) {
   const client = useAttachments();
-  if (!canOpenWindow()) return null;
+  if (desktopShell()) return null;
   return (
     <Button
       size="icon"
       variant="ghost"
-      className={cn("size-6", props.className)}
+      className="size-6"
       aria-label={t("issue.attachment.openWindow", {
         name: props.attachment.name,
       })}

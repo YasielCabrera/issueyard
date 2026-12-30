@@ -19,7 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Issue } from "document-models/issue";
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import catalog from "../../packages/agent-client/src/tools.json" with { type: "json" };
-import { fingerprint } from "../../packages/agent-client/src/index.js";
+import { fingerprintOf } from "../../packages/agent-client/src/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   approve,
@@ -82,6 +82,10 @@ const requested = (pairingId: string) =>
     10_000,
   );
 
+const SERVED_TOOLS = catalog.tools
+  .map((tool) => tool.name)
+  .filter((name) => name !== "iy_commit" && name !== "iy_attachment_upload");
+
 type ToolAnswer = {
   isError?: boolean;
   structuredContent: Record<string, unknown>;
@@ -92,9 +96,12 @@ function serve(...flags: string[]) {
   return serveIn({}, ...flags);
 }
 
-function serveIn(env: NodeJS.ProcessEnv, ...flags: string[]) {
+function serveIn(
+  { env, config = configDir }: { env?: NodeJS.ProcessEnv; config?: string },
+  ...flags: string[]
+) {
   const bridge = runBridge(
-    ["serve", "--workspace", "acme", "--config-dir", configDir, ...flags],
+    ["serve", "--workspace", "acme", "--config-dir", config, ...flags],
     { env },
   );
   bridges.push(bridge);
@@ -143,20 +150,9 @@ describe("issueyard-mcp pair", () => {
     bridges.push(pair);
     const shown = (await pair.waitFor(/fingerprint is (\S{8})\./))[1];
     // Connect polls the pairing and shows the same fingerprint before approving.
-    const view = await until(
-      async () =>
-        (await (
-          await memberFetch(tracker, alice, `agents/pairings/${pairingId}`)
-        ).json()) as {
-          status: string;
-          fingerprint?: string;
-          did?: string;
-        },
-      (state) => state.status === "requested",
-      10_000,
-    );
+    const view = await requested(pairingId);
     expect(view.fingerprint).toBe(shown);
-    expect(fingerprint(view.did!)).toBe(shown);
+    expect(fingerprintOf(view.did!)).toBe(shown);
     await approve(tracker, workspace, alice, pairingId, view.did!);
     expect(await pair.exited).toBe(0);
     const config = JSON.parse(pair.stdout()) as {
@@ -181,12 +177,7 @@ describe("issueyard-mcp pair", () => {
     session = serve("--project", "IY", "--label", "fix-login session");
     await session.initialize();
     const names = (await session.tools()).map((tool) => tool.name);
-    const expected = catalog.tools
-      .map((tool) => tool.name)
-      .filter(
-        (name) => name !== "iy_commit" && name !== "iy_attachment_upload",
-      );
-    expect(names).toEqual(expected);
+    expect(names).toEqual(SERVED_TOOLS);
   });
 });
 
@@ -397,22 +388,9 @@ describe("issueyard-mcp with two workspaces", () => {
     expect(pair.stderr()).toContain("(beta, issues)");
   });
 
-  const serveIn = (...flags: string[]) => {
-    const bridge = runBridge([
-      "serve",
-      "--workspace",
-      "acme",
-      "--config-dir",
-      fake.config,
-      ...flags,
-    ]);
-    bridges.push(bridge);
-    return mcpSession(bridge);
-  };
-
   // AC 10-25
   it("serve lists the workspace argument and creates in the workspace a call names", async () => {
-    const two = serveIn();
+    const two = serveIn({ config: fake.config });
     await two.initialize();
     const tools = (await two.tools()) as {
       name: string;
@@ -445,7 +423,7 @@ describe("issueyard-mcp with two workspaces", () => {
 
   // AC 10-25
   it("serve --lock-workspace hides the argument and refuses it", async () => {
-    const locked = serveIn("--lock-workspace");
+    const locked = serveIn({ config: fake.config }, "--lock-workspace");
     await locked.initialize();
     const tools = (await locked.tools()) as {
       name: string;
@@ -529,11 +507,7 @@ describe("issueyard-mcp serve on a machine that isn't paired", () => {
 
     await unpaired.notification("notifications/tools/list_changed");
     expect((await unpaired.tools()).map((tool) => tool.name)).toEqual(
-      catalog.tools
-        .map((tool) => tool.name)
-        .filter(
-          (name) => name !== "iy_commit" && name !== "iy_attachment_upload",
-        ),
+      SERVED_TOOLS,
     );
     const created = (await unpaired.call("iy_issue_create", {
       title: "Paired from inside the agent",
@@ -596,7 +570,7 @@ describe("issueyard-mcp serve", () => {
       CLAUDE_CODE_SESSION_ID: "claude-1",
     };
     const start = async (env: NodeJS.ProcessEnv) => {
-      const agent = serveIn(env, "--project", "IY");
+      const agent = serveIn({ env }, "--project", "IY");
       const bridge = bridges.at(-1)!;
       await agent.initialize();
       return { agent, bridge };

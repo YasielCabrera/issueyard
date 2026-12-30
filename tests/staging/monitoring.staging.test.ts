@@ -9,8 +9,9 @@
 // deploy/monitoring/README.md ("What no signal covers yet").
 import { beforeAll, describe, expect, it } from "vitest";
 import { Issue } from "../../document-models/issue/index.ts";
+import { eventually } from "../topology/world.ts";
 import { operatorCompose, rehearsal, stagingEnabled } from "./env.ts";
-import { stagingWorld, type StagingWorld } from "./world.ts";
+import { hostedWorkspace, stagingWorld, type StagingWorld } from "./world.ts";
 
 const compose = operatorCompose()!;
 
@@ -99,20 +100,6 @@ async function provokes(
     await psql(database, undo);
   }
   expect((await firing(env)).includes(rule)).toBe(before);
-}
-
-async function eventually<T>(
-  what: string,
-  read: () => Promise<T | undefined | false>,
-  ms: number,
-): Promise<T> {
-  const deadline = Date.now() + ms;
-  while (Date.now() < deadline) {
-    const value = await read().catch(() => undefined);
-    if (value) return value;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-  }
-  throw new Error(`${what} did not happen in ${ms} ms`);
 }
 
 const SLOW = 300_000;
@@ -414,46 +401,20 @@ describe.skipIf(!stagingEnabled || !operatorCompose())(
       async () => {
         const { startClientPeer } =
           await import("../harness/two-reactors/index.ts");
-        const { reactorDriveDocumentModelModule } =
-          await import("@powerhousedao/reactor-drive");
-        const models = await import("../../document-models/index.ts");
-        const { issueWriter } = await import("../topology/replica-steps.ts");
+        const { MODELS, issueWriter } =
+          await import("../topology/replica-steps.ts");
         const owner = world.caller("allowed");
-        await world.index(owner, "mutation { createAccount { address } }");
-        const slug = `volume-${Date.now().toString(36)}`;
-        const created = await world.index<{
-          createWorkspace: { workspaceId: string; driveId: string };
-        }>(
-          owner,
-          "mutation ($slug: String!) { createWorkspace(input: { name: $slug, slug: $slug }) { workspaceId driveId } }",
-          { slug },
+        const hosted = await hostedWorkspace(
+          world,
+          `volume-${Date.now().toString(36)}`,
+          "VO",
         );
-        const project = await world.index<{
-          createProject: { projectId: string };
-        }>(
-          owner,
-          'mutation ($workspaceId: PHID!) { createProject(input: { workspaceId: $workspaceId, key: "VO", name: "VO" }) { projectId } }',
-          { workspaceId: created.data!.createWorkspace.workspaceId },
-        );
-        const hosted = {
-          ...created.data!.createWorkspace,
-          projectId: project.data!.createProject.projectId,
-        };
         const peer = await startClientPeer({
           name: "volume-connect",
           identity: owner.signer!,
           renown: world.renown!,
           switchboard: { graphqlUrl: `${world.homeUrl}/graphql` },
-          documentModels: [
-            reactorDriveDocumentModelModule,
-            models.ReactorGroupV1,
-            models.AccountV1,
-            models.ProjectV1,
-            models.IssueV1,
-            models.IssueV2,
-            models.ViewV1,
-            models.WorkspaceV1,
-          ],
+          documentModels: MODELS,
         });
         try {
           const remote = await peer.attachDrive(hosted.driveId);

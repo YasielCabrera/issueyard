@@ -205,7 +205,7 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml --profile backup --
 curl -sf https://home.<domain>/ready
 ```
 
-With no public domain, Caddy signs with its own CA. Its root certificate can't be read by the image's user from the Caddy volume, so copy it out and set `CADDY_ROOT_CERT` in `deploy/.env` to the file, which the Switchboard container mounts; a deployment with a public domain needs none of this. `/ready` took 108 to 131 s after a start on a loaded machine. `deploy/rehearsal/RESULTS.md` has every result and `deploy/rehearsal/README.md` the backup and restore commands.
+With no public domain, Caddy signs with its own CA. Its root certificate can't be read by the image's user from the Caddy volume, so copy it out and set `CADDY_ROOT_CERT` in `deploy/.env` to the file, which the Switchboard container mounts; a deployment with a public domain needs none of this. `/ready` took 108 to 131 s after a start on a loaded machine. The [backup guide](../../deploy/backup/README.md) has the backup and restore commands.
 
 ### Environment per shape
 

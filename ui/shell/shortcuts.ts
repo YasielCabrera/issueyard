@@ -34,13 +34,11 @@ export function onShortcut(handler: ShortcutHandler): () => void {
 /** Focus is in a field where typing goes: an input, text area, select or editor. */
 export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  if (
+  return (
     target.closest(
       "input, textarea, select, [contenteditable=''], [contenteditable='true']",
-    )
-  )
-    return true;
-  return false;
+    ) !== null
+  );
 }
 
 /** A menu, popover or dialog is open (06: single keys don't fire then). */

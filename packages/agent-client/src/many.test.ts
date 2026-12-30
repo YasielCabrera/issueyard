@@ -114,15 +114,15 @@ describe("iy_issue_create_many input", () => {
       inputError("iy_issue_create_many", { items: [{ nope: 1 }] }),
     ).toBeUndefined();
     expect(inputError("iy_issue_create_many", { items: [] })).toMatchObject({
-      field: "items",
+      details: { field: "items" },
     });
     expect(
       inputError("iy_issue_create_many", {
         items: Array.from({ length: 26 }, () => ({ title: "x" })),
       }),
-    ).toMatchObject({ field: "items" });
+    ).toMatchObject({ details: { field: "items" } });
     expect(inputError("iy_issue_create_many", { items: ["x"] })).toMatchObject({
-      field: "items",
+      details: { field: "items" },
     });
     expect(inputError("iy_issue_create", { nope: 1 })).toBeDefined();
   });

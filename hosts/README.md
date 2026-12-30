@@ -42,19 +42,15 @@ the generic plugin over the loopback switchboard.
 
 ### Reactor-client topologies (what runs the reactor, and where)
 
-The `reactor.backends` of a Connect host select which of four clients it
-runs — one field, derived from the backend topology:
+The `reactor.backends` of a Connect host select which client it runs — one
+field, derived from the backend topology:
 
-| host                            | backends                            | reactorClient | reactor + storage                                                               |
-| ------------------------------- | ----------------------------------- | ------------- | ------------------------------------------------------------------------------- |
-| `connect` (standalone)          | one `worker`                        | `worker`      | the tab's own reactor in a SharedWorker (PGlite in-worker)                      |
-| `dev`, `vetra` → connect member | one `remote`                        | `remote`      | NO local reactor — a pure client to the switchboard over GraphQL (no PGlite)    |
-| `desktop` → connect member      | one `worker` + `$map` remote drives | `worker`      | the tab's reactor PLUS SYNCHRONIZED remote drives (local replica, keeps PGlite) |
+| host                                       | backends     | reactorClient | reactor + storage                                                            |
+| ------------------------------------------ | ------------ | ------------- | ---------------------------------------------------------------------------- |
+| `connect` (standalone)                     | one `worker` | `worker`      | the tab's own reactor in a SharedWorker (PGlite in-worker)                   |
+| `dev`, `vetra`, `desktop` → connect member | one `remote` | `remote`      | NO local reactor — a pure client to the switchboard over GraphQL (no PGlite) |
 
-The lesson the `dev` vs `desktop` split teaches: a **remote client** proxies
-to the switchboard and stores nothing locally (no PGlite); a **synchronized
-remote drive** keeps a local replica and therefore needs PGlite by design.
-The `in-process` mode (main-thread reactor) is the fourth option — set one
+The `in-process` mode (main-thread reactor) is another option — set one
 `in-process` backend instead of `worker`.
 
 A `remote` backend links to a switchboard by the address of one of its

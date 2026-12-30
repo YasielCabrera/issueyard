@@ -39,6 +39,7 @@ type Applied = { state: { global: Record<string, unknown> } };
 type Reduce = (document: never, action: never) => Applied;
 
 describe("burn-up fixtures", () => {
+  // AC 09-21
   // AC 11-22
   it.each(BURNUP_FIXTURES.map((fixture) => [fixture.name, fixture] as const))(
     "forecast matches the hand-computed dates for %s",

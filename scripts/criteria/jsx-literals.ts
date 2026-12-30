@@ -101,9 +101,3 @@ export function checkJsxLiterals(root: string): CheckResult {
     notes: [`${files.length} .tsx files checked`],
   };
 }
-
-if (import.meta.main) {
-  const result = checkJsxLiterals(process.cwd());
-  for (const failure of result.failures) console.error(failure);
-  process.exitCode = result.failures.length > 0 ? 1 : 0;
-}

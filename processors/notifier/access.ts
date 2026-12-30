@@ -24,7 +24,6 @@ export type NotifierDocuments = {
 export type MemberInfo = {
   address: string;
   handle: string;
-  displayName: string | null;
   githubLogin: string | null;
   autoWatch: boolean | null;
 };
@@ -40,7 +39,6 @@ export type WorkspaceAccess = {
   id: string;
   driveId: string;
   bot: BotKeys;
-  botAddresses: string[];
   rosters: RosterIds;
   autoWatch: boolean;
   members: MemberInfo[];
@@ -57,17 +55,15 @@ export type ProjectAccess = {
 const STALE_MS = 5 * 60 * 1000;
 
 type WorkspaceState = {
-  switchboard?: { appKey?: string; address?: string | null };
+  switchboard?: { appKey?: string };
   formerSwitchboards?: {
     appKey: string;
     replacedAt: string;
-    address?: string | null;
   }[];
   rosters?: RosterIds;
   members?: {
     address: string;
     handle: string;
-    displayName?: string | null;
     githubLogin?: string | null;
     autoWatch?: boolean | null;
   }[];
@@ -97,18 +93,11 @@ export function workspaceAccessOf(
     id,
     driveId,
     bot: { current: state.switchboard.appKey, former },
-    botAddresses: [
-      state.switchboard.address,
-      ...former.map((entry) => entry.address),
-    ]
-      .filter((address): address is string => !!address)
-      .map((address) => address.toLowerCase()),
     rosters: state.rosters,
     autoWatch: state.settings?.autoWatch ?? true,
     members: (state.members ?? []).map((member) => ({
       address: member.address.toLowerCase(),
       handle: member.handle,
-      displayName: member.displayName ?? null,
       githubLogin: member.githubLogin ?? null,
       autoWatch: member.autoWatch ?? null,
     })),
@@ -177,10 +166,7 @@ export class Access {
     if (held) return held;
     const document = await this.docs.read(id);
     const state = document?.state.global as WorkspaceState | undefined;
-    const driveId = (await this.driveOf(id)) ?? "";
-    const access = state ? workspaceAccessOf(id, state, driveId) : undefined;
-    if (access) await this.store("workspace", id, access);
-    return access;
+    return state ? this.refreshWorkspace(id, state) : undefined;
   }
 
   async refreshWorkspace(
@@ -195,13 +181,7 @@ export class Access {
 
   /** The workspace as stored, however old, for judging an operation on it. */
   async knownWorkspace(id: string): Promise<WorkspaceAccess | undefined> {
-    const row = await this.db
-      .selectFrom("notifier_access")
-      .select("data")
-      .where("kind", "=", "workspace")
-      .where("id", "=", id)
-      .executeTakeFirst();
-    return row?.data as WorkspaceAccess | undefined;
+    return this.row<WorkspaceAccess>("workspace", id);
   }
 
   async project(id: string): Promise<ProjectAccess | undefined> {

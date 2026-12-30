@@ -1,4 +1,4 @@
-// Strings of the device list screens (owner: lane L4). A key lives in one area file only (areas.test.ts).
+// Strings of the device list screens. A key lives in one area file only (areas.test.ts).
 export const devicesStrings = {
   "devices.page.description":
     "Where your account lives, and every desktop app signed in to it.",
@@ -22,7 +22,6 @@ export const devicesStrings = {
   "devices.signOut.unreached":
     "Sign-out hasn't reached {hosts} yet. It is sent again the next time Issueyard starts.",
   "devices.signOut.done": "{label} was signed out.",
-  "devices.signOut.offline": "Connect to {host} to sign out a device.",
   "upgrades.title":
     "{kind, select, issue {Issues waiting to upgrade} other {Documents waiting to upgrade ({type})}}",
   "upgrades.description":

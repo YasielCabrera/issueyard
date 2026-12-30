@@ -24,7 +24,7 @@ import {
   clientTooOld,
   tooOldDetails,
 } from "../shared/index.js";
-import { RateLimited, Unauthorized } from "./client.js";
+import { RateLimited, Unauthorized, githubUser } from "./client.js";
 import { installationRef, listInstallations } from "./app.js";
 import { APP_ENDPOINT, repoEndpoint } from "./webhooks.js";
 import { assertSecretRefAllowed } from "./connections.js";
@@ -572,14 +572,8 @@ async function pasteToken(service: GithubSyncService, call: Call) {
     throw new GitHubError("INVALID_INPUT", "Paste a token.");
   await assertSecretRefAllowed("paste", host, service.sources.http.resolveHost);
   const client = service.sources.clientForToken(host, token);
-  const user = await client.get<{ login?: string; id?: number }>(
-    "/user",
-    undefined,
-    {
-      budget: "interactive",
-    },
-  );
-  if (user.status !== 200 || !user.body?.login || user.body.id == null)
+  const user = await githubUser(client);
+  if (!user)
     throw new GitHubError("INVALID_INPUT", "GitHub didn't accept that token.");
   const repos = await client.get<unknown[]>(
     "/user/repos",
@@ -595,8 +589,8 @@ async function pasteToken(service: GithubSyncService, call: Call) {
     ownerAddress: call.caller,
     host,
     kind: "PERSONAL_TOKEN",
-    accountLogin: user.body.login,
-    githubUserId: user.body.id,
+    accountLogin: user.login,
+    githubUserId: user.id,
     accessToken: token,
   });
   const grant = await service.sources.store.createGrant({
@@ -604,10 +598,10 @@ async function pasteToken(service: GithubSyncService, call: Call) {
     secretRef: secret.secret_ref,
     host,
     kind: "PERSONAL_TOKEN",
-    accountLogin: user.body.login,
-    githubUserId: user.body.id,
+    accountLogin: user.login,
+    githubUserId: user.id,
   });
-  return { grantId: grant.grant_id, accountLogin: user.body.login };
+  return { grantId: grant.grant_id, accountLogin: user.login };
 }
 
 /**
@@ -650,12 +644,8 @@ async function grantFor(service: GithubSyncService, call: Call) {
         "ENV_NOT_ALLOWED",
         "That environment variable isn't set.",
       );
-    const user = await service.sources
-      .clientForToken(host, token)
-      .get<{ login?: string; id?: number }>("/user", undefined, {
-        budget: "interactive",
-      });
-    if (user.status !== 200 || !user.body?.login || user.body.id == null)
+    const user = await githubUser(service.sources.clientForToken(host, token));
+    if (!user)
       throw new GitHubError(
         "INVALID_INPUT",
         "GitHub didn't accept that token.",
@@ -666,8 +656,8 @@ async function grantFor(service: GithubSyncService, call: Call) {
       ownerAddress: call.caller,
       host,
       kind,
-      accountLogin: user.body.login,
-      githubUserId: user.body.id,
+      accountLogin: user.login,
+      githubUserId: user.id,
     });
     service.sources.forget(secretRef);
     const grant = await store.createGrant({
@@ -675,10 +665,10 @@ async function grantFor(service: GithubSyncService, call: Call) {
       secretRef,
       host,
       kind,
-      accountLogin: user.body.login,
-      githubUserId: user.body.id,
+      accountLogin: user.login,
+      githubUserId: user.id,
     });
-    return { grantId: grant.grant_id, accountLogin: user.body.login };
+    return { grantId: grant.grant_id, accountLogin: user.login };
   }
   if (call.body.installationId !== undefined)
     return installationGrant(service, call, host);

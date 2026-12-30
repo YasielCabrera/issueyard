@@ -263,7 +263,6 @@ export function useCreateIssue() {
           workspace.workspace.state.global,
           target,
         ),
-        folderId: workspace.folders.get(project.id)?.issues,
         name: input.title,
         workspace: workspace.workspace.state.global,
         actions: [

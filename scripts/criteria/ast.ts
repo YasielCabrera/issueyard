@@ -11,7 +11,6 @@ export type AstNode = {
 export type Parsed = {
   program: AstNode;
   comments: { type: "Line" | "Block"; value: string; start: number }[];
-  errors: string[];
   lineAt: (offset: number) => number;
 };
 
@@ -24,7 +23,6 @@ export function parse(path: string, source: string): Parsed {
   return {
     program: result.program as unknown as AstNode,
     comments: result.comments,
-    errors: result.errors.map((error) => error.message),
     lineAt: (offset) => {
       let low = 0;
       let high = lineStarts.length - 1;

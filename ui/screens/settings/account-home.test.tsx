@@ -1,20 +1,12 @@
 // @vitest-environment happy-dom
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chosenHome } from "../../lib/home-store.js";
 import { t } from "../../strings/index.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { AccountDevices } from "./account-devices.js";
 
-afterEach(cleanup);
 beforeEach(() => localStorage.clear());
 
 const OLD = "https://old.example.com";
@@ -56,12 +48,10 @@ describe("Devices & home → Home", () => {
     [OLD, "old.example.com"],
     ["http://127.0.0.1:7879", "127.0.0.1:7879"],
   ])("shows %s as %s, and copies it in full", async (homeUrl, domain) => {
-    const writeText = vi.fn((_text: string) => Promise.resolve());
     const user = userEvent.setup();
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue(undefined);
     render(<AccountDevices devices={[]} homeUrl={homeUrl} />);
     expect(screen.queryByText(homeUrl)).toBeNull();
     await user.click(screen.getByRole("button", { name: t("home.copy") }));

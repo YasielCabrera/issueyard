@@ -1,18 +1,12 @@
 // One create-project dialog for the sidebar, the switcher and the
 // new-issue dialog (12 §4.1, §5.2). `slug` opens the new project;
 // without it the caller stays where it is.
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { paths, useGo } from "../../lib/links.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import { CreateProjectDialog } from "./create-project-dialog.js";
 
-export type CreateProjectTarget = {
+type CreateProjectTarget = {
   workspaceId: string;
   slug?: string;
 };
@@ -28,9 +22,8 @@ export function CreateProjectHost(props: { children: ReactNode }) {
   const api = useIndexApi();
   const go = useGo();
   const [target, setTarget] = useState<CreateProjectTarget | null>(null);
-  const open = useCallback((next: CreateProjectTarget) => setTarget(next), []);
   return (
-    <CreateProjectContext.Provider value={open}>
+    <CreateProjectContext.Provider value={setTarget}>
       {props.children}
       {target && (
         <CreateProjectDialog

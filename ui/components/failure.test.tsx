@@ -2,19 +2,15 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { toast } from "sonner";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { t } from "../strings/index.js";
 import { failureToast, failureToasts } from "./failure-toast.js";
 import { Failure } from "./failure.js";
 import { Toaster } from "./ui/sonner.js";
 
-const writeText = vi.fn((_text: string) => Promise.resolve());
-beforeEach(() => {
-  Object.defineProperty(navigator, "clipboard", {
-    value: { writeText },
-    configurable: true,
-  });
-});
+const writeText = vi
+  .spyOn(navigator.clipboard, "writeText")
+  .mockResolvedValue(undefined);
 afterEach(() => {
   cleanup();
   toast.dismiss();

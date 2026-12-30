@@ -1,15 +1,11 @@
 // The steps of moving a workspace to a cloud home, in the order of 02 "Moving a workspace to a cloud home", as the owner's Connect runs them. The Switchboards do the phases, the desktop's `FREEZE` starts carrying the drives to the cloud, and Connect signs `SET_SWITCHBOARD`.
 import { errorCodeOf } from "../../lib/errors.js";
-import type { IndexApi } from "../../lib/index-api.js";
+import type { IndexApi, MoveStatus } from "../../lib/index-api.js";
 import { sameHome } from "../../lib/home-store.js";
 import type { Role, WorkspaceDocument } from "../../lib/workspace.js";
 import { atLeast } from "../../lib/workspace.js";
 
-export type MoveIdentity = {
-  address?: string | null;
-  appKey: string;
-  url?: string | null;
-};
+export type MoveIdentity = NonNullable<MoveStatus["switchboard"]>;
 
 /** What decides whether Settings offers the move (04 "Moving a workspace to a cloud home"). */
 export type MoveFacts = {
@@ -47,7 +43,6 @@ export type MoveDeps = {
   cloudUrl: string;
   /** The owner's own `SET_SWITCHBOARD` on the workspace document. */
   sign(identity: MoveIdentity): Promise<void>;
-  pause?: (ms: number) => Promise<void>;
 };
 
 export type MoveStep = "prepare" | "freeze" | "copy" | "handover" | "finalize";
@@ -79,12 +74,11 @@ export async function startMove(
   onStep("freeze");
   await call(deps.local, deps, "FREEZE", deps.cloudUrl);
   onStep("copy");
-  const pause = deps.pause ?? sleep;
   let arrived = await call(deps.cloud, deps, "PREPARE", deps.localUrl);
   for (let attempt = 1; arrived.pendingOperations > 0; attempt += 1) {
     if (attempt >= ARRIVAL_RETRIES)
       throw new Error("The workspace didn't reach the cloud home in time.");
-    await pause(PAUSE_MS);
+    await sleep(PAUSE_MS);
     arrived = await call(deps.cloud, deps, "PREPARE", deps.localUrl);
   }
   const identity = arrived.switchboard ?? first.switchboard;
@@ -102,7 +96,6 @@ export async function handOver(
   identity: MoveIdentity,
   onStep: (step: MoveStep) => void = () => undefined,
 ): Promise<void> {
-  const pause = deps.pause ?? sleep;
   onStep("handover");
   await deps.sign(identity);
   await call(deps.local, deps, "FINALIZE", deps.cloudUrl);
@@ -115,7 +108,7 @@ export async function handOver(
       const retry =
         errorCodeOf(error as Error) === "MOVE_NOT_READY" && attempt < RETRIES;
       if (!retry) throw error;
-      await pause(PAUSE_MS);
+      await sleep(PAUSE_MS);
     }
   }
 }

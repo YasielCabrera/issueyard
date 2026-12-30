@@ -18,6 +18,7 @@ import {
 import type { Place } from "../../lib/desktop-sessions.js";
 import { failureToast } from "../../components/failure-toast.js";
 import { plainSentence, rawError } from "../../lib/errors.js";
+import { readJson, writeStored } from "../../lib/storage.js";
 import { t } from "../../strings/index.js";
 
 export type OpenWay = "terminal" | "tool" | "browser";
@@ -128,16 +129,10 @@ const listeners = new Set<() => void>();
 const entryOf = (tool: string, way: DirectWay) => `${tool} ${way}`;
 
 function remembered(): string[] {
-  try {
-    const value: unknown = JSON.parse(
-      localStorage.getItem(OPEN_DIRECTLY) ?? "[]",
-    );
-    return Array.isArray(value)
-      ? value.filter((v): v is string => typeof v === "string")
-      : [];
-  } catch {
-    return [];
-  }
+  const value = readJson(OPEN_DIRECTLY);
+  return Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === "string")
+    : [];
 }
 
 /** Whether "Open…" opens the tool's sessions this way without the chooser. */
@@ -149,14 +144,7 @@ export const opensDirectly = (
 export function setOpensDirectly(tool: string, way: DirectWay, on: boolean) {
   const entry = entryOf(tool, way);
   const rest = remembered().filter((v) => v !== entry);
-  try {
-    localStorage.setItem(
-      OPEN_DIRECTLY,
-      JSON.stringify(on ? [...rest, entry] : rest),
-    );
-  } catch {
-    // Storage refused: the chooser keeps asking.
-  }
+  writeStored(OPEN_DIRECTLY, JSON.stringify(on ? [...rest, entry] : rest));
   for (const listener of listeners) listener();
 }
 

@@ -9,6 +9,7 @@ import {
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { workspace } from "../../../tests/views/fixture.js";
 import { resetReactor } from "../../../tests/views/reactor-mock.js";
 import { t } from "../../strings/index.js";
 import { writeWidgetConfig } from "./config.js";
@@ -29,6 +30,8 @@ afterEach(() => {
   document.body.style.pointerEvents = "";
   document.body.removeAttribute("data-scroll-locked");
 });
+
+const guest = { ...workspace, role: "guest" as const };
 
 const widget = (
   id: string,
@@ -61,25 +64,64 @@ const byId = () =>
 const pathname = (router: { state: { location: { pathname: string } } }) =>
   router.state.location.pathname;
 
+/** Opens d1 with widgets a and b in edit mode, with the Add widget panel. */
+async function editWithCatalogOpen() {
+  const user = userEvent.setup();
+  const view = renderDashboards({
+    documents: [
+      dashboardDocument("d1", {
+        widgets: [widget("a"), widget("b", {}, { x: 3, y: 0, w: 3, h: 3 })],
+      }),
+    ],
+    dashboardId: "d1",
+  });
+  await screen.findByRole("region", { name: "a" });
+  await user.click(
+    screen.getByRole("button", { name: t("dashboards.edit.start") }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: t("dashboards.edit.addWidget") }),
+  );
+  return { user, view };
+}
+
+/** Saves a removed widget after someone else saved the layout. */
+async function saveOverRemoteLayout() {
+  const user = userEvent.setup();
+  const view = renderDashboards({
+    documents: [dashboardDocument("d1", { widgets: [widget("a")] })],
+    dashboardId: "d1",
+  });
+  await screen.findByRole("region", { name: "a" });
+  await user.click(
+    screen.getByRole("button", { name: t("dashboards.edit.start") }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: t("dashboards.edit.remove") }),
+  );
+  act(() =>
+    view.remote("d1", {
+      type: "SET_LAYOUT",
+      scope: "global",
+      id: "remote-1",
+      timestampUtcMs: new Date().toISOString(),
+      input: {
+        widgets: [widget("theirs")],
+        expectedRevision: 0,
+        at: new Date().toISOString(),
+      },
+    }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: t("dashboards.edit.save") }),
+  );
+  return { user, view };
+}
+
 describe("Edit layout", () => {
   // AC 11-18
   it("sends one SET_LAYOUT for an added and a resized widget", async () => {
-    const user = userEvent.setup();
-    const view = renderDashboards({
-      documents: [
-        dashboardDocument("d1", {
-          widgets: [widget("a"), widget("b", {}, { x: 3, y: 0, w: 3, h: 3 })],
-        }),
-      ],
-      dashboardId: "d1",
-    });
-    await screen.findByRole("region", { name: "a" });
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.start") }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.addWidget") }),
-    );
+    const { user, view } = await editWithCatalogOpen();
     await user.click(
       await screen.findByRole("button", {
         name: new RegExp(t("dashboards.type.breakdown") + ".*"),
@@ -112,22 +154,7 @@ describe("Edit layout", () => {
 
   // AC 11-18
   it("Discard restores the saved layout", async () => {
-    const user = userEvent.setup();
-    const view = renderDashboards({
-      documents: [
-        dashboardDocument("d1", {
-          widgets: [widget("a"), widget("b", {}, { x: 3, y: 0, w: 3, h: 3 })],
-        }),
-      ],
-      dashboardId: "d1",
-    });
-    await screen.findByRole("region", { name: "a" });
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.start") }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.addWidget") }),
-    );
+    const { user, view } = await editWithCatalogOpen();
     await user.click(
       await screen.findByRole("button", {
         name: new RegExp(t("dashboards.type.throughput") + ".*"),
@@ -142,22 +169,7 @@ describe("Edit layout", () => {
   }, 30_000);
 
   it("drops a widget dragged from the Add widget panel on the cell under the pointer, pushing the others down", async () => {
-    const user = userEvent.setup();
-    renderDashboards({
-      documents: [
-        dashboardDocument("d1", {
-          widgets: [widget("a"), widget("b", {}, { x: 3, y: 0, w: 3, h: 3 })],
-        }),
-      ],
-      dashboardId: "d1",
-    });
-    await screen.findByRole("region", { name: "a" });
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.start") }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.addWidget") }),
-    );
+    await editWithCatalogOpen();
     const entry = await screen.findByRole("button", {
       name: new RegExp(t("dashboards.type.breakdown") + ".*"),
     });
@@ -190,34 +202,7 @@ describe("Edit layout", () => {
 
   // AC 11-19
   it("asks Reload or Overwrite when someone saved first, and Overwrite resends against the new revision", async () => {
-    const user = userEvent.setup();
-    const view = renderDashboards({
-      documents: [dashboardDocument("d1", { widgets: [widget("a")] })],
-      dashboardId: "d1",
-    });
-    await screen.findByRole("region", { name: "a" });
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.start") }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.remove") }),
-    );
-    act(() =>
-      view.remote("d1", {
-        type: "SET_LAYOUT",
-        scope: "global",
-        id: "remote-1",
-        timestampUtcMs: new Date().toISOString(),
-        input: {
-          widgets: [widget("theirs")],
-          expectedRevision: 0,
-          at: new Date().toISOString(),
-        },
-      }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.save") }),
-    );
+    const { user, view } = await saveOverRemoteLayout();
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(t("dashboards.stale.title"))).toBeTruthy();
     await user.click(
@@ -237,34 +222,7 @@ describe("Edit layout", () => {
 
   // AC 11-19
   it("Reload drops the draft and shows their layout", async () => {
-    const user = userEvent.setup();
-    const view = renderDashboards({
-      documents: [dashboardDocument("d1", { widgets: [widget("a")] })],
-      dashboardId: "d1",
-    });
-    await screen.findByRole("region", { name: "a" });
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.start") }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.remove") }),
-    );
-    act(() =>
-      view.remote("d1", {
-        type: "SET_LAYOUT",
-        scope: "global",
-        id: "remote-1",
-        timestampUtcMs: new Date().toISOString(),
-        input: {
-          widgets: [widget("theirs")],
-          expectedRevision: 0,
-          at: new Date().toISOString(),
-        },
-      }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: t("dashboards.edit.save") }),
-    );
+    const { user } = await saveOverRemoteLayout();
     await user.click(
       await screen.findByRole("button", { name: t("dashboards.stale.reload") }),
     );
@@ -275,10 +233,7 @@ describe("Edit layout", () => {
     renderDashboards({
       documents: [dashboardDocument("d1", { widgets: [widget("a")] })],
       dashboardId: "d1",
-      data: {
-        ...(await import("../../../tests/views/fixture.js")).workspace,
-        role: "guest",
-      },
+      data: guest,
     });
     await screen.findByRole("region", { name: "a" });
     expect(
@@ -319,13 +274,12 @@ describe("Overview", () => {
     expect(by["overview-activity"]).toMatchObject({ x: 6, y: 7, w: 6, h: 6 });
     expect(by["overview-burnup"]).toBeUndefined();
     cleanup();
-    const data = (await import("../../../tests/views/fixture.js")).workspace;
     renderDashboards({
       dashboardId: "overview",
       projectKey: "IY",
       data: {
-        ...data,
-        projects: data.projects.map((p) =>
+        ...workspace,
+        projects: workspace.projects.map((p) =>
           p.key === "IY"
             ? { ...p, features: { ...p.features, cycles: true } }
             : p,
@@ -407,12 +361,9 @@ describe("Overview", () => {
 });
 
 describe("Open as view", () => {
-  it("offers Open as view on counts, breakdowns and recent issues only", async () => {
+  it("does not offer Open as view on throughput", async () => {
     const user = userEvent.setup();
-    renderDashboards({
-      dashboardId: "overview",
-      documents: [],
-    });
+    renderDashboards({ dashboardId: "overview" });
     const region = await screen.findByRole("region", {
       name: t("dashboards.type.throughput"),
     });
@@ -662,10 +613,7 @@ describe("Empty states", () => {
     renderDashboards({
       documents: [dashboardDocument("d1", { widgets: [] })],
       dashboardId: "d1",
-      data: {
-        ...(await import("../../../tests/views/fixture.js")).workspace,
-        role: "guest",
-      },
+      data: guest,
     });
     expect(await screen.findByText(t("dashboards.blank.title"))).toBeTruthy();
     expect(

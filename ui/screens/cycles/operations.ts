@@ -27,7 +27,7 @@ export const CYCLES_OPERATIONS = {
 }`,
   issueCycles: `query IssueCycles($workspaceId: PHID!, $issueId: PHID!) {
   issueCycles(workspaceId: $workspaceId, issueId: $issueId) {
-    stretches { cycleId enteredAt leftAt } cycleIds carriedOver
+    cycleIds carriedOver
   }
 }`,
 } as const satisfies Record<string, string>;

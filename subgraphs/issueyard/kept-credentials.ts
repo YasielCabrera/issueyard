@@ -4,15 +4,9 @@ import {
   type PowerhouseVerifiableCredential,
   verifyDelegationProof,
 } from "@renown/sdk/node";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { writeRecord } from "./desktop-backup.js";
 
 /**
  * One credential as the `renownCredentials` query of a Renown read model
@@ -56,14 +50,14 @@ export type CredentialsInput = {
 /** What Renown answered for one address and app key. */
 export type UpstreamAnswer =
   | { kind: "answer"; rows: CredentialRow[] }
-  | { kind: "unreachable"; reason: string };
+  | { kind: "unreachable" };
 
 export type Upstream = (query: {
   address: string;
   appDid: string;
 }) => Promise<UpstreamAnswer>;
 
-type KeptEntry = { rows: CredentialRow[]; checkedAt: string };
+type KeptEntry = { rows: CredentialRow[] };
 
 /**
  * The credentials this Switchboard verified while Renown answered, in one
@@ -85,22 +79,16 @@ export class CredentialKeep {
   }
 
   #write(entries: Partial<Record<string, KeptEntry>>): void {
-    mkdirSync(path.dirname(this.#file), { recursive: true, mode: 0o700 });
-    const temporary = `${this.#file}.${process.pid}.tmp`;
-    writeFileSync(temporary, `${JSON.stringify(entries, null, 2)}\n`, {
-      mode: 0o600,
-    });
-    chmodSync(temporary, 0o600);
-    renameSync(temporary, this.#file);
+    writeRecord(path.dirname(this.#file), path.basename(this.#file), entries);
   }
 
   get(address: string, appDid: string): CredentialRow[] {
     return this.#read()[keyOf(address, appDid)]?.rows ?? [];
   }
 
-  set(address: string, appDid: string, rows: CredentialRow[], now: Date) {
+  set(address: string, appDid: string, rows: CredentialRow[]) {
     const entries = this.#read();
-    entries[keyOf(address, appDid)] = { rows, checkedAt: now.toISOString() };
+    entries[keyOf(address, appDid)] = { rows };
     this.#write(entries);
   }
 
@@ -248,7 +236,7 @@ export async function isKeepable(
  */
 export async function lookupCredentials(
   input: CredentialsInput,
-  deps: { upstream: Upstream; keep: CredentialKeep; now: () => Date },
+  deps: { upstream: Upstream; keep: CredentialKeep },
 ): Promise<{ rows: CredentialRow[]; from: "renown" | "kept" }> {
   const address = input.ethAddress.toLowerCase();
   const appDid = input.did;
@@ -260,7 +248,7 @@ export async function lookupCredentials(
   for (const row of answer.rows) {
     if (await isKeepable(row, address, appDid)) keepable.push(row);
   }
-  if (keepable.length > 0) deps.keep.set(address, appDid, keepable, deps.now());
+  if (keepable.length > 0) deps.keep.set(address, appDid, keepable);
   else deps.keep.delete(address, appDid);
   // Never a revoked row, whatever `includeRevoked` asks: the SDK's trust
   // policy asks for them and accepts any row that binds the key.
@@ -276,13 +264,12 @@ export async function keepVerified(
   keep: CredentialKeep,
   credential: PowerhouseVerifiableCredential,
   chainId: number,
-  now: Date,
 ): Promise<boolean> {
   const address = credential.issuer.ethereumAddress.toLowerCase();
   const appDid = credential.credentialSubject.id;
   const row = rowOf(credential, chainId);
   if (!(await isKeepable(row, address, appDid))) return false;
-  keep.set(address, appDid, [row], now);
+  keep.set(address, appDid, [row]);
   return true;
 }
 
@@ -350,9 +337,8 @@ export function renownUpstream(
             }
           | undefined;
         const rows = body?.data?.renownCredentials;
-        if (!response.ok || body?.errors?.length || !rows) {
-          return { kind: "unreachable", reason: `status ${response.status}` };
-        }
+        if (!response.ok || body?.errors?.length || !rows)
+          return { kind: "unreachable" };
         return { kind: "answer", rows };
       }
       const url = new URL("/api/auth/credential", renownUrl);
@@ -364,9 +350,7 @@ export function renownUpstream(
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
       if (response.status === 404) return { kind: "answer", rows: [] };
-      if (!response.ok) {
-        return { kind: "unreachable", reason: `status ${response.status}` };
-      }
+      if (!response.ok) return { kind: "unreachable" };
       const { credential } = (await response.json()) as {
         credential?: PowerhouseVerifiableCredential | null;
       };
@@ -374,11 +358,8 @@ export function renownUpstream(
         kind: "answer",
         rows: credential ? [rowOf(credential, chainId)] : [],
       };
-    } catch (error) {
-      return {
-        kind: "unreachable",
-        reason: error instanceof Error ? error.message : String(error),
-      };
+    } catch {
+      return { kind: "unreachable" };
     }
   };
 }

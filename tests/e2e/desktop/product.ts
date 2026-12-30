@@ -1,5 +1,6 @@
 // Steps through the product's own screens that more than one desktop test
-// takes: onboarding, projects, picking a property and the new-issue dialog.
+// takes: onboarding, projects, the switcher, new issues, properties and
+// relations.
 // A test that only needs data to exist seeds it (./world.ts).
 import type { Locator, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
@@ -51,6 +52,39 @@ export async function newIssue(page: Page, title: string) {
   await expect(dialog).toHaveCount(0);
 }
 
+/** Creates an issue from the header and returns its key once numbered. */
+export async function createIssue(page: Page, title: string) {
+  await openNewIssue(page);
+  await newIssue(page, title);
+  const toast = page.locator("[data-created-toast]").last();
+  const key = toast.locator("[data-issue-key^=IY-]").first();
+  await expect(key).toHaveAttribute("data-issue-key", /^IY-\d+$/);
+  return (await key.getAttribute("data-issue-key"))!;
+}
+
+/** Relates the issue open in `detail` to the issue `key`, from the add bar. */
+export async function relateTo(page: Page, detail: Locator, key: string) {
+  await detail.getByRole("button", { name: t("issue.add.relation") }).click();
+  await page.getByRole("menuitem", { name: t("issue.relation.add") }).click();
+  const dialog = page.getByRole("dialog", { name: t("issue.relation.add") });
+  await dialog
+    .getByRole("combobox", { name: t("issue.relation.kind") })
+    .click();
+  await page.getByRole("option", { name: t("issue.relation.relates") }).click();
+  await dialog
+    .getByRole("button", { name: t("issue.relation.chooseIssue") })
+    .click();
+  await page.getByRole("option", { name: new RegExp(`${key}\\b`) }).click();
+}
+
+/** Opens the workspace switcher and returns its popover. */
+export async function openSwitcher(page: Page) {
+  await page.getByRole("button", { name: t("switcher.open") }).click();
+  const popover = page.getByRole("dialog");
+  await expect(popover).toBeVisible();
+  return popover;
+}
+
 /** Signs `account` in, finishes the first run and creates the workspace in onboarding. */
 export async function onboard(page: Page, account: AccountName, name: string) {
   await finishFirstRun(page, account);
@@ -80,39 +114,4 @@ export async function anotherProject(
   await page.getByRole("button", { name: t("project.create.open") }).click();
   await createProject(page, name, key);
   await expect(page.getByText(name)).toBeVisible();
-}
-
-export type IssueSpec = {
-  title: string;
-  /** The status's name, as the picker lists it. */
-  status: string;
-  high?: boolean;
-};
-
-/**
- * Creates each issue from the header's New issue on the project's page,
- * picking its status and priority in the dialog, and waits for its key.
- */
-export async function createIssues(
-  page: Page,
-  slug: string,
-  key: string,
-  issues: IssueSpec[],
-) {
-  await page.goto(`/${slug}/${key}`);
-  for (const issue of issues) {
-    await page
-      .getByRole("button", { name: t("header.newIssue"), exact: true })
-      .click();
-    const dialog = page.getByRole("dialog", { name: t("issue.new.title") });
-    await pick(page, dialog, t("issue.property.status"), issue.status);
-    if (issue.high)
-      await pick(
-        page,
-        dialog,
-        t("issue.property.priority"),
-        t("priority.high"),
-      );
-    await newIssue(page, issue.title);
-  }
 }

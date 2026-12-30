@@ -18,7 +18,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { Issue } from "document-models/issue";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../../components/ui/tooltip.js";
 import { IndexApiProvider } from "../../lib/use-index-api.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
@@ -31,25 +31,25 @@ import type {
 import { CreateProjectHost } from "../project/create-project-host.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { t } from "../../strings/index.js";
-import { ALICE, BOT, project, issue, workspace } from "../testing/documents.js";
+import {
+  ALICE,
+  AT,
+  BOT,
+  project,
+  issue,
+  workspace,
+  workspaceData,
+} from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
 import type { AttachmentService } from "./attachments.js";
 import { NewIssueDialog } from "./new-issue-dialog.js";
 import { CreatedToast } from "./new-issue-host.js";
 import type { IssueWriter } from "./writer.js";
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
-
-const AT = "2026-12-01T10:00:00.000Z";
 
 function setup() {
   const ws = workspace({ members: [{ address: ALICE, handle: "alice" }] });
@@ -68,7 +68,6 @@ function setup() {
       return Promise.resolve();
     },
     execute: () => Promise.resolve(),
-    moveNode: () => Promise.resolve(),
   };
   const service: AttachmentService = {
     available: true,
@@ -96,7 +95,6 @@ function setup() {
       projects={[iy]}
       issues={others}
       driveId="drive"
-      folders={new Map()}
       me={ALICE}
       role="owner"
       writer={writer}
@@ -178,16 +176,9 @@ describe("the provisional key", () => {
     const h = renderIssue({ issue: fresh, projects: [iy], workspace: ws });
     await screen.findByRole("region", { name: t("issue.activity.title") });
     const data = (): WorkspaceData => ({
-      driveId: "drive",
-      slug: "acme",
-      workspace: ws,
+      ...workspaceData(ws),
       projects: [iy],
       issues: h.issues(),
-      plans: [],
-      me: ALICE,
-      role: "owner",
-      roleFor: () => "owner",
-      folders: new Map(),
     });
     const toast = render(
       <TooltipProvider>
@@ -234,7 +225,6 @@ describe("a new issue with no open project", () => {
     newIssueId: () => Promise.resolve("new-1"),
     createIssue: () => Promise.resolve(),
     execute: () => Promise.resolve(),
-    moveNode: () => Promise.resolve(),
   };
   const service: AttachmentService = {
     available: true,
@@ -255,7 +245,6 @@ describe("a new issue with no open project", () => {
         projects={projects}
         issues={[]}
         driveId="drive"
-        folders={new Map()}
         me={ALICE}
         role={role}
         writer={writer}

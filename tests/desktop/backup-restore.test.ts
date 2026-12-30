@@ -19,20 +19,19 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { callIndex } from "../api/replica-support.js";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
 import { seedTracker } from "../../scripts/seed/tracker.js";
 import { seededDesktop, waitFor, type Seeded } from "./seeded-desktop.ts";
 import {
   buildDesktopStack,
+  connectPort,
   freshDataDir,
   startDesktopStack,
+  switchboardPort,
   type DesktopStack,
 } from "./stack.ts";
 
-const switchboardPort = Number(
-  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
-);
-const connectPort = Number(process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879);
 const START = 180_000;
 
 describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
@@ -47,7 +46,6 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
       switchboardPort,
       connectPort,
       dataDir: dir,
-      keepDataDir: true,
       renownUrl: renown.url,
     });
     const { seed, expectDataIntact, listIssues } = seededDesktop({
@@ -69,20 +67,11 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
     }, 60_000);
 
     async function appKey(stack: DesktopStack): Promise<string> {
-      const response = await fetch(
-        `${stack.switchboardUrl}/graphql/issueyard`,
-        {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            authorization: `Bearer ${await owner.bearerToken()}`,
-          },
-          body: JSON.stringify({ query: "{ serverInfo { appKey } }" }),
-        },
+      const body = await callIndex<{ serverInfo: { appKey: string } }>(
+        { url: stack.switchboardUrl },
+        owner,
+        "{ serverInfo { appKey } }",
       );
-      const body = (await response.json()) as {
-        data?: { serverInfo: { appKey: string } };
-      };
       expect(body.data?.serverInfo.appKey).toBeTruthy();
       return body.data!.serverInfo.appKey;
     }

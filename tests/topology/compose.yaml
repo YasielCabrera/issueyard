@@ -20,9 +20,9 @@ x-node: &node
   init: true
   volumes:
     - ${TOPOLOGY_ROOT}:/work
-    - ${TOPOLOGY_NM:-nm}:/work/node_modules
-    - ${TOPOLOGY_DIST:-dist}:/work/dist
-    - ${TOPOLOGY_PH:-ph}:/work/.ph
+    - nm:/work/node_modules
+    - dist:/work/dist
+    - ph:/work/.ph
     - home:/home/dev
 
 x-hosted-env: &hosted-env
@@ -73,7 +73,7 @@ services:
       POSTGRES_PASSWORD: topology
       POSTGRES_DB: postgres
     volumes:
-      - ./postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../../deploy/postgres-init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - pg:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U topology -d reactor"]
@@ -98,9 +98,9 @@ services:
       <<: *hosted-env
     volumes:
       - ${TOPOLOGY_ROOT}:/work
-      - ${TOPOLOGY_NM:-nm}:/work/node_modules
-      - ${TOPOLOGY_DIST:-dist}:/work/dist
-      - ${TOPOLOGY_PH:-ph}:/work/.ph
+      - nm:/work/node_modules
+      - dist:/work/dist
+      - ph:/work/.ph
       - home:/home/dev
       - hosted:/data
     command:
@@ -113,7 +113,7 @@ services:
     depends_on:
       prepare: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
-    healthcheck:
+    healthcheck: &ready
       test: ["CMD", "curl", "-sf", "http://127.0.0.1:7879/ready"]
       interval: 3s
       timeout: 3s
@@ -127,7 +127,7 @@ services:
   # PGlite opens its stores slowly on a loaded machine, and the Switchboard
   # exits when a query waits too long for them (a KnexTimeoutError). A restart
   # finds the stores warm.
-  desktop-a: &desktop
+  desktop-a:
     <<: *node
     restart: on-failure:5
     environment:
@@ -140,9 +140,9 @@ services:
       NODE_EXTRA_CA_CERTS: /ca/caddy/pki/authorities/local/root.crt
     volumes:
       - ${TOPOLOGY_ROOT}:/work
-      - ${TOPOLOGY_NM:-nm}:/work/node_modules
-      - ${TOPOLOGY_DIST:-dist}:/work/dist
-      - ${TOPOLOGY_PH:-ph}:/work/.ph
+      - nm:/work/node_modules
+      - dist:/work/dist
+      - ph:/work/.ph
       - home:/home/dev
       - desktop-a:/data
       - caddy:/ca:ro
@@ -157,23 +157,12 @@ services:
     depends_on:
       prepare: { condition: service_completed_successfully }
       caddy: { condition: service_started }
-    healthcheck:
-      test: ["CMD", "curl", "-sf", "http://127.0.0.1:7879/ready"]
-      interval: 3s
-      timeout: 3s
-      retries: 100
-      start_period: 5s
+    healthcheck: *ready
 
   desktop-b:
-    <<: *desktop
+    extends: desktop-a
     volumes:
-      - ${TOPOLOGY_ROOT}:/work
-      - ${TOPOLOGY_NM:-nm}:/work/node_modules
-      - ${TOPOLOGY_DIST:-dist}:/work/dist
-      - ${TOPOLOGY_PH:-ph}:/work/.ph
-      - home:/home/dev
       - desktop-b:/data
-      - caddy:/ca:ro
 
   runner:
     <<: *node
@@ -187,9 +176,9 @@ services:
       TOPOLOGY_DESKTOP_B_URL: http://desktop-b:8879
     volumes:
       - ${TOPOLOGY_ROOT}:/work
-      - ${TOPOLOGY_NM:-nm}:/work/node_modules
-      - ${TOPOLOGY_DIST:-dist}:/work/dist
-      - ${TOPOLOGY_PH:-ph}:/work/.ph
+      - nm:/work/node_modules
+      - dist:/work/dist
+      - ph:/work/.ph
       - home:/home/dev
       - hosted:/hosted
       - caddy:/ca:ro

@@ -1,7 +1,4 @@
-/**
- * Version 1 of the Project document model (03 "Project"). M1 declares the
- * full state, so later milestones add no state field.
- */
+/** Version 1 of the Project document model (03 "Project"). */
 import { defineDocumentModel, ph } from "document-model";
 import {
   CloseReason,

@@ -1,5 +1,5 @@
 import { ownerToken } from "../../lib/owner-authorization.js";
-import { LoaderCircle, RotateCw } from "lucide-react";
+import { RotateCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { compareVersions } from "../../../packages/agent-client/src/version.js";
 import { Button } from "../../components/ui/button.js";
@@ -8,7 +8,7 @@ import { chooseHome, chosenHome } from "../../lib/home-store.js";
 import { graphqlIndexApi, type IndexApi } from "../../lib/index-api.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t } from "../../strings/index.js";
-import { AccountStep, type AttachDrive } from "./account-step.js";
+import { AccountStep, Progress, type AttachDrive } from "./account-step.js";
 
 /**
  * The account step for the home the user chose on the first page (04 "First
@@ -59,15 +59,7 @@ export function HomeAccountStep(props: {
   if (!chosen)
     return <AccountStep origin={props.fallback} attach={props.attach} />;
   if (state.kind === "checking")
-    return (
-      <p
-        role="status"
-        className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
-      >
-        <LoaderCircle aria-hidden className="size-4 animate-spin" />
-        {t("onboarding.home.checking")}
-      </p>
-    );
+    return <Progress label={t("onboarding.home.checking")} />;
   if (state.kind === "tooOld")
     return (
       <EmptyState

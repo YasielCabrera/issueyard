@@ -9,9 +9,6 @@
 # iy-topology). The data volumes are removed at the end; node_modules, dist,
 # .ph and the home volume stay, so the next run skips the install and build.
 # `docker compose -p <name> down -v` removes those too.
-# TOPOLOGY_NM, TOPOLOGY_DIST and TOPOLOGY_PH name host directories to mount
-# as node_modules, dist and .ph instead of the named volumes (CI, whose setup
-# action already installed the dependencies and whose job built the stack).
 # TOPOLOGY_KEEP=1 leaves the stack running after the run.
 set -euo pipefail
 

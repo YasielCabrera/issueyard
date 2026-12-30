@@ -84,13 +84,7 @@ export function ProjectFeatures(props: {
                   dispatchAsync(
                     props.dispatch,
                     Project.actions.setFeatures({
-                      features: {
-                        cycles: features.cycles,
-                        initiatives: features.initiatives,
-                        estimates: features.estimates,
-                        subIssues: features.subIssues,
-                        [feature]: on,
-                      },
+                      features: { ...features, [feature]: on },
                       at: at(),
                     }),
                   ),

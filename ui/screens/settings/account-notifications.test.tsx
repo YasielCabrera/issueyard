@@ -16,8 +16,6 @@ vi.mock("../../lib/account.js", async (orig) => ({
   }),
 }));
 
-afterEach(cleanup);
-
 describe("Account → Notifications", () => {
   // AC 12-15
   it("keeps this computer's switch apart from what follows the account, and sends auto-watch to Your profile", async () => {

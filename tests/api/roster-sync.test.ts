@@ -1,41 +1,30 @@
 // The roster sync job on a Switchboard: a second member the bot writes into
 // the members roster is admitted to the workspace drive and reads its list;
 // a roster operation that member signs and syncs admits nobody.
-import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import type { Action } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
+import { LIST_ISSUES } from "../harness/graphql.js";
 import type { TestIdentity } from "../harness/renown/index.js";
+import { permissionTables } from "../harness/restricted/index.js";
 import {
   startTracker,
   until,
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-import { startClientPeer } from "../harness/two-reactors/index.js";
+import { trackerPeer } from "../harness/tracker/peer.js";
 
 let tracker: Tracker;
 let alice: TestIdentity;
 let bob: TestIdentity;
 let carol: TestIdentity;
 let workspace: TrackerWorkspace;
-let tables: DocumentPermissionService;
-
-const LIST = `query ($workspaceId: PHID!) {
-  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
-    rows { id title }
-  }
-}`;
 
 const permission = (address: string) =>
-  tables.getUserPermission(workspace.driveId, address.toLowerCase());
+  permissionTables(tracker).getUserPermission(
+    workspace.driveId,
+    address.toLowerCase(),
+  );
 
 beforeAll(async () => {
   tracker = await startTracker();
@@ -45,11 +34,6 @@ beforeAll(async () => {
   workspace = await tracker.createWorkspace(alice, "team");
   const projectId = await tracker.createProject(alice, workspace, "TM");
   await tracker.createIssue(workspace, projectId, "Shared issue");
-  tables = (
-    tracker.switchboard.handle as unknown as {
-      api: { documentPermissionService: DocumentPermissionService };
-    }
-  ).api.documentPermissionService;
 }, 120_000);
 
 afterAll(async () => {
@@ -67,7 +51,7 @@ describe("roster sync on a Switchboard", () => {
     const listed = await until(
       () =>
         tracker.call<{ listIssues: { rows: { title: string }[] } }>(
-          LIST,
+          LIST_ISSUES,
           { workspaceId: workspace.workspaceId },
           bob,
         ),
@@ -83,20 +67,7 @@ describe("roster sync on a Switchboard", () => {
     const group = await tracker.switchboard.client.read.getDocumentModelModule(
       "powerhouse/reactor-group",
     );
-    const peer = await startClientPeer({
-      name: "bob",
-      identity: bob,
-      renown: tracker.renown,
-      switchboard: tracker.switchboard,
-      documentModels: [
-        group,
-        AccountV1,
-        ProjectV1,
-        IssueV1,
-        IssueV2,
-        ViewV1,
-        WorkspaceV1,
-      ],
+    const peer = await trackerPeer(tracker, "bob", bob, {
       featureFlags: {
         authEnforcement: false,
         authGroups: false,

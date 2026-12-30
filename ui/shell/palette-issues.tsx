@@ -6,6 +6,7 @@ import { Check, Clock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { CommandGroup, CommandItem } from "../components/ui/command.js";
 import type { IssueRow } from "../lib/index-api.js";
+import { PRIORITIES } from "../lib/statuses.js";
 import { useIndexApi } from "../lib/use-index-api.js";
 import type { ActionTarget } from "../screens/views/actions/action-target.js";
 import { isGitHubLinked } from "../screens/views/actions/move-plan.js";
@@ -14,15 +15,18 @@ import {
   copyToClipboard,
   type CopyKind,
 } from "../screens/views/actions/copy.js";
-import { PriorityIcon, StatusIcon } from "../screens/views/marks.js";
+import { PriorityIcon } from "../components/priority-icon.js";
+import { StatusIcon } from "../components/status-icon.js";
 import type { BulkChange } from "../screens/views/model/edits.js";
 import { resolveDay } from "../screens/views/model/filters.js";
-import { PRIORITIES, statusesInScope } from "../screens/views/model/groups.js";
+import {
+  labelChoices,
+  statusesInScope,
+} from "../screens/views/model/groups.js";
 import { viewerClock } from "../screens/views/model/query.js";
 import {
   canWrite,
   memberName,
-  projectById,
   issueKey,
   type ViewsWorkspace,
 } from "../screens/views/model/workspace.js";
@@ -177,7 +181,7 @@ export function IssueActionPage(props: {
     case "label":
       return (
         <CommandGroup heading={heading}>
-          {labelChoices(target).map(({ value, name, color }) => (
+          {labelChoices(data, scope).map(({ value, name, color }) => (
             <CommandItem
               key={value}
               value={name}
@@ -215,27 +219,6 @@ export function IssueActionPage(props: {
         </CommandGroup>
       );
   }
-}
-
-/** Labels by id in project scope, by lowercased name across projects otherwise. */
-function labelChoices(target: ActionTarget) {
-  const { data, scope } = target;
-  if (scope.kind === "project")
-    return (projectById(data, scope.projectId)?.labels ?? []).map((l) => ({
-      value: l.id,
-      name: l.name,
-      color: l.color,
-    }));
-  const byName = new Map(
-    data.projects
-      .flatMap((p) => p.labels)
-      .map((l) => [l.name.toLowerCase(), l]),
-  );
-  return [...byName].map(([name, l]) => ({
-    value: `name:${name}`,
-    name: l.name,
-    color: l.color,
-  }));
 }
 
 /** The last 10 issues opened (`recentIssues`), shown on an empty input. */

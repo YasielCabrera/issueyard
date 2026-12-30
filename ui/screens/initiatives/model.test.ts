@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   countOf,
   healthInputs,
-  isOffered,
   openingTab,
   orderedTabs,
   progressPercent,
@@ -86,10 +85,7 @@ describe("progress", () => {
     ).toEqual({ done: 62, elapsed: 70, gap: -8 });
   });
 
-  it("offers neither finished initiatives nor passes a future target", () => {
-    expect(isOffered({ status: "ACTIVE" })).toBe(true);
-    expect(isOffered({ status: "COMPLETED" })).toBe(false);
-    expect(isOffered({ status: "CANCELED" })).toBe(false);
+  it("is overdue past the target, unless finished", () => {
     const late = { targetDate: "2026-01-01", status: "ACTIVE" as const };
     expect(targetOverdue(late, "2026-01-02")).toBe(true);
     expect(targetOverdue(late, "2026-01-01")).toBe(false);

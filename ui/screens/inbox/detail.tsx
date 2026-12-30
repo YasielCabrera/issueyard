@@ -5,8 +5,7 @@ import { Button } from "../../components/ui/button.js";
 import { useAccountPreferences } from "../../lib/account.js";
 import { paths, useGo } from "../../lib/links.js";
 import { syncFailure } from "../../lib/sync-failure.js";
-import type { findIssue } from "../../lib/workspace.js";
-import { type PlanDocument } from "../../lib/workspace.js";
+import type { IssueDocument, PlanDocument } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { formatDate, formatDateTime, t } from "../../strings/index.js";
@@ -20,10 +19,7 @@ import type { InboxItem } from "./api.js";
 import { field, memberName } from "./format.js";
 
 /** What the detail pane shows of an item (11 "What each type stores and opens"). */
-export function InboxDetail(props: {
-  item: InboxItem;
-  onOpenPage?: () => void;
-}) {
+export function InboxDetail(props: { item: InboxItem }) {
   const { item } = props;
   switch (item.type) {
     case "SYNC_ERROR":
@@ -49,6 +45,9 @@ const opensPlan = (item: InboxItem) =>
     (item.type === "MENTIONED" && String(item.payload.in).startsWith("plan")) ||
     (item.type === "EDIT_NOT_APPLIED" && item.payload.target === "plan"));
 
+const issueOf = (issues: IssueDocument[], item: InboxItem) =>
+  issues.find((x) => x.header.id === item.issueId);
+
 function Gone() {
   return (
     <EmptyState
@@ -62,17 +61,12 @@ function Gone() {
 
 function IssueItem(props: { item: InboxItem }) {
   const { issues } = useWorkspace();
-  const issue = props.item.issueId
-    ? issues.find((x) => x.header.id === props.item.issueId)
-    : undefined;
+  const issue = issueOf(issues, props.item);
   if (!issue) return <Gone />;
   return <Issue key={props.item.id} issue={issue} item={props.item} />;
 }
 
-function Issue(props: {
-  issue: NonNullable<ReturnType<typeof findIssue>>;
-  item: InboxItem;
-}) {
+function Issue(props: { issue: IssueDocument; item: InboxItem }) {
   const scope = useIssueScope(props.issue);
   const operations = useIssueOperations(props.issue.header.id);
   const { preferences, set } = useAccountPreferences();
@@ -104,9 +98,7 @@ function Issue(props: {
 
 function PlanItem(props: { item: InboxItem }) {
   const data = useWorkspace();
-  const issue = props.item.issueId
-    ? data.issues.find((x) => x.header.id === props.item.issueId)
-    : undefined;
+  const issue = issueOf(data.issues, props.item);
   const plan = issue
     ? plansOfIssue(data.plans, issue.header.id).find(
         (p) => p.header.id === props.item.planId,
@@ -124,7 +116,7 @@ function PlanItem(props: { item: InboxItem }) {
 }
 
 function Plan(props: {
-  issue: NonNullable<ReturnType<typeof findIssue>>;
+  issue: IssueDocument;
   plan: PlanDocument;
   commentId: string | undefined;
 }) {
@@ -191,10 +183,8 @@ function Forged(props: { item: InboxItem }) {
   const data = useWorkspace();
   const go = useGo();
   const { item } = props;
-  const issue = item.issueId
-    ? data.issues.find((x) => x.header.id === item.issueId)
-    : undefined;
-  const key = issue ? keyOf({ projects: data.projects }, issue) : undefined;
+  const issue = issueOf(data.issues, item);
+  const key = issue ? keyOf(data, issue) : undefined;
   return (
     <div className="mx-auto max-w-xl space-y-3 p-6">
       <h2 className="text-lg font-semibold">{t("inbox.detail.forged")}</h2>
@@ -220,16 +210,12 @@ function Forged(props: { item: InboxItem }) {
 function Stuck(props: { item: InboxItem }) {
   const { item } = props;
   const data = useWorkspace();
-  const issue = item.issueId
-    ? data.issues.find((x) => x.header.id === item.issueId)
-    : undefined;
+  const issue = issueOf(data.issues, item);
   return (
     <div className="mx-auto max-w-xl space-y-3 p-6">
       <h2 className="text-lg font-semibold">
         {t("inbox.detail.stuck", {
-          issue: issue
-            ? keyOf({ projects: data.projects }, issue)
-            : (item.issueKey ?? ""),
+          issue: issue ? keyOf(data, issue) : (item.issueKey ?? ""),
         })}
       </h2>
       <p className="text-sm text-muted-foreground">

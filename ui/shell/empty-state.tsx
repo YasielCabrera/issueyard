@@ -12,12 +12,17 @@ type Visual =
 export function EmptyState(
   props: Visual & {
     title: string;
-    description: string;
+    description?: string;
     action?: ReactNode;
+    role?: "status";
+    children?: ReactNode;
   },
 ) {
   return (
-    <div className="flex h-full min-h-64 flex-col items-center justify-center gap-1 p-8 text-center">
+    <div
+      role={props.role}
+      className="flex h-full min-h-64 flex-col items-center justify-center gap-1 p-8 text-center"
+    >
       {props.art ? (
         <Spot name={props.art} size={props.size ?? "lg"} className="mb-3" />
       ) : (
@@ -28,6 +33,7 @@ export function EmptyState(
         <p className="text-xs text-muted-foreground">{props.description}</p>
       )}
       {props.action && <div className="mt-4">{props.action}</div>}
+      {props.children}
     </div>
   );
 }

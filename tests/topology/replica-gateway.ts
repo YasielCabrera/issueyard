@@ -13,7 +13,7 @@ const CA = "/ca/caddy/pki/authorities/local";
 const NAME = "renown";
 const PORT = 8443;
 
-export type Gateway = {
+type Gateway = {
   url: string;
   /** Drops every connection and refuses the next ones. */
   cut(): void;

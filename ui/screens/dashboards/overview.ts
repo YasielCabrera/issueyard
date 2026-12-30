@@ -33,12 +33,6 @@ const set = (...conditions: Condition[]): FilterSet => ({
   })) as unknown as FilterCondition[],
 });
 
-const notClosed = {
-  field: "statusCategory",
-  op: "is_not",
-  values: ["COMPLETED", "CANCELED"],
-} as const;
-
 export function defaultOverview(
   scope: DashboardScope,
   cyclesOn: boolean,
@@ -85,7 +79,7 @@ export function defaultOverview(
       {
         filters: set(
           { field: "dueDate", op: "before", values: ["today"] },
-          notClosed,
+          ...OPEN_FILTERS.conditions,
         ),
       },
     ),

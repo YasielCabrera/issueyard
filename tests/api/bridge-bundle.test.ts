@@ -1,7 +1,7 @@
 // The bridge the desktop app carries (10 "The bridge"): `pnpm bridge:build`'s
 // single file, run by Node from a folder with no node_modules, pairs with an
 // in-process Switchboard and serves the tools, as the installed app runs it.
-import { spawn, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdtempSync,
@@ -21,7 +21,7 @@ import {
   openPairing,
   serverUrl,
   useRenownDouble,
-  type runBridge,
+  runBridge,
 } from "../harness/agents/index.js";
 import { REPO_ROOT } from "../harness/switchboard/index.js";
 import {
@@ -34,7 +34,7 @@ import {
 const dir = realpathSync(mkdtempSync(join(tmpdir(), "iy-bundle-")));
 const bundle = join(dir, "issueyard-mcp.mjs");
 const configDir = join(dir, "config");
-const children: ReturnType<typeof spawn>[] = [];
+const children: ReturnType<typeof runBridge>["child"][] = [];
 /** The release the checkout is, which the release workflow stamps. */
 const release = (
   JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
@@ -47,43 +47,11 @@ let restore: () => void;
 let alice: TestIdentity;
 let workspace: TrackerWorkspace;
 
-type BridgeEvent = { event: string; [key: string]: unknown };
-
 /** Runs the bundle from `dir`, where no node_modules resolves anything. */
 function runBundle(args: string[]) {
-  const child = spawn(process.execPath, [bundle, ...args], {
-    cwd: dir,
-    stdio: "pipe",
-  });
-  children.push(child);
-  let out = "";
-  let err = "";
-  child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
-  child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
-  const exited = new Promise<number>((resolve) =>
-    child.on("exit", (code) => resolve(code ?? -1)),
-  );
-  const events = () =>
-    out
-      .split("\n")
-      .filter((line) => line.trim())
-      .map((line) => JSON.parse(line) as BridgeEvent);
-  return {
-    child,
-    exited,
-    events,
-    stderr: () => err,
-    async event(name: string, ms = 20_000): Promise<BridgeEvent> {
-      const deadline = Date.now() + ms;
-      for (;;) {
-        const found = events().find((entry) => entry.event === name);
-        if (found) return found;
-        if (Date.now() > deadline)
-          throw new Error(`no ${name} event in ${ms} ms:\n${out}\n${err}`);
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-    },
-  };
+  const run = runBridge(args, { bin: bundle, cwd: dir });
+  children.push(run.child);
+  return run;
 }
 
 beforeAll(async () => {
@@ -104,8 +72,7 @@ afterAll(async () => {
   for (const child of children) child.kill();
   rmSync(dir, { recursive: true, force: true });
   restore?.();
-  await tracker?.switchboard.stop();
-  await tracker?.renown.stop();
+  await tracker?.stop();
 }, 30_000);
 
 describe("the bundled issueyard-mcp", () => {
@@ -156,9 +123,7 @@ describe("the bundled issueyard-mcp", () => {
       "--config-dir",
       configDir,
     ]);
-    const session = mcpSession(
-      bridge as unknown as ReturnType<typeof runBridge>,
-    );
+    const session = mcpSession(bridge);
     const init = await session.initialize();
     expect(
       (init.result as { serverInfo: { version: string } }).serverInfo.version,
@@ -185,9 +150,7 @@ describe("the bundled issueyard-mcp", () => {
       "--config-dir",
       configDir,
     ]);
-    const session = mcpSession(
-      bridge as unknown as ReturnType<typeof runBridge>,
-    );
+    const session = mcpSession(bridge);
     try {
       // At the minimum, the bundle's header passes.
       process.env.ISSUEYARD_MIN_CLIENT_VERSION = release;

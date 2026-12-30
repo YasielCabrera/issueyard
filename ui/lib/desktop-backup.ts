@@ -98,13 +98,12 @@ async function call<T>(
   route: "backup" | "restore",
   token: string,
   init: RequestInit,
-  fetchFn: typeof fetch,
 ): Promise<BackupCall<T>> {
   const headers = new Headers(init.headers);
   headers.set("authorization", `Bearer ${token}`);
   let response: Response;
   try {
-    response = await fetchFn(
+    response = await fetch(
       `${switchboardOrigin}/api/issueyard/bootstrap/${route}`,
       { ...init, headers },
     );
@@ -127,9 +126,8 @@ async function call<T>(
 export function backupStatus(
   switchboardOrigin: string,
   token: string,
-  fetchFn: typeof fetch = fetch,
 ): Promise<BackupCall<BackupState>> {
-  return call(switchboardOrigin, "backup", token, { method: "GET" }, fetchFn);
+  return call(switchboardOrigin, "backup", token, { method: "GET" });
 }
 
 /** Asks for a backup into `destination` at the next start of the stack. */
@@ -137,28 +135,20 @@ export function requestBackup(
   switchboardOrigin: string,
   token: string,
   destination: string,
-  fetchFn: typeof fetch = fetch,
 ): Promise<BackupCall<BackupState>> {
-  return call(
-    switchboardOrigin,
-    "backup",
-    token,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ destination }),
-    },
-    fetchFn,
-  );
+  return call(switchboardOrigin, "backup", token, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ destination }),
+  });
 }
 
 /** The last restore, a pending request and the backups the route finds. */
 export function restoreStatus(
   switchboardOrigin: string,
   token: string,
-  fetchFn: typeof fetch = fetch,
 ): Promise<BackupCall<RestoreState>> {
-  return call(switchboardOrigin, "restore", token, { method: "GET" }, fetchFn);
+  return call(switchboardOrigin, "restore", token, { method: "GET" });
 }
 
 /**
@@ -170,19 +160,12 @@ export function requestRestore(
   token: string,
   source: string,
   check: boolean,
-  fetchFn: typeof fetch = fetch,
 ): Promise<BackupCall<{ backup: BackupSummary }>> {
-  return call(
-    switchboardOrigin,
-    "restore",
-    token,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(check ? { source, check } : { source }),
-    },
-    fetchFn,
-  );
+  return call(switchboardOrigin, "restore", token, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(check ? { source, check } : { source }),
+  });
 }
 
 type Closable = { close?: () => Promise<unknown> } | undefined;

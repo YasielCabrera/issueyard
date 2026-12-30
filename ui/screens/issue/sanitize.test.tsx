@@ -10,10 +10,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../strings/index.js";
-import { project, issue, workspace } from "../testing/documents.js";
+import {
+  project,
+  issue,
+  workspace,
+  markdownContext,
+} from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
 import { renderIssue } from "../testing/issue-harness.js";
-import { Markdown, type MarkdownContext } from "./markdown.js";
+import { Markdown } from "./markdown.js";
 
 const previews = vi.hoisted(() => [] as (string | null)[]);
 vi.mock("@powerhousedao/reactor-browser", async (orig) => ({
@@ -76,16 +81,11 @@ describe("images in Markdown", () => {
   // AC 14-10
   it("requests a remote image only after its placeholder is clicked, and an attachment image at once", async () => {
     const fetch = vi.spyOn(window, "fetch");
-    const context: MarkdownContext = {
-      slug: "acme",
-      issueId: "t",
-      projects: [],
-      issues: [],
+    const context = markdownContext({
       attachments: [
         { ref: "attachment://v1:abc", name: "a.png", mimeType: "image/png" },
       ],
-      keyOf: () => "IY-1",
-    };
+    });
     const { container } = renderInRouter(
       <Markdown
         text={
@@ -112,14 +112,7 @@ describe("images in Markdown", () => {
   });
 
   it("asks again when an edit puts another remote image in the place of a loaded one", () => {
-    const context: MarkdownContext = {
-      slug: "acme",
-      issueId: "t",
-      projects: [],
-      issues: [],
-      attachments: [],
-      keyOf: () => "IY-1",
-    };
+    const context = markdownContext();
     const { rerender } = render(
       <Markdown text="![a](https://one.example/a.png)" context={context} />,
     );

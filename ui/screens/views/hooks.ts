@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 export function useIsNarrow(width: number) {
   const query = `(max-width: ${width - 1}px)`;
   const [narrow, setNarrow] = useState(
-    () => typeof window !== "undefined" && window.matchMedia?.(query).matches,
+    () => window.matchMedia?.(query).matches,
   );
   useEffect(() => {
     const list = window.matchMedia?.(query);

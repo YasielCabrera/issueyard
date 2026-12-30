@@ -8,8 +8,6 @@ import { AT } from "../../testing/documents.js";
 import { AgentRequests } from "./agent-requests.js";
 import type { AgentsApi, GrantableWorkspace, IncomingPairing } from "./api.js";
 
-afterEach(cleanup);
-
 const DID = "did:key:zDnaeAgentKeyForTheRequestPromptTest1a2b3c4dK7Q2M9XA";
 
 const ACME: GrantableWorkspace = {

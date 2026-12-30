@@ -76,7 +76,6 @@ export async function up(db: IRelationalDb<any>): Promise<void> {
     .addColumn("pr_watermark", "timestamptz")
     .addColumn("pr_pass_start", "timestamptz")
     .addColumn("pr_pass_page", "integer")
-    .addColumn("pr_page1_etag", "text")
     .addColumn("next_run_at", "timestamptz")
     .ifNotExists()
     .execute();

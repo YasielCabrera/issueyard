@@ -12,18 +12,9 @@ import {
   signed,
   issue,
   workspace,
+  AT,
 } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
-
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
-afterEach(cleanup);
-
-const AT = "2026-12-01T10:00:00.000Z";
 
 async function setup(role: "owner" | "member" = "owner") {
   const ws = workspace({

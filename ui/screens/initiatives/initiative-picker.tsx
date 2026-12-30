@@ -10,7 +10,6 @@ import {
   type InitiativeRow,
   type InitiativesApi,
 } from "./api.js";
-import { isOffered } from "./model.js";
 
 const NONE = "";
 
@@ -59,8 +58,7 @@ export function InitiativePicker(props: {
     looked.status === "ready" && looked.data.id === props.value
       ? looked.data
       : null;
-  const rows: InitiativeRow[] =
-    offered.status === "ready" ? offered.data.filter(isOffered) : [];
+  const rows: InitiativeRow[] = offered.status === "ready" ? offered.data : [];
   const currentRow =
     props.value === null
       ? undefined
@@ -86,7 +84,6 @@ export function InitiativePicker(props: {
       group: row.projectIds.includes(props.projectId)
         ? t("initiatives.picker.linking")
         : t("initiatives.picker.other"),
-      disabled: !isOffered(row) && row.id !== props.value,
     })),
   ].sort(
     (a, b) =>

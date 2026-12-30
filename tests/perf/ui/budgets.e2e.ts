@@ -5,7 +5,7 @@
 // the three-runs rule.
 import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { signIn } from "../../e2e/desktop/fixture.js";
+import { openDesktopPage, signIn } from "../../e2e/desktop/fixture.js";
 import { drag } from "../../e2e/desktop/views-world.js";
 import { bulkTitle } from "./bulk-index.js";
 import { withinBudget } from "./budget.js";
@@ -251,12 +251,7 @@ test("drop on the board: another open view updates ≤ 1 s", async ({
   const card = `${CARD}[data-issue="${world.issues[DROP_ISSUE].key}"]`;
   // The other open view is another Connect on the same Switchboard: one
   // browser profile holds one Connect tab.
-  const elsewhere = await browser.newContext({
-    baseURL: desktop.stack.connectUrl,
-    viewport: { width: 1440, height: 900 },
-    serviceWorkers: "block",
-  });
-  const other = await elsewhere.newPage();
+  const other = await openDesktopPage(browser, desktop);
   await signIn(other, "owner");
   // Onboarding opens the workspace of an account that has one.
   await other.waitForURL(new RegExp(`/${SLUG}(/|$)`), { timeout: 90_000 });
@@ -272,15 +267,13 @@ test("drop on the board: another open view updates ≤ 1 s", async ({
       async () => {
         const drop = await dropAcross(page, card);
         const probe = await armDropFrame(page, card, columnOf(drop.to));
-        const seen = paintedAt(other, {
-          selector: `${columnOf(drop.to)} ${card}`,
-        });
+        const seen = paintedAt(other, `${columnOf(drop.to)} ${card}`);
         await drop.drag();
         const { releasedAt } = await probe.frame();
         return { value: Math.round((await seen) - releasedAt) };
       },
     );
   } finally {
-    await elsewhere.close();
+    await other.context().close();
   }
 });

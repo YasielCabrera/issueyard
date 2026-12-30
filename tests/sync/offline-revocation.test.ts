@@ -10,28 +10,19 @@
 // reactor refuses what the new role doesn't allow (Q38).
 import { generateId, type Action } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
 import { Issue } from "../../document-models/issue/index.js";
 import { journal, matchFailures } from "../../ui/screens/issue/journal.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
+  expectOk,
+  setRole,
   startTracker,
   until,
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-import {
-  observe,
-  startClientPeer,
-  type ClientPeer,
-} from "../harness/two-reactors/index.js";
+import { trackerDevice } from "../harness/tracker/peer.js";
+import { observe, type ClientPeer } from "../harness/two-reactors/index.js";
 
 type IssueState = {
   title: string;
@@ -48,7 +39,6 @@ type Row = {
 
 const DENIED = "no grant permits this operation";
 
-const SET_ROLE = `mutation ($input: SetRoleInput!) { setRole(input: $input) }`;
 const REMOVE_MEMBER = `mutation ($w: PHID!, $address: EthereumAddress!) { removeMember(workspaceId: $w, address: $address) }`;
 const INBOX = `query ($w: PHID!) { inbox(workspaceId: $w, first: 20) { rows { type issueId } } }`;
 const LIST = `query ($w: PHID!, $p: PHID!) {
@@ -94,30 +84,13 @@ const rowOf = async (issueId: string) => {
 
 /** A member's machine with the drive attached and the issue pulled. */
 async function machineOf(identity: TestIdentity, issueId: string) {
-  const [group, drive] = await Promise.all(
-    ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
-      tracker.switchboard.client.read.getDocumentModelModule(type),
-    ),
-  );
-  const peer = await startClientPeer({
-    name: identity.name,
+  const { peer, pull } = await trackerDevice(
+    tracker,
+    peers,
+    workspace.driveId,
+    identity.name,
     identity,
-    renown: tracker.renown,
-    switchboard: tracker.switchboard,
-    documentModels: [
-      group,
-      drive,
-      AccountV1,
-      ProjectV1,
-      IssueV1,
-      IssueV2,
-      ViewV1,
-      WorkspaceV1,
-    ],
-  });
-  peers.push(peer);
-  const remote = await peer.attachDrive(workspace.driveId);
-  const pull = () => peer.syncManager.triggerPull(remote);
+  );
   // The issue can precede the grant which was added later. Only disconnect
   // a machine that has actually received the member's editing permissions.
   const ready = await until(
@@ -146,21 +119,6 @@ const run = async (peer: ClientPeer, issueId: string, actions: Action[]) => {
   await job.readable;
 };
 
-const setRole = async (member: TestIdentity, role: string) => {
-  const result = await tracker.call(
-    SET_ROLE,
-    {
-      input: {
-        workspaceId: workspace.workspaceId,
-        address: member.address,
-        role,
-      },
-    },
-    alice,
-  );
-  expect(result.errors).toEqual([]);
-};
-
 beforeAll(async () => {
   tracker = await startTracker();
   alice = await tracker.identity("alice");
@@ -186,7 +144,7 @@ describe("a member whose access changes while their machine is offline", () => {
     const { peer, pull } = await machineOf(bob, issueId);
 
     peer.link.online = false;
-    await setRole(bob, "GUEST");
+    expectOk(await setRole(tracker, alice, workspace, bob, "GUEST"));
     const assign = Issue.actions.addAssignee({
       address: alice.address.toLowerCase(),
       at: at(),
@@ -329,7 +287,7 @@ describe("a member demoted to guest while online", () => {
     await tracker.addMember(workspace, dave);
     const { peer, pull } = await machineOf(dave, issueId);
 
-    await setRole(dave, "GUEST");
+    expectOk(await setRole(tracker, alice, workspace, dave, "GUEST"));
     await until(
       async () => {
         pull();

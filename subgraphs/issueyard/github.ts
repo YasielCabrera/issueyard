@@ -12,24 +12,15 @@ import {
   removeGitHubConnection as removeConnection,
   setMemberGitHub as setMember,
 } from "../../processors/github-sync/index.js";
-import { roleOf, workspaceOf, type AdminContext, type Role } from "./admin.js";
+import {
+  roleOf,
+  run,
+  workspaceOf,
+  type AdminContext,
+  type Role,
+} from "./admin.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import { readable, type IndexReader, type Scope } from "./reads.js";
-
-type Execute = {
-  readable: Promise<{
-    job: {
-      result?: {
-        actions: {
-          kind: string;
-          code?: string;
-          message?: string;
-          reason?: string;
-        }[];
-      };
-    };
-  }>;
-};
 
 async function member(
   context: AdminContext,
@@ -43,26 +34,8 @@ async function member(
 }
 
 function dispatcher(context: AdminContext) {
-  return async (documentId: string, actions: Action[]) => {
-    const write = (await context.clients.write.execute(
-      documentId,
-      "main",
-      actions,
-    )) as unknown as Execute;
-    const { job } = await write.readable;
-    const rejected = job.result?.actions.find(
-      (action) => action.kind !== "applied",
-    );
-    if (rejected?.kind === "reducer-error")
-      fail(
-        rejected.code ?? "INVALID_INPUT",
-        rejected.message ?? "The change was refused.",
-      );
-    if (rejected)
-      fail("FORBIDDEN", rejected.reason ?? "The change was denied.", {
-        requiredRole: "BOT",
-      });
-  };
+  return (documentId: string, actions: Action[]) =>
+    run(context, documentId, actions);
 }
 
 /** github-sync's typed refusals keep their code (18 "Errors"). */

@@ -49,10 +49,6 @@ function delegation(timeoutMs?: number) {
   });
 }
 
-function approve(approveUrl: string, account: string) {
-  return double.approveConsole(approveUrl, account);
-}
-
 async function settle(
   subject: HostKeyDelegation,
   address: string,
@@ -77,7 +73,7 @@ it("opens a console session for the host key and signs as the owner once approve
   // Asking again while the approval is under way changes nothing.
   expect(subject.start(owner, false)).toEqual(started);
 
-  await approve(started.approveUrl, "owner");
+  await double.approveConsole(started.approveUrl, "owner");
   expect(await settle(subject, owner)).toMatchObject({
     state: "delegated",
     did: renown.did,
@@ -102,7 +98,7 @@ it("reports an approval nobody finished, and opens a new session when asked agai
     throw new Error("expected two approvals");
   }
   expect(second.approveUrl).not.toBe(first.approveUrl);
-  await approve(second.approveUrl, "owner");
+  await double.approveConsole(second.approveUrl, "owner");
   expect((await settle(subject, owner)).state).toBe("delegated");
 });
 
@@ -110,7 +106,7 @@ it("drops an approval made with another wallet", async () => {
   const subject = delegation();
   const started = subject.start(owner, false);
   if (started.state !== "pending") throw new Error(started.state);
-  await approve(started.approveUrl, "other");
+  await double.approveConsole(started.approveUrl, "other");
   expect(await settle(subject, owner)).toEqual({
     state: "unfinished",
     did: renown.did,
@@ -130,10 +126,10 @@ it("restarts an approval under way when asked", async () => {
     throw new Error("expected two approvals");
   }
   expect(second.approveUrl).not.toBe(first.approveUrl);
-  await approve(first.approveUrl, "owner");
+  await double.approveConsole(first.approveUrl, "owner");
   await new Promise((resolve) => setTimeout(resolve, 1_000));
   expect(subject.status(owner).state).toBe("pending");
-  await approve(second.approveUrl, "owner");
+  await double.approveConsole(second.approveUrl, "owner");
   expect((await settle(subject, owner)).state).toBe("delegated");
 });
 

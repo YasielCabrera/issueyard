@@ -1,13 +1,12 @@
 // A parent's nested sub-issues and an issue's relation rows inside a card
 // (06 "Board", "Sub-issue rows").
 import { ChevronDown, ChevronRight } from "lucide-react";
-import type { IssueRow } from "../../../lib/index-api.js";
+import type { IssueRow, RelationKind } from "../../../lib/index-api.js";
 import { cn } from "../../../lib/utils.js";
 import { t } from "../../../strings/index.js";
 import { issueKey } from "../model/workspace.js";
 import { IssueStatusIcon } from "../issue-bits.js";
 import { useView } from "../view-context.js";
-import type { RelationKind } from "../../../lib/index-api.js";
 import { CHILDREN_SHOWN, relationFrom } from "./use-tree.js";
 
 export function SubIssueBar(props: { row: IssueRow }) {

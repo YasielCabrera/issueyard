@@ -46,8 +46,6 @@ export function serviceOrigin(service: Service, source: Source) {
   return selected ? owner : (local ?? home);
 }
 
-export const switchboardOrigin = localSwitchboardOrigin;
-
 export function useServiceOrigin(service: Service = "index") {
   const local = localSwitchboardOrigin(useDefaultDrivesUrl());
   const drive = useDriveSession();

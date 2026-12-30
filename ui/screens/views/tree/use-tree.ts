@@ -2,9 +2,8 @@
 // issue rows"): children through `issueChildren` for the visible parents
 // whose list is open, relations through `issueRelations` for visible rows.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { IssueRow } from "../../../lib/index-api.js";
+import type { IssueRow, RelationRow } from "../../../lib/index-api.js";
 import type { ListDisplay } from "../model/display.js";
-import type { RelationRow } from "../../../lib/index-api.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
 
 const PARENTS_PER_CALL = 100;
@@ -14,7 +13,6 @@ export const CHILDREN_SHOWN = 100;
 
 export type Tree = {
   nested: boolean;
-  showRelations: boolean;
   /** Whether a parent's nested list is open. */
   isOpen(id: string): boolean;
   toggle(id: string): void;
@@ -126,7 +124,6 @@ export function useTree(options: {
 
   return {
     nested,
-    showRelations,
     isOpen,
     toggle: (id) =>
       setToggled((current) => {

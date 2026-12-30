@@ -1,4 +1,3 @@
-import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -15,13 +14,13 @@ import {
   type IndexApi,
   type PendingUpgrade,
 } from "../../lib/index-api.js";
-import { shortAddress } from "../../lib/short-address.js";
 import {
   atLeast,
   type Role,
   type WorkspaceDocument,
 } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
+import { memberName } from "../inbox/format.js";
 import { SettingsGroup, SettingsRow } from "./layout.js";
 import type { OwnerIndexApi } from "./owner-index-api.js";
 
@@ -92,12 +91,8 @@ export function WorkspaceUpgradesGroup(props: {
     );
 
   const members = props.workspace.state.global.members;
-  const who = (address: string) => {
-    const member = members.find(
-      (m) => m.address.toLowerCase() === address.toLowerCase(),
-    );
-    return member ? memberLabel(member) : shortAddress(address);
-  };
+  const who = (address: string) =>
+    memberName(address, { members, projects: [] });
   return pending.map((upgrade) => {
     const values = valuesOf(upgrade);
     const blocked = upgrade.blockingDevices.length > 0;

@@ -3,23 +3,17 @@
 // role its rosters give the user, and hovering a workspace that isn't open
 // lists that workspace's projects. It runs on a stack of its own because a
 // browser starts signed out and onboarding needs an account with no workspace.
-import type { Page } from "@playwright/test";
-import path from "node:path";
 import { t } from "../../../ui/strings/index.js";
-import { projectRoot } from "../../desktop/stack.js";
+import { screen } from "../screens.js";
 import { expect, test } from "./fixture.js";
-import { anotherProject, firstProject, onboard } from "./product.js";
+import {
+  anotherProject,
+  firstProject,
+  onboard,
+  openSwitcher,
+} from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "switcher-create" } });
-
-const SCREENS = path.join(projectRoot, ".ph", "screens", "switcher");
-
-async function openSwitcher(page: Page) {
-  await page.getByRole("button", { name: t("switcher.open") }).click();
-  const popover = page.getByRole("dialog");
-  await expect(popover).toBeVisible();
-  return popover;
-}
 
 test(
   "Create workspace adds a second workspace, and each row shows its role",
@@ -55,9 +49,7 @@ test(
         .getByRole("region", { name: t("switcher.group.all") })
         .locator("[data-project-row]"),
     ).toHaveText([/IY/, /OPS/]);
-    await page.screenshot({
-      path: path.join(SCREENS, "switcher-two-workspaces.png"),
-    });
+    await screen(page, "switcher-two-workspaces");
     await popover.locator("[data-workspace-row=acme]").click();
     await page.waitForURL(/\/acme(\/|$)/);
   },

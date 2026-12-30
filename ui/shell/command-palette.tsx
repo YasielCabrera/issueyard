@@ -81,6 +81,12 @@ function useRouteProjectKey(): string | undefined {
 const paletteFilter = (value: string, search: string, keywords?: string[]) =>
   value.startsWith("issue ") ? 1 : defaultFilter(value, search, keywords);
 
+const openNewIssue = (navigate: ReturnType<typeof useNavigate>) =>
+  void navigate({
+    to: ".",
+    search: (prev: Record<string, unknown>) => ({ ...prev, newIssue: "1" }),
+  } as never);
+
 export function CommandLayer() {
   const [open, setOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -106,20 +112,12 @@ export function CommandLayer() {
           return true;
         }
         if (!data) return false;
-        const newIssue = () =>
-          void navigate({
-            to: ".",
-            search: (prev: Record<string, unknown>) => ({
-              ...prev,
-              newIssue: "1",
-            }),
-          } as never);
         if (
           isMod(event) &&
           event.altKey &&
           (key === "k" || event.code === "KeyK")
         ) {
-          newIssue();
+          openNewIssue(navigate);
           return true;
         }
         if (
@@ -135,7 +133,7 @@ export function CommandLayer() {
         }
         if (event.shiftKey) return false;
         if (key === "n") {
-          newIssue();
+          openNewIssue(navigate);
           return true;
         }
         if (key === "s" && projectKey && isAdmin(data.role)) {
@@ -195,9 +193,7 @@ function Palette(props: {
   const navigate = useNavigate();
   const projectKey = useRouteProjectKey();
   const { setTheme } = useTheme();
-  const inProject = data?.projects.find(
-    (p) => p.key.toLowerCase() === projectKey?.toLowerCase(),
-  );
+  const inProject = data?.projects.find((p) => p.key === projectKey);
   const [input, setInput] = useState("");
   const [page, setPage] = useState<ActionPage | null>(null);
   const target = useActionTarget();
@@ -321,7 +317,8 @@ function Palette(props: {
 
   const savedViews = views
     .map(savedViewOf)
-    .filter((v) => v && (!v.private || v.ownerAddress === data?.viewer));
+    .filter((v) => v !== undefined)
+    .filter((v) => !v.private || v.ownerAddress === data?.viewer);
   const needle = input.trim().toLowerCase();
 
   return (
@@ -406,32 +403,29 @@ function Palette(props: {
                       <CommandShortcut>{p.key}</CommandShortcut>
                     </CommandItem>
                   ))}
-                {savedViews.map(
-                  (v) =>
-                    v && (
-                      <CommandItem
-                        key={v.id}
-                        value={`view ${v.name}`}
-                        onSelect={() => {
-                          const project = data.projects.find(
-                            (p) => p.id === v.scope.projectId,
-                          );
-                          if (project)
-                            go("/$workspace/$projectKey/view/$viewId", {
-                              projectKey: project.key,
-                              viewId: v.id,
-                            });
-                          else
-                            go("/$workspace/all/view/$viewId", {
-                              viewId: v.id,
-                            });
-                        }}
-                      >
-                        <LayoutGrid />
-                        {v.name}
-                      </CommandItem>
-                    ),
-                )}
+                {savedViews.map((v) => (
+                  <CommandItem
+                    key={v.id}
+                    value={`view ${v.name}`}
+                    onSelect={() => {
+                      const project = data.projects.find(
+                        (p) => p.id === v.scope.projectId,
+                      );
+                      if (project)
+                        go("/$workspace/$projectKey/view/$viewId", {
+                          projectKey: project.key,
+                          viewId: v.id,
+                        });
+                      else
+                        go("/$workspace/all/view/$viewId", {
+                          viewId: v.id,
+                        });
+                    }}
+                  >
+                    <LayoutGrid />
+                    {v.name}
+                  </CommandItem>
+                ))}
               </CommandGroup>
             )}
             <CommandGroup heading={t("palette.commands")}>
@@ -440,13 +434,7 @@ function Palette(props: {
                   value={t("palette.cmd.newIssue")}
                   onSelect={() => {
                     props.close();
-                    void navigate({
-                      to: ".",
-                      search: (prev: Record<string, unknown>) => ({
-                        ...prev,
-                        newIssue: "1",
-                      }),
-                    } as never);
+                    openNewIssue(navigate);
                   }}
                 >
                   <Plus />

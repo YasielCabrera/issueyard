@@ -32,12 +32,10 @@ export type RenewalDeps = {
   /** Signs in again with Renown's current credential. */
   adopt: () => Promise<void>;
   onStatus: (status: RenewalStatus) => void;
-  leadMs?: number;
 };
 
 /** Schedules renewals until the returned cancel runs. */
 export function scheduleRenewal(deps: RenewalDeps): () => void {
-  const leadMs = deps.leadMs ?? RENEW_LEAD_MS;
   let cancelTimer: (() => void) | undefined;
   const run = { stopped: false };
   // A function, so a check after an await reads the flag afresh.
@@ -58,7 +56,7 @@ export function scheduleRenewal(deps: RenewalDeps): () => void {
     if (!current) return;
     const expiresMs = Date.parse(current);
     const leftMs = () => expiresMs - deps.clock.nowMs();
-    if (leftMs() > leadMs) return wait(leftMs() - leadMs);
+    if (leftMs() > RENEW_LEAD_MS) return wait(leftMs() - RENEW_LEAD_MS);
     const ranOut = leftMs() <= 0;
     if (ranOut) deps.onStatus("expired");
     // It can run out during the request below, which the next check reports.

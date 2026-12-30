@@ -19,7 +19,7 @@ import {
 } from "../../lib/index-api.js";
 import { displayNameOf } from "../../../document-models/shared/display-name.js";
 import { inDateWindow } from "../views/model/dated.js";
-import { ALICE } from "./documents.js";
+import { ALICE, AT } from "./documents.js";
 import { FakeDevices } from "./fake-devices.js";
 import { FakeHome } from "./fake-home.js";
 import { FakeInvites } from "./fake-invites.js";
@@ -56,11 +56,11 @@ export class FakeIndexApi implements IndexApi {
   private feeds: ((batch: ChangeBatch) => void)[] = [];
   readonly address: string;
   /** The rules of each M8 feature, in its own file; this class records the calls. */
-  readonly membersFake = new FakeMembers(this);
+  readonly membersFake = new FakeMembers();
   readonly invitesFake = new FakeInvites(this);
   readonly homeFake = new FakeHome(this);
-  readonly devicesFake = new FakeDevices(this);
-  readonly moveFake = new FakeMove(this);
+  readonly devicesFake = new FakeDevices();
+  readonly moveFake = new FakeMove();
 
   constructor(options: { address?: string } = {}) {
     this.address = options.address ?? ALICE;
@@ -144,7 +144,7 @@ export class FakeIndexApi implements IndexApi {
         driveId: "home-drive",
         documentId: "account-doc",
         memberships: [],
-        createdAt: "2026-12-01T10:00:00.000Z",
+        createdAt: AT,
       };
       return this.account_;
     });
@@ -219,11 +219,6 @@ export class FakeIndexApi implements IndexApi {
   leaveWorkspace(input: Input<"leaveWorkspace">) {
     return this.record("leaveWorkspace", input, () =>
       this.membersFake.leaveWorkspace(input),
-    );
-  }
-  setWorkspaceSlug(input: Input<"setWorkspaceSlug">) {
-    return this.record("setWorkspaceSlug", input, () =>
-      this.membersFake.setWorkspaceSlug(input),
     );
   }
   deleteWorkspace(input: Input<"deleteWorkspace">) {
@@ -310,7 +305,6 @@ export class FakeIndexApi implements IndexApi {
   setHandle(input: Input<"setHandle">) {
     return this.record("setHandle", input, () => input.handle);
   }
-  handleByWorkspace = new Map<string, string>();
   setMemberName(input: Input<"setMemberName">) {
     return this.record("setMemberName", input, () => {
       if (displayNameOf(input.displayName) === null)
@@ -318,7 +312,7 @@ export class FakeIndexApi implements IndexApi {
           "DISPLAY_NAME_INVALID",
           "A name has 1 to 60 characters.",
         );
-      return this.handleByWorkspace.get(input.workspaceId) ?? "handle";
+      return "handle";
     });
   }
   deleteWorkspaceDocument(input: Input<"deleteWorkspaceDocument">) {

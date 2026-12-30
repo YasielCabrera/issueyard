@@ -1,10 +1,10 @@
-// The GitHub parts of the issue detail (08 "Issue detail"): the GitHub
-// line with the GitHub issue, its state and the sync state, the conflict banner,
-// a publish that waits, and the dialogs of Stop tracking and Link GitHub
-// GitHub issue. Push state comes from `GET issues/:id`; links, conflicts and the
-// tracking state come from the document.
+// The GitHub parts of the issue detail (08 "Issue detail"): the GitHub line,
+// the conflict banner, a publish that waits, and the Stop tracking and Link
+// GitHub issue dialogs. Push state comes from `GET issues/:id`; links,
+// conflicts and the tracking state come from the document.
 import { Issue } from "document-models/issue";
 import { createContext, useContext, useEffect, useState } from "react";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { GitHubMark } from "../../components/github-mark.js";
 import { Badge } from "../../components/ui/badge.js";
 import { Button } from "../../components/ui/button.js";
@@ -229,13 +229,7 @@ export function GitHubNotices(props: {
   } else if (push?.push?.queued) sync = t("issue.github.sending");
   else
     sync = t("issue.github.synced", {
-      ago: formatRelative(
-        new Date(
-          (github as { syncedAt?: string | null }).syncedAt ??
-            github.remoteUpdatedAt,
-        ),
-        props.now ?? new Date(),
-      ),
+      ago: formatRelative(new Date(github.syncedAt), props.now ?? new Date()),
     });
 
   return (
@@ -420,33 +414,19 @@ export function StopTrackingDialog(props: {
   const github = props.scope.issue.state.global.github;
   if (!github) return null;
   return (
-    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t("issue.github.stop")}</DialogTitle>
-          <DialogDescription>
-            {t("issue.github.stopBody", { ref: githubIssueRef(github) })}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="ghost" onClick={props.onClose}>
-            {t("issue.github.cancel")}
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              void props.edit.edit(
-                Issue.actions.stopTracking({ reason: "USER", at: at() }),
-                { undoable: false },
-              );
-              props.onClose();
-            }}
-          >
-            {t("issue.github.stop")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <ConfirmDialog
+      title={t("issue.github.stop")}
+      body={t("issue.github.stopBody", { ref: githubIssueRef(github) })}
+      confirm={t("issue.github.stop")}
+      onClose={props.onClose}
+      onConfirm={() => {
+        void props.edit.edit(
+          Issue.actions.stopTracking({ reason: "USER", at: at() }),
+          { undoable: false },
+        );
+        props.onClose();
+      }}
+    />
   );
 }
 

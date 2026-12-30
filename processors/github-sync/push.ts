@@ -47,8 +47,11 @@ import {
 import { GitHubError } from "./errors.js";
 import { logGitHub } from "./log.js";
 import {
+  ASSIGNEE_MAX,
   githubIssueStateOf,
   loginOfAssignee,
+  lower,
+  sameSet,
   stateOfStatus,
   type GitHubIssueState,
   type SyncBase,
@@ -69,7 +72,6 @@ import {
 export const PUBLISH_ROW = "#publish";
 /** A row that waits for a person: a local change or **Retry** wakes it. */
 const PARKED = new Date("9999-12-31T00:00:00.000Z");
-const ASSIGNEE_MAX = 10;
 const HOUR_MS = 60 * 60_000;
 
 export type SyncedField =
@@ -112,10 +114,6 @@ type Outgoing = {
   assignees?: string[];
   state?: { state: "open" | "closed"; state_reason: string };
 };
-
-const lower = (value: string) => value.toLowerCase();
-const sameSet = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((x) => b.some((y) => lower(x) === lower(y)));
 
 /** 08 "Status to GitHub state": the request a status stands for. */
 export function stateRequest(
@@ -523,17 +521,7 @@ export class PushQueue {
           value: name,
           message: `GitHub didn't accept: label ${name}`,
         });
-    for (const login of outgoing.assignees ?? [])
-      if (
-        !(githubIssue.assignees ?? []).some(
-          (a) => lower(a.login) === lower(login),
-        )
-      )
-        rejected.push({
-          field: "assignees",
-          value: login,
-          message: `GitHub didn't accept: assignee @${login}`,
-        });
+    rejected.push(...droppedAssignees(outgoing.assignees ?? [], githubIssue));
 
     const workspace = context.workspace;
     const pushed: Partial<SyncBase> = {};
@@ -1041,18 +1029,7 @@ export class PushQueue {
     ]);
     await this.remove(row);
     if (sent) {
-      const rejected: Rejected[] = [];
-      for (const login of sent.assignees)
-        if (
-          !(githubIssue.assignees ?? []).some(
-            (a) => lower(a.login) === lower(login),
-          )
-        )
-          rejected.push({
-            field: "assignees",
-            value: login,
-            message: `GitHub didn't accept: assignee @${login}`,
-          });
+      const rejected = droppedAssignees(sent.assignees, githubIssue);
       if (rejected.length)
         await this.put({
           issueId: current.id,
@@ -1196,15 +1173,27 @@ function retryElapsed(attempts: number): number {
 /** A refusal (`403`, `404`, `410`, `422`): no automatic retry. */
 export class PushRefused extends Error {}
 
+function droppedAssignees(
+  sent: string[],
+  githubIssue: GitHubIssueJson,
+): Rejected[] {
+  const kept = (githubIssue.assignees ?? []).map((a) => lower(a.login));
+  return sent
+    .filter((login) => !kept.includes(lower(login)))
+    .map((login) => ({
+      field: "assignees",
+      value: login,
+      message: `GitHub didn't accept: assignee @${login}`,
+    }));
+}
+
 function patchBody(outgoing: Outgoing, body?: string): Record<string, unknown> {
   return {
-    ...(outgoing.title !== undefined ? { title: outgoing.title } : {}),
-    ...(body !== undefined ? { body } : {}),
-    ...(outgoing.labels !== undefined ? { labels: outgoing.labels } : {}),
-    ...(outgoing.assignees !== undefined
-      ? { assignees: outgoing.assignees }
-      : {}),
-    ...(outgoing.state ?? {}),
+    title: outgoing.title,
+    body,
+    labels: outgoing.labels,
+    assignees: outgoing.assignees,
+    ...outgoing.state,
   };
 }
 
@@ -1218,7 +1207,7 @@ function rowOf(row: {
   rejected: string;
   error: string | null;
   attempt_at: Date | string | null;
-  attempts: number | null;
+  attempts: number;
 }): QueueRow {
   return {
     issueId: row.issue_id,
@@ -1230,6 +1219,6 @@ function rowOf(row: {
     rejected: JSON.parse(row.rejected) as Rejected[],
     error: row.error,
     attemptAt: row.attempt_at == null ? null : new Date(row.attempt_at),
-    attempts: Number(row.attempts ?? 0),
+    attempts: row.attempts,
   };
 }

@@ -1,45 +1,24 @@
 // @vitest-environment happy-dom
 // The palette's Issue actions and Recent sections (06 "Command palette").
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { resetAccountSession, throttled } from "../../ui/lib/account.js";
 import { CommandLayer } from "../../ui/shell/command-palette.js";
 import { t } from "../../ui/strings/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { ALICE, row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { reactor, resetReactor } from "./reactor-mock.js";
+import { account, row } from "./fixture.js";
+import { beside, renderView, setupViews } from "./harness.js";
+import { reactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
+setupViews();
 beforeEach(() => {
-  reactor.accounts = [
-    {
-      header: { id: "account-1" },
-      state: { global: { address: ALICE, preferences: "{}" } },
-    },
-  ];
-});
-afterEach(() => {
-  cleanup();
-  resetReactor();
-  resetAccountSession();
+  reactor.accounts = [account()];
 });
 
-const withPalette = (view: React.ReactNode) => (
-  <>
-    {view}
-    <CommandLayer />
-  </>
-);
+const withPalette = beside(<CommandLayer />);
 
 function openPalette() {
   fireEvent.keyDown(window, { key: "k", ctrlKey: true, metaKey: true });

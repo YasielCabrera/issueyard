@@ -8,7 +8,7 @@ import {
 import { cn } from "../../lib/utils.js";
 import { formatRange, t } from "../../strings/index.js";
 import type { CycleRow } from "./api.js";
-import { addDays, dayDiff, percent } from "./model.js";
+import { addDays, daysBetween, percent } from "./model.js";
 import { collides, dragged, type Drag } from "./timeline-math.js";
 
 const PX_PER_DAY = 12;
@@ -55,8 +55,8 @@ export function CycleTimeline(props: {
     (max, r) => (r.endDate > max ? r.endDate : max),
     today,
   );
-  const days = dayDiff(axisStart, last) + 15;
-  const left = (day: string) => dayDiff(axisStart, day) * PX_PER_DAY;
+  const days = daysBetween(axisStart, last) + 15;
+  const left = (day: string) => daysBetween(axisStart, day) * PX_PER_DAY;
   const [preview, setPreview] = useState<{ id: string; dates: Moved }>();
   const scroller = useRef<HTMLDivElement>(null);
   const drag = useRef<{
@@ -239,7 +239,7 @@ function Bar(props: {
   const { row, shown } = props;
   const width = Math.max(
     PX_PER_DAY,
-    (dayDiff(shown.startDate, shown.endDate) + 1) * PX_PER_DAY,
+    (daysBetween(shown.startDate, shown.endDate) + 1) * PX_PER_DAY,
   );
   const range = formatRange(shown.startDate, shown.endDate);
   const counts = `${row.progress.completed} / ${row.progress.total - row.progress.canceled}`;

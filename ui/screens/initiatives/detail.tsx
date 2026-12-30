@@ -6,16 +6,10 @@ import { Ellipsis, FolderKanban, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { InitiativeV1 } from "../../../document-models/index.js";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
+import { copyWithToast } from "../../components/copy-button.js";
 import { PriorityIcon } from "../../components/priority-icon.js";
 import { Button } from "../../components/ui/button.js";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,6 +34,7 @@ import { useIssueWriter } from "../issue/writer.js";
 import { useViewsWorkspace } from "../views/data/use-workspace.js";
 import { canWrite } from "../views/model/workspace.js";
 import { useInitiativeRead, useInitiativesApi } from "./api.js";
+import { PRIORITIES, STATUSES } from "./create-dialog.js";
 import { DatePill } from "./date-pill.js";
 import { InitiativeDescription } from "./description.js";
 import type { InitiativeAction, InitiativeDocument } from "./documents.js";
@@ -55,14 +50,6 @@ import { InitiativeUpdates } from "./updates.js";
 
 const TABS = ["overview", "progress", "issues"] as const;
 type DetailTab = (typeof TABS)[number];
-const STATUSES = [
-  "PROPOSED",
-  "PLANNED",
-  "ACTIVE",
-  "COMPLETED",
-  "CANCELED",
-] as const;
-const PRIORITIES = ["NONE", "URGENT", "HIGH", "MEDIUM", "LOW"] as const;
 
 function useDetailTab(): DetailTab {
   const search = useRouterState({
@@ -255,16 +242,15 @@ function Body(props: {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem
-                onSelect={() => {
-                  void navigator.clipboard
-                    .writeText(
-                      publicLink(
-                        `${paths.workspace(data.slug)}/initiatives/${id}`,
-                        drive,
-                      ),
-                    )
-                    .then(() => toast(t("initiatives.detail.linkCopied")));
-                }}
+                onSelect={() =>
+                  copyWithToast(
+                    publicLink(
+                      `${paths.workspace(data.slug)}/initiatives/${id}`,
+                      drive,
+                    ),
+                    t("initiatives.detail.linkCopied"),
+                  )
+                }
               >
                 {t("initiatives.detail.copyLink")}
               </DropdownMenuItem>
@@ -480,29 +466,15 @@ function Body(props: {
         />
       )}
       {deleting && (
-        <Dialog open onOpenChange={(open) => !open && setDeleting(false)}>
-          <DialogContent className="sm:max-w-[440px]">
-            <DialogHeader>
-              <DialogTitle>{t("initiatives.detail.deleteTitle")}</DialogTitle>
-              <DialogDescription>
-                {t("initiatives.detail.deleteBody", {
-                  count: row?.progress.total ?? 0,
-                })}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button variant="ghost" onClick={() => setDeleting(false)}>
-                {t("initiatives.create.cancel")}
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={() => void deleteInitiative()}
-              >
-                {t("initiatives.detail.deleteConfirm")}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+        <ConfirmDialog
+          title={t("initiatives.detail.deleteTitle")}
+          body={t("initiatives.detail.deleteBody", {
+            count: row?.progress.total ?? 0,
+          })}
+          confirm={t("initiatives.detail.deleteConfirm")}
+          onClose={() => setDeleting(false)}
+          onConfirm={() => void deleteInitiative()}
+        />
       )}
     </div>
   );

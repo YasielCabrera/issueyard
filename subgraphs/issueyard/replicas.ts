@@ -1,4 +1,4 @@
-/** Owner: lane L7a. Replicas on the local Switchboard (02 "Replicas"; 18 `attachReplica`, `detachReplica`). */
+/** Replicas on the local Switchboard (02 "Replicas"; 18 `attachReplica`, `detachReplica`). */
 import {
   deleteReplica,
   listReplicas,
@@ -15,7 +15,7 @@ import {
 } from "./drive-graph.js";
 import { requireSecureUrl, sameOrigin } from "./origins.js";
 import { verifyReplicaOwner, type ReplicaAccess } from "./replica-owner.js";
-import { serialized } from "./serialized.js";
+import { serialized } from "../../processors/shared/index.js";
 import type { AdminContext, WorkspaceState } from "./admin.js";
 import { forbidden, invalid } from "./errors.js";
 import type { SubgraphHost } from "./sharing-types.js";
@@ -340,8 +340,7 @@ export function detachReplica(
     const name = remoteName(args.driveId);
     const control = transport(host);
     control?.pause(name);
-    const localKey = await verifyRemote(ctx, args.driveId, row.ownerUrl);
-    if (localKey === ctx.host.key) return conflict();
+    await verifyRemote(ctx, args.driveId, row.ownerUrl);
     if (!control && remoteOf(host, name)) {
       // A host without pause support may only discard an empty transport.
       if ((await documentsOf(ctx.botRead, { ids: [args.driveId] })).length)

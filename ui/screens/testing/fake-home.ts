@@ -1,13 +1,27 @@
-// Owner: lane L4. The account registry on a home for component tests (18 "Account registry (home)").
+// The account registry on a home for component tests (18 "Account registry (home)").
 import {
   IndexApiError,
   type AccountImport,
   type AccountInfo,
 } from "../../lib/index-api.js";
+import type { AccountMembership } from "../../lib/account.js";
+import { AT } from "./documents.js";
 import type { FakeIndexApi } from "./fake-index-api.js";
 import type { FakeMethod } from "./fake-types.js";
 
-const AT = "2026-12-01T10:00:00.000Z";
+/** The account's membership `n`, on the server `ownerUrl`. */
+export const accountMembership = (
+  n: number,
+  ownerUrl: string,
+): AccountMembership => ({
+  id: `m${n}`,
+  workspaceId: `ws-${n}`,
+  driveId: `drive-${n}`,
+  ownerUrl,
+  slug: `team-${n}`,
+  name: `Team ${n}`,
+  joinedAt: AT,
+});
 
 /**
  * The rules of the home: one account, memberships that are refreshed when

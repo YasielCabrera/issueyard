@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeIndexApi } from "../screens/testing/fake-index-api.js";
+import { accountMembership } from "../screens/testing/fake-home.js";
 import type { AccountMembership } from "./account.js";
 import { changeHome, HomeTooNewError } from "./change-home.js";
 import { chosenHome } from "./home-store.js";
@@ -13,15 +14,8 @@ const GONE = "https://gone.example.com";
 const LOCAL = "http://127.0.0.1:7879";
 const AT = "2026-12-01T10:00:00.000Z";
 
-const registry = (n: number, ownerUrl = OWNER): AccountMembership => ({
-  id: `m${n}`,
-  workspaceId: `ws-${n}`,
-  driveId: `drive-${n}`,
-  ownerUrl,
-  slug: `team-${n}`,
-  name: `Team ${n}`,
-  joinedAt: AT,
-});
+const registry = (n: number, ownerUrl = OWNER) =>
+  accountMembership(n, ownerUrl);
 const answer = (n: number): OwnerMembership => ({
   workspaceId: `ws-${n}`,
   driveId: `drive-${n}`,
@@ -57,8 +51,6 @@ beforeEach(() => {
     memberships: [],
     createdAt: AT,
   };
-  local.moveFake.attachReplica = () => true;
-  local.moveFake.detachReplica = () => true;
 });
 
 const run = (memberships: AccountMembership[], extra = {}) =>

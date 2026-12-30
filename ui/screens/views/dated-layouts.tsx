@@ -148,6 +148,7 @@ export function TimelineScreen(props: {
           rows: undatedRows,
           count,
           hasMore: undated.hasMore,
+          unfolded,
           onUnfold: setUnfolded,
           onMore: () => void undated.loadMore(),
         }}

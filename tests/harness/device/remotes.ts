@@ -5,20 +5,13 @@ import {
   type SubgraphSchemaEntry,
 } from "@powerhousedao/reactor-api";
 import { ph } from "document-model";
-import { GraphQLError } from "graphql";
-import { IssueIndex } from "../../../processors/issue-index/index.ts";
-import { sharing } from "../../../processors/sharing/index.ts";
-import {
-  UpgradeBlockedError,
-  upgradeWorkspaceDocuments,
-} from "../../../subgraphs/issueyard/upgrade-gate.ts";
 
 const required = { required: true } as const;
 
 /**
- * Test-only entries a Switchboard of the harness loads beside the project's
+ * The test-only entry a Switchboard of the harness loads beside the project's
  * subgraph: adding a remote at runtime through `syncManager.add`, as the
- * product's `attachReplica` does, and the owner's internal version gate.
+ * product's `attachReplica` does.
  */
 export class DeviceHarnessSubgraph extends Subgraph {
   static override readonly subgraphName = "device-harness";
@@ -42,38 +35,6 @@ export class DeviceHarnessSubgraph extends Subgraph {
             { type: "gql", parameters: { url: args.graphqlUrl } },
           );
           return true;
-        },
-      }),
-      schema.mutation("harnessUpgradeWorkspaceDocuments", {
-        args: {
-          workspaceId: ph.PHID(required),
-          documentType: ph.String(required),
-          toVersion: ph.Int(required),
-        },
-        type: ph.list(ph.String(required), required),
-        resolve: async ({ args, request, subgraph }) => {
-          subgraph.assertCanCreate(request);
-          try {
-            return await upgradeWorkspaceDocuments(
-              {
-                botRead: subgraph.readClient,
-                write: subgraph.clientsOf(request).write,
-                index: IssueIndex.query("index", subgraph.relationalDb),
-                db: await sharing(),
-              },
-              args.workspaceId,
-              args.documentType,
-              args.toVersion,
-            );
-          } catch (error) {
-            if (!(error instanceof UpgradeBlockedError)) throw error;
-            throw new GraphQLError(error.message, {
-              extensions: {
-                code: "UPGRADE_BLOCKED",
-                devices: error.devices.map((device) => device.label),
-              },
-            });
-          }
         },
       }),
     ];

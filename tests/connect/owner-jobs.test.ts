@@ -1,17 +1,18 @@
 /** @module-tag slow */
 import { allIssues } from "./workspace.js";
-import { generateKeyPairSync } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
-import { chromium, type Page } from "@playwright/test";
+import { chromium } from "@playwright/test";
 import { generateId } from "document-model";
 import { expect, it, vi } from "vitest";
 import { ATTACH, callIndex } from "../api/replica-support.js";
 import { startDesktopStack } from "../desktop/stack.js";
 import { seededDesktop } from "../desktop/seeded-desktop.js";
 import {
+  APP_PRIVATE_KEY,
+  APP_PUBLIC_KEY,
   GitHubDouble,
   installGitHubDouble,
   signedDelivery,
@@ -21,8 +22,20 @@ import { fixtureDelivery } from "../harness/github/webhooks.js";
 import { RenownDouble } from "../harness/renown/index.js";
 import { startTracker, type Tracker } from "../harness/tracker/index.js";
 import { readOperations } from "../harness/two-reactors/index.js";
-import { inviteMember, localTitle, signInToApp } from "./member.js";
-import { installAndOpen, observe, packFixture, serveConnect } from "./site.js";
+import {
+  inviteMember,
+  localGlobal,
+  localTitle,
+  registerMembership,
+  signInToApp,
+} from "./member.js";
+import {
+  installAndOpen,
+  observe,
+  pageText,
+  packFixture,
+  serveConnect,
+} from "./site.js";
 
 const host = process.env.ISSUEYARD_CONNECT_FIXTURE;
 
@@ -47,29 +60,6 @@ async function ageStatus(dataDir: string, id: string) {
   }
 }
 
-async function seenArchive(page: Page, id: string) {
-  return page
-    .evaluate(async (id) => {
-      const ph = (
-        window as unknown as {
-          ph: {
-            reactorClient: {
-              read: {
-                get(id: string): Promise<{
-                  state: { global: { archivedAt: string | null } };
-                }>;
-              };
-            };
-          };
-        }
-      ).ph;
-      return (await ph.reactorClient.read.get(id)).state.global.archivedAt;
-    }, id)
-    .catch(() => null);
-}
-
-const register =
-  "mutation ($input:MembershipInput!) { addMembership(input:$input) { address } }";
 const before = "Repository issue before delivery";
 const after = "Updated while clients were closed";
 
@@ -78,21 +68,16 @@ it.skipIf(!host)(
   async () => {
     const tmp = mkdtempSync(join(tmpdir(), "issueyard-jobs-"));
     const dataDir = mkdtempSync(join(tmp, "server-"));
-    const keys = generateKeyPairSync("rsa", {
-      modulusLength: 2048,
-      publicKeyEncoding: { type: "spki", format: "pem" },
-      privateKeyEncoding: { type: "pkcs8", format: "pem" },
-    });
     const secret = "synthetic-issueyard-delivery";
     const github = new GitHubDouble();
-    github.registerApp("777001", keys.publicKey);
+    github.registerApp("777001", APP_PUBLIC_KEY);
     const repo = github.addRepo({ owner: "acme", name: "api" });
     github.addGitHubIssue(repo, { title: before });
     const installationId = github.addInstallation("acme", [repo]);
     const uninstall = installGitHubDouble(github);
     vi.stubEnv("ISSUEYARD_TOKEN_KEY", Buffer.alloc(32, 5).toString("base64"));
     vi.stubEnv("ISSUEYARD_GITHUB_APP_ID", "777001");
-    vi.stubEnv("ISSUEYARD_GITHUB_PRIVATE_KEY", keys.privateKey);
+    vi.stubEnv("ISSUEYARD_GITHUB_PRIVATE_KEY", APP_PRIVATE_KEY);
     vi.stubEnv("ISSUEYARD_GITHUB_WEBHOOK_SECRET", secret);
     const renown = await RenownDouble.start();
     renown.account("alice");
@@ -130,21 +115,7 @@ it.skipIf(!host)(
         slug: ws.slug,
         ownerUrl: url,
       };
-      async function addToHome(at: string) {
-        expect(
-          (
-            await callIndex(
-              { url: at },
-              bob,
-              "mutation {createAccount {address}}",
-            )
-          ).errors,
-        ).toBeUndefined();
-        expect(
-          (await callIndex({ url: at }, bob, register, { input })).errors,
-        ).toBeUndefined();
-      }
-      await addToHome(url);
+      await registerMembership(url, bob, input);
       await seed.stop();
       live = undefined;
       await ageStatus(dataDir, closed);
@@ -243,7 +214,7 @@ it.skipIf(!host)(
               renown: () => renown,
               owner: () => bob,
             }).claimAndDelegate(stack);
-            await addToHome(stack.switchboardUrl);
+            await registerMembership(stack.switchboardUrl, bob, input);
             expect(
               (
                 await callIndex({ url: stack.switchboardUrl }, bob, ATTACH, {
@@ -276,7 +247,12 @@ it.skipIf(!host)(
             .poll(() => localTitle(page, id), { timeout: 60000 })
             .toBe(after);
           await expect
-            .poll(() => seenArchive(page, closed), { timeout: 60000 })
+            .poll(
+              async () =>
+                (await localGlobal<{ archivedAt: string | null }>(page, closed))
+                  ?.archivedAt,
+              { timeout: 60000 },
+            )
             .toBe(expectedArchive);
           await page
             .getByText(after, { exact: true })
@@ -318,10 +294,7 @@ it.skipIf(!host)(
           console.error(
             "Reopened",
             surface,
-            await page
-              .locator("body")
-              .innerText()
-              .catch(() => ""),
+            await pageText(page),
             log.slice(-6),
           );
           throw e;

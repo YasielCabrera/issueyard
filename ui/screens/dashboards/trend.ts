@@ -119,10 +119,7 @@ export function sharedBurnup(
   const key = JSON.stringify(input);
   const running = pending.get(key);
   if (running) return running;
-  const map = pending;
-  const request = api.burnup(input).finally(() => {
-    if (map.get(key) === request) map.delete(key);
-  });
-  map.set(key, request);
+  const request = api.burnup(input).finally(() => pending.delete(key));
+  pending.set(key, request);
   return request;
 }

@@ -3,8 +3,6 @@ import type { Kysely, Selectable } from "kysely";
 import { sharing, sharingStarted } from "./factory.js";
 import type { DB } from "./schema.js";
 
-export type DevicesDb = Kysely<DB>;
-
 export type DeviceRecord = {
   accountAddress: string;
   deviceKey: string;
@@ -56,7 +54,7 @@ export async function deviceKeysOf(address: string): Promise<string[]> {
 
 /** The keys of the account's devices that aren't signed out. */
 export async function activeKeysOf(
-  db: DevicesDb,
+  db: Kysely<DB>,
   address: string,
 ): Promise<string[]> {
   const rows = await db
@@ -70,7 +68,7 @@ export async function activeKeysOf(
 
 /** Whether an account other than `address` holds the key on a device that isn't signed out. */
 export async function keyHeldByOthers(
-  db: DevicesDb,
+  db: Kysely<DB>,
   address: string,
   deviceKey: string,
 ): Promise<boolean> {
@@ -86,7 +84,7 @@ export async function keyHeldByOthers(
 
 /** Writes the row of a new device, or refreshes the version of a known key. */
 export async function upsertDevice(
-  db: DevicesDb,
+  db: Kysely<DB>,
   device: DeviceRecord,
 ): Promise<void> {
   await db
@@ -110,7 +108,7 @@ export async function upsertDevice(
 
 /** Marks the device revoked; false when the account has no such key. */
 export async function revokeDeviceRow(
-  db: DevicesDb,
+  db: Kysely<DB>,
   accountAddress: string,
   deviceKey: string,
   at: Date,
@@ -134,7 +132,7 @@ export async function revokeDeviceRow(
 
 /** The account's rows, revoked ones included. */
 export async function devicesOf(
-  db: DevicesDb,
+  db: Kysely<DB>,
   accountAddress: string,
 ): Promise<DeviceRecord[]> {
   const rows = await db
@@ -147,7 +145,7 @@ export async function devicesOf(
 }
 
 /** Puts every device revoked before this start in the refused set (D7). */
-export async function loadRefusedDeviceKeys(db: DevicesDb): Promise<void> {
+export async function loadRefusedDeviceKeys(db: Kysely<DB>): Promise<void> {
   const rows = await db
     .selectFrom("devices")
     .select(["account_address", "device_key"])
@@ -159,7 +157,7 @@ export async function loadRefusedDeviceKeys(db: DevicesDb): Promise<void> {
 
 /** Every non-revoked device, for the upgrade gate (15-10). */
 export async function activeDevices(
-  db: DevicesDb,
+  db: Kysely<DB>,
   addresses: readonly string[],
 ): Promise<DeviceRecord[]> {
   if (addresses.length === 0) return [];

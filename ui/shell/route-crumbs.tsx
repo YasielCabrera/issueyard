@@ -1,6 +1,5 @@
-// The breadcrumb forms of the screens that exist at M1 and M2 (12 §4.2). Each
-// route file names one of these in `staticData.breadcrumb`. They read the
-// workspace the shell already holds, so no form makes a request of its own.
+// Breadcrumb sources that route files name in `staticData.breadcrumb` (12 §4.2).
+// They read the workspace the shell already holds, so none makes a request.
 import { useMemo } from "react";
 import {
   Tooltip,

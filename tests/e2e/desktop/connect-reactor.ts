@@ -6,8 +6,6 @@ import type { Page } from "@playwright/test";
 
 import type { Signer } from "../../desktop/switchboard-client.js";
 
-export type { Signer };
-
 /** The `window.ph` fields these helpers use. */
 type PageReactor = {
   renown: { did: string };

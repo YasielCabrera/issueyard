@@ -4,8 +4,8 @@
 // API and automation, so both need the documents to sync both ways.
 import type { Page, Request, Route } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { expect, test } from "./fixture.js";
-import { openNewIssue } from "./product.js";
+import { expect, openDesktopPage, test } from "./fixture.js";
+import { createIssue, newIssue, relateTo } from "./product.js";
 import { seedWorld } from "./world.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "issue-lifecycle" } });
@@ -20,23 +20,10 @@ const PNG = Buffer.from(
   "base64",
 );
 
-/** Creates an issue from the header and returns its key once numbered. */
-async function newIssue(title: string) {
-  // From the project page, where no issue panel covers the header.
+/** Creates an issue from the project page, where no issue panel covers the header. */
+async function addIssue(title: string) {
   await page.goto("/acme/IY");
-  await openNewIssue(page);
-  await submitNewIssue(title);
-  const toast = page.locator("[data-created-toast]").last();
-  const key = toast.locator("[data-issue-key^=IY-]").first();
-  await expect(key).toHaveAttribute("data-issue-key", /^IY-\d+$/);
-  return (await key.getAttribute("data-issue-key"))!;
-}
-
-async function submitNewIssue(title: string) {
-  const dialog = page.getByRole("dialog", { name: t("issue.new.title") });
-  await dialog.getByLabel(t("issue.title"), { exact: true }).fill(title);
-  await dialog.getByLabel(t("issue.title"), { exact: true }).press("Enter");
-  await expect(dialog).toHaveCount(0);
+  return createIssue(page, title);
 }
 
 async function open(key: string) {
@@ -73,12 +60,7 @@ function operationTypes(title: string) {
 // One page for the file: Connect's reactor lives in the browser context's
 // storage, and the workspace in it comes from the Switchboard (./world.ts).
 test.beforeAll(async ({ browser, desktop }) => {
-  const context = await browser.newContext({
-    baseURL: desktop.stack.connectUrl,
-    viewport: { width: 1440, height: 900 },
-    serviceWorkers: "block",
-  });
-  page = await context.newPage();
+  page = await openDesktopPage(browser, desktop);
   await seedWorld(page, desktop, {
     name: "Acme",
     slug: "acme",
@@ -96,7 +78,7 @@ test(
   "a pasted image is attached before its bytes upload, renders, and renders as removed once removed",
   { tag: "@slow" },
   async () => {
-    const key = await newIssue("Screenshot of the bug");
+    const key = await addIssue("Screenshot of the bug");
     await open(key);
     const detail = panel();
 
@@ -197,22 +179,20 @@ test(
   },
 );
 
-// Every clause of 05 criterion 19 but one: no operation links an issue to
-// GitHub before M3 (08), so the test can't show that a linked issue is
-// offered no Delete, and the criterion stays unclaimed until then.
+// ui/screens/issue/delete-offer.test.tsx: a linked issue is offered no Delete.
 // AC 05-19
 test(
   "deleting an issue frees its children, drops relations to it, and leaves its key saying it was deleted",
   { tag: "@slow" },
   async () => {
-    const parent = await newIssue("Retire the old importer");
+    const parent = await addIssue("Retire the old importer");
     await open(parent);
     const detail = panel();
     await detail.getByRole("button", { name: t("issue.add.subIssue") }).click();
     await page
       .getByRole("menuitem", { name: t("issue.subIssues.create") })
       .click();
-    await submitNewIssue("Move the last customers off it");
+    await newIssue(page, "Move the last customers off it");
     const childRow = detail
       .getByRole("region", { name: t("issue.section.subIssues") })
       .locator("[data-issue-row^=IY-]")
@@ -220,25 +200,9 @@ test(
     await expect(childRow).toHaveAttribute("data-issue-row", /^IY-\d+$/);
     const child = (await childRow.getAttribute("data-issue-row"))!;
 
-    const related = await newIssue("Document the new importer");
+    const related = await addIssue("Document the new importer");
     await open(related);
-    await detail.getByRole("button", { name: t("issue.add.relation") }).click();
-    await page.getByRole("menuitem", { name: t("issue.relation.add") }).click();
-    const relationDialog = page.getByRole("dialog", {
-      name: t("issue.relation.add"),
-    });
-    await relationDialog
-      .getByRole("combobox", { name: t("issue.relation.kind") })
-      .click();
-    await page
-      .getByRole("option", { name: t("issue.relation.relates") })
-      .click();
-    await relationDialog
-      .getByRole("button", { name: t("issue.relation.chooseIssue") })
-      .click();
-    await page
-      .getByRole("option", { name: new RegExp(`${parent}\\b`) })
-      .click();
+    await relateTo(page, detail, parent);
     const relations = detail.getByRole("region", {
       name: t("issue.section.relations"),
     });

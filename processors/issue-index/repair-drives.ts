@@ -1,5 +1,4 @@
-import type { IndexDb } from "./projection.js";
-import type { IndexResolver } from "./projection.js";
+import type { IndexDb, IndexResolver } from "./projection.js";
 
 /** Every index table that names the drive of its row. */
 const TABLES = [
@@ -17,7 +16,6 @@ const TABLES = [
   "issue_relations",
   "issue_search_text",
   "issue_links",
-  "issue_watchers",
   "issue_cycles",
   "status_history",
   "activity",

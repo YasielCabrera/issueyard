@@ -22,20 +22,19 @@ import {
 } from "../../components/ui/popover.js";
 import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import type { Priority } from "../../lib/index-api.js";
-import { isClosed, orderedStatuses, shownStatus } from "../../lib/statuses.js";
+import {
+  PRIORITIES,
+  isClosed,
+  orderedStatuses,
+  shownStatus,
+} from "../../lib/statuses.js";
 import { cn } from "../../lib/utils.js";
 import type { ProjectAction, IssueDocument } from "../../lib/workspace.js";
-import { shortAddress } from "../../lib/short-address.js";
 import {
-  isAddressHandle,
   memberLabel,
+  shortAddress,
 } from "../../../document-models/shared/handles.js";
-import {
-  formatDate,
-  formatRelative,
-  t,
-  type MessageKey,
-} from "../../strings/index.js";
+import { formatDate, formatRelative, t } from "../../strings/index.js";
 import { DATE_SHORTCUTS, dateShortcuts, dueState } from "./dates.js";
 import { Picker, issueItems, type PickerItem } from "./picker.js";
 import type { Operation } from "./activity.js";
@@ -44,20 +43,6 @@ import { keyOf, permissions, type IssueScope } from "./scope.js";
 import { keyAtTop, smallestKey } from "./sort-keys.js";
 import { ancestorsOf, parentCandidates } from "./tree.js";
 
-export const PRIORITIES: Priority[] = [
-  "URGENT",
-  "HIGH",
-  "MEDIUM",
-  "LOW",
-  "NONE",
-];
-export const PRIORITY_LABEL: Record<Priority, MessageKey> = {
-  URGENT: "priority.urgent",
-  HIGH: "priority.high",
-  MEDIUM: "priority.medium",
-  LOW: "priority.low",
-  NONE: "priority.none",
-};
 export const ESTIMATES = [0, 0.5, 1, 2, 3, 5, 8, 13, 21];
 export const ASSIGNEE_LIMIT = 10;
 
@@ -88,14 +73,6 @@ export function topKey(scope: IssueScope, statusId: string, exceptId?: string) {
 }
 
 /**
- * The handle `createWorkspace` stores when Renown has no username: the first
- * six hex characters of the address (02, P21's stand-in, not a name).
- */
-export function addressHandle(address: string) {
-  return address.slice(2, 8).toLowerCase();
-}
-
-/**
  * Who an address is in this workspace (04 "Who did what"): the profile's
  * display name, else its handle, else the short address. A handle that is
  * only the address stand-in is not a name.
@@ -108,10 +85,7 @@ export function personName(
   const member = scope.workspace.state.global.members.find(
     (m) => m.address.toLowerCase() === address.toLowerCase(),
   );
-  if (member?.displayName) return member.displayName;
-  if (member?.handle && !isAddressHandle(member.handle, address))
-    return member.handle;
-  return shortAddress(address);
+  return member ? memberLabel({ ...member, address }) : shortAddress(address);
 }
 
 /** A property's trigger: a pill in the panel, a value in a sidebar row. */
@@ -168,11 +142,7 @@ export function Row(props: {
   );
 }
 
-export function StatusControl(props: {
-  scope: IssueScope;
-  edit: Edit;
-  layout: Layout;
-}) {
+export function StatusControl(props: PropertyProps) {
   const { scope, edit, layout } = props;
   const can = permissions(scope);
   const project = scope.project?.state.global;
@@ -185,7 +155,7 @@ export function StatusControl(props: {
     ? orderedStatuses(project.statuses).map((s) => ({
         value: s.id,
         label: s.name,
-        group: t(`status.category.${s.category.toLowerCase()}` as MessageKey),
+        group: t(`status.category.${s.category}`),
         icon: <StatusIcon category={s.category} color={s.color} />,
       }))
     : [];
@@ -247,11 +217,7 @@ export function StatusControl(props: {
   );
 }
 
-export function PriorityControl(props: {
-  scope: IssueScope;
-  edit: Edit;
-  layout: Layout;
-}) {
+export function PriorityControl(props: PropertyProps) {
   const { scope, edit, layout } = props;
   const can = permissions(scope);
   const priority = scope.issue.state.global.priority;
@@ -261,7 +227,7 @@ export function PriorityControl(props: {
         label={t("issue.property.priority")}
         items={PRIORITIES.map((p) => ({
           value: p,
-          label: t(PRIORITY_LABEL[p]),
+          label: t(`priority.${p}`),
           icon: <PriorityIcon priority={p} />,
         }))}
         selected={[priority]}
@@ -275,7 +241,7 @@ export function PriorityControl(props: {
             }),
             {
               toast: t("issue.toast.priority", {
-                priority: t(PRIORITY_LABEL[value as Priority]),
+                priority: t(`priority.${value as Priority}`),
               }),
             },
           );
@@ -288,7 +254,7 @@ export function PriorityControl(props: {
             muted={priority === "NONE"}
           >
             <PriorityIcon priority={priority} />
-            <span>{t(PRIORITY_LABEL[priority])}</span>
+            <span>{t(`priority.${priority}`)}</span>
           </Trigger>
         }
       />
@@ -296,11 +262,7 @@ export function PriorityControl(props: {
   );
 }
 
-export function AssigneesControl(props: {
-  scope: IssueScope;
-  edit: Edit;
-  layout: Layout;
-}) {
+export function AssigneesControl(props: PropertyProps) {
   const { scope, edit, layout } = props;
   const can = permissions(scope);
   const assignees = scope.issue.state.global.assignees;
@@ -378,11 +340,7 @@ export function AssigneesControl(props: {
   );
 }
 
-export function LabelsControl(props: {
-  scope: IssueScope;
-  edit: Edit;
-  layout: Layout;
-}) {
+export function LabelsControl(props: PropertyProps) {
   const { scope, edit, layout } = props;
   const can = permissions(scope);
   const project = scope.project;
@@ -481,11 +439,7 @@ export function LabelsControl(props: {
   );
 }
 
-export function EstimateControl(props: {
-  scope: IssueScope;
-  edit: Edit;
-  layout: Layout;
-}) {
+export function EstimateControl(props: PropertyProps) {
   const { scope, edit, layout } = props;
   const can = permissions(scope);
   const estimate = scope.issue.state.global.estimate;
@@ -551,13 +505,9 @@ export function EstimateControl(props: {
  * due date are refused for the start, and days before the start for the
  * due, so SET_DATES never carries dates out of order.
  */
-export function DateControl(props: {
-  scope: IssueScope;
-  edit: Edit;
-  layout: Layout;
-  field: "startDate" | "dueDate";
-  now?: Date;
-}) {
+export function DateControl(
+  props: PropertyProps & { field: "startDate" | "dueDate"; now?: Date },
+) {
   const { scope, edit, layout, field } = props;
   const can = permissions(scope);
   const [open, setOpen] = useState(false);
@@ -654,11 +604,7 @@ export function DateControl(props: {
   );
 }
 
-export function ParentControl(props: {
-  scope: IssueScope;
-  edit: Edit;
-  layout: Layout;
-}) {
+export function ParentControl(props: PropertyProps) {
   const { scope, edit, layout } = props;
   const can = permissions(scope);
   const parentId = scope.issue.state.global.parentId;

@@ -46,21 +46,6 @@ describe("initial import", () => {
       });
       expected.push(githubIssue.number);
     }
-    expect(
-      repo.issues.filter(
-        (githubIssue) =>
-          githubIssue.state === "closed" &&
-          githubIssue.title.startsWith("Issue"),
-      ),
-    ).toHaveLength(10);
-    expect(
-      repo.issues.filter(
-        (githubIssue) => githubIssue.state === "open" && !githubIssue.pull,
-      ),
-    ).toHaveLength(30);
-    expect(repo.issues.filter((githubIssue) => githubIssue.pull)).toHaveLength(
-      5,
-    );
 
     await world.bind(repo, { importClosedSince: "2026-02-01" });
     await world.settle();

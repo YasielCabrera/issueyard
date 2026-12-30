@@ -1,5 +1,5 @@
 import { useDriveSession, publicLink } from "../../lib/drive-context.js";
-import { draftWarning, useDraft } from "../../embedded/draft.js";
+import { useDraft } from "../../embedded/draft.js";
 import { expiredBrowserSession } from "../../lib/browser-profile.js";
 import { driveText } from "../../strings/drive.js";
 import { Issue } from "document-models/issue";
@@ -67,14 +67,14 @@ import { plansOfIssue } from "../plan/documents.js";
 import { planRef } from "../plan/model.js";
 import { PlansSection, plansUsing } from "../plan/section.js";
 import { AgentsSection } from "./agents-section.js";
+import type { SaveNote } from "./autosaved-description.js";
 import {
   DescriptionEditor,
   type DescriptionHandle,
-  type SaveNote,
 } from "./description-editor.js";
 import { useJournal, type JournalEntry } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
-import { PRIORITY_LABEL, personName } from "./properties.js";
+import { personName } from "./properties.js";
 import {
   AssigneesControl,
   DateControl,
@@ -302,7 +302,7 @@ function IssueDetailBody(props: DetailProps) {
                   ? (shownStatus(scope.project.state.global, state.statusId)
                       ?.name ?? "")
                   : "",
-                priority: t(PRIORITY_LABEL[state.priority]),
+                priority: t(`priority.${state.priority}`),
                 assignees: state.assignees.map((a) =>
                   a.address
                     ? personName(scope, a.address)
@@ -768,25 +768,21 @@ export function IssueKey(props: { issueKey: string; provisional: boolean }) {
 
 function IconButton(props: {
   label: string;
-  disabled?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-7"
-            aria-label={props.label}
-            disabled={props.disabled}
-            onClick={props.onClick}
-          >
-            {props.children}
-          </Button>
-        </span>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-7"
+          aria-label={props.label}
+          onClick={props.onClick}
+        >
+          {props.children}
+        </Button>
       </TooltipTrigger>
       <TooltipContent>{props.label}</TooltipContent>
     </Tooltip>
@@ -839,7 +835,7 @@ function DriveTitle({
       )}
       {unsaved && (
         <p role="alert" className="text-xs text-destructive-text">
-          {draftWarning}
+          {driveText("drive.draft.temporary")}
         </p>
       )}
     </>

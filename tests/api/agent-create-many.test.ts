@@ -9,10 +9,10 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
 import type { TestIdentity } from "../harness/renown/index.js";
-import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import type { DB as GatewayDB } from "../../processors/agent-gateway/schema.js";
 import {
   errorOf,
+  gatewayDb,
+  operationCount,
   pairAgent,
   structured,
   useRenownDouble,
@@ -24,25 +24,6 @@ import {
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-
-type Summary = {
-  id: string;
-  ref: string;
-  title: string;
-  status: { id: string; name: string; category: string };
-  agent?: { label: string };
-  linkCount: number;
-};
-type WriteResult = {
-  issue: Summary;
-  applied: { operation: string; documentId: string }[];
-  failed: {
-    operation: string;
-    documentId: string;
-    code: string;
-    message: string;
-  }[];
-};
 
 let tracker: Tracker;
 let restore: () => void;
@@ -86,7 +67,7 @@ describe("many issues in one call", () => {
   type Many = {
     results: {
       index: number;
-      issue?: Summary & { externalRef?: string };
+      issue?: { id: string; title: string; externalRef?: string };
       existing?: boolean;
       error?: {
         code: string;
@@ -94,35 +75,22 @@ describe("many issues in one call", () => {
         details: Record<string, unknown>;
       };
     }[];
-    applied: { index: number; operation: string; documentId: string }[];
-    failed: { index: number; code: string; message: string }[];
+    applied: { index: number }[];
+    failed: { index: number }[];
   };
   // Each its own write bucket: `limited` spends all of its own.
   let importer: PairedAgent;
   let mixed: PairedAgent;
   let limited: PairedAgent;
-  const gatewayDb = async () => {
-    const { api } = tracker.switchboard.handle as unknown as {
-      api: { relationalDb: IRelationalDb };
-    };
-    return api.relationalDb.createNamespace<GatewayDB>("AgentGateway");
-  };
   const prepared = async () =>
     (
       await (
-        await gatewayDb()
+        await gatewayDb(tracker)
       )
         .selectFrom("prepared_writes")
         .select("prepare_id")
         .execute()
     ).length;
-  const operationCount = async (id: string) =>
-    (
-      await tracker.switchboard.client.read.getOperations(id, {
-        branch: "main",
-        scopes: ["global"],
-      })
-    ).results.length;
 
   beforeAll(async () => {
     await tracker.createProject(alice, workspace, "MN");
@@ -167,7 +135,9 @@ describe("many issues in one call", () => {
     );
 
     const batches = await prepared();
-    const operations = await Promise.all(ids.map(operationCount));
+    const counts = () =>
+      Promise.all(ids.map((id) => operationCount(tracker, id)));
+    const operations = await counts();
     const again = structured<Many>(
       await importer.client.callTool("iy_issue_create_many", { items }),
     );
@@ -176,7 +146,7 @@ describe("many issues in one call", () => {
       again.results.map((entry) => [entry.existing, entry.issue?.id]),
     ).toEqual(ids.map((id) => [true, id]));
     expect(await prepared()).toBe(batches);
-    expect(await Promise.all(ids.map(operationCount))).toEqual(operations);
+    expect(await counts()).toEqual(operations);
   }, 60_000);
 
   // AC 10-55
@@ -363,7 +333,7 @@ describe("many issues in one call", () => {
 
   // AC 10-57
   it("take one write per item, all or none", async () => {
-    const issue = structured<WriteResult>(
+    const issue = structured<{ issue: { id: string } }>(
       await limited.client.callTool("iy_issue_create", {
         title: "Spender",
         project: "MN",

@@ -1,21 +1,9 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { checkConfigKeys } from "./config-keys.ts";
 import { checkErrorCatalog, ERRORS_JSON } from "./error-catalog.ts";
-import { CONVENTIONS_SPEC, makeRepo } from "./fixture.ts";
+import { CONVENTIONS_SPEC, makeRepo as repo } from "./fixture.ts";
 import { checkImportBoundaries } from "./import-boundaries.ts";
 import { checkJsxLiterals } from "./jsx-literals.ts";
-
-let cleanups: (() => void)[] = [];
-afterEach(() => {
-  for (const cleanup of cleanups) cleanup();
-  cleanups = [];
-});
-
-function repo(files: Record<string, string>): string {
-  const made = makeRepo(files);
-  cleanups.push(made.cleanup);
-  return made.root;
-}
 
 describe("JSX literals", () => {
   // AC 17-4
@@ -214,23 +202,18 @@ describe("error catalog", () => {
     ].join("\n"),
   };
   const catalog = (codes: object[]) => ({
-    [ERRORS_JSON]: JSON.stringify(codes),
+    [ERRORS_JSON]: JSON.stringify({ errors: codes }),
   });
   const complete = [
     { code: "TITLE_INVALID" },
     { code: "ALREADY_LINKED" },
     { code: "INVALID_INPUT" },
     { code: "NOT_FOUND" },
-    { code: "STALE_REVISION", mcp: "stale_revision" },
+    { code: "STALE_REVISION", mcp: { code: "stale_revision" } },
   ];
 
-  it("waits for errors.json until M1, then requires it", () => {
-    const root = repo(specs);
-    expect(checkErrorCatalog(root, 0).failures).toEqual([]);
-    expect(checkErrorCatalog(root, 0).notes).toEqual([
-      expect.stringContaining("required from M1"),
-    ]);
-    expect(checkErrorCatalog(root, 1).failures).toEqual([
+  it("requires errors.json", () => {
+    expect(checkErrorCatalog(repo(specs)).failures).toEqual([
       expect.stringContaining("doesn't exist"),
     ]);
   });
@@ -240,10 +223,10 @@ describe("error catalog", () => {
       ...specs,
       ...catalog([
         ...complete.filter((e) => e.code !== "ALREADY_LINKED"),
-        { code: "GONE", mcp: "gone" },
+        { code: "GONE", mcp: { code: "gone" } },
       ]),
     });
-    expect(checkErrorCatalog(root, 1).failures).toEqual([
+    expect(checkErrorCatalog(root).failures).toEqual([
       expect.stringContaining("ALREADY_LINKED is in a spec table and not in"),
       expect.stringContaining(
         "GONE is in the catalog and no spec table names it",

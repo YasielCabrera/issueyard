@@ -2,12 +2,10 @@
 // track. Bars and diamonds drag by whole days; each drop is one SET_DATES.
 import { useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { Button } from "../../components/ui/button.js";
-import { addDays } from "../../../packages/planning/src/index.js";
+import { addDays, daysBetween } from "../../../packages/planning/src/index.js";
 import type { IssueRow } from "../../lib/index-api.js";
-import { cn } from "../../lib/utils.js";
 import { formatDate, formatRange, t } from "../../strings/index.js";
 import {
-  daysBetween,
   dragEdge,
   moveBar,
   paintDates,
@@ -42,6 +40,7 @@ export function TimelineLayout(props: {
     rows: readonly IssueRow[];
     count: number;
     hasMore: boolean;
+    unfolded: boolean;
     onUnfold: (open: boolean) => void;
     onMore: () => void;
   };
@@ -58,8 +57,7 @@ export function TimelineLayout(props: {
 }) {
   const px = PX_PER_DAY[props.scale];
   const dated = props.rows;
-  const undated = props.undated.rows;
-  const [unfolded, setUnfolded] = useState(false);
+  const { rows: undated, unfolded } = props.undated;
   const scroller = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<{ id: string; dates: Dates }>();
   const gesture = useRef<Gesture | null>(null);
@@ -143,7 +141,6 @@ export function TimelineLayout(props: {
     const key = issueKey(row, props.data);
     const common = {
       "data-testid": `timeline-item-${row.id}`,
-      style: { top: index * ROW + 6 },
       onPointerMove: (event: PointerEvent) => move(event, row),
       onPointerUp: () => end(row),
     };
@@ -248,10 +245,7 @@ export function TimelineLayout(props: {
               aria-expanded={unfolded}
               className="w-full px-2 text-start text-xs text-muted-foreground hover:bg-accent"
               style={{ height: ROW }}
-              onClick={() => {
-                setUnfolded(!unfolded);
-                props.undated.onUnfold(!unfolded);
-              }}
+              onClick={() => props.undated.onUnfold(!unfolded)}
             >
               {t("views.timeline.undated", { count: props.undated.count })}
             </button>
@@ -288,7 +282,7 @@ export function TimelineLayout(props: {
           <div
             data-testid="timeline-today"
             aria-label={t("views.timeline.today")}
-            className={cn("absolute inset-y-0 w-px bg-primary")}
+            className="absolute inset-y-0 w-px bg-primary"
             style={{ left: x(props.today) }}
           />
           {dated.map((row, index) => bar(row, index))}

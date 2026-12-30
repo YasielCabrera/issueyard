@@ -25,9 +25,8 @@ export type MatchRow = {
   createdBy: string | null;
   createdByKind: string;
   labels: readonly { id: string; name: string }[];
+  /** Null when the issue's project no longer lists its cycle: the issue then counts as "No cycle" (09). */
   cycleId: string | null;
-  /** False when the issue's project no longer lists `cycleId`; the issue then counts as "No cycle" (09). Defaults to true. */
-  cycleKnown?: boolean;
   /** The issue's cycle `ACTIVE` or `UPCOMING` on Connect's UTC date; null with no cycle or an unknown one. */
   cycleState?: string | null;
   initiativeId: string | null;
@@ -68,9 +67,7 @@ export function dayIn(at: Date | string, timeZone: string): string {
 
 /** `is` over a nullable scalar: any of the values, `null` meaning "no value". */
 const scalarIs = (actual: Value, values: readonly Value[]) =>
-  values.some((value) =>
-    value === null ? actual === null : actual !== null && actual === value,
-  );
+  values.includes(actual);
 
 const setOp = (op: string, match: boolean) =>
   op === "is_not" ? !match : match;
@@ -162,9 +159,7 @@ function conditionMatches(
           v.slice("status:".length) === state,
       );
       const actual = isCycle
-        ? row.cycleKnown === false
-          ? null
-          : row.cycleId
+        ? row.cycleId
         : row.initiativeKnown === false
           ? null
           : row.initiativeId;
@@ -179,12 +174,7 @@ function conditionMatches(
         row.statusName == null
           ? null
           : `${row.statusCategory}:${row.statusName.toLowerCase()}`;
-      return setOp(
-        c.op,
-        values.some((v) =>
-          v === null ? key === null : key !== null && v === key,
-        ),
-      );
+      return setOp(c.op, scalarIs(key, values));
     }
     case "assignee": {
       const addresses = new Set<string>();

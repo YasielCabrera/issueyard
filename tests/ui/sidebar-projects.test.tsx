@@ -7,33 +7,26 @@ import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
 import { SidebarProvider } from "../../ui/components/ui/sidebar.js";
-import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
 import { resetAccountSession } from "../../ui/lib/account.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
 import { WorkspaceViewsProvider } from "../../ui/lib/workspace-shell.js";
-import type { Role, WorkspaceData } from "../../ui/lib/workspace.js";
+import type { Role } from "../../ui/lib/workspace.js";
 import { CreateProjectHost } from "../../ui/screens/project/create-project-host.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import {
   ALICE,
   project,
   workspace,
+  workspaceData,
 } from "../../ui/screens/testing/documents.js";
+import { renderInRouter } from "../../ui/screens/testing/render.js";
 import { WorkspaceNav } from "../../ui/shell/sidebar-workspace.js";
 import { t } from "../../ui/strings/index.js";
 import { reactor, resetReactor } from "../views/reactor-mock.js";
@@ -88,42 +81,24 @@ function setup(
       },
     },
   ];
-  const data: WorkspaceData = {
-    driveId: "drive-1",
-    slug: "acme",
-    workspace: ws,
-    projects: [api, iy, web, ops],
-    issues: [],
-    plans: [],
-    me: ALICE,
-    role: options.role ?? "owner",
-    roleFor: () => options.role ?? "owner",
-    folders: new Map(),
+  const data = {
+    ...workspaceData(ws, options.role),
+    projects: options.empty ? [] : [api, iy, web, ops],
   };
-  if (options.empty) data.projects = [];
-  const page = () => (
+  const { router } = renderInRouter(
     <IndexApiProvider api={new FakeIndexApi()}>
       <WorkspaceProvider data={data}>
         <CreateProjectHost>
           <WorkspaceViewsProvider views={[]}>
-            <TooltipProvider>
-              <SidebarProvider defaultOpen={!options.collapsed}>
-                <WorkspaceNav />
-              </SidebarProvider>
-            </TooltipProvider>
+            <SidebarProvider defaultOpen={!options.collapsed}>
+              <WorkspaceNav />
+            </SidebarProvider>
           </WorkspaceViewsProvider>
         </CreateProjectHost>
       </WorkspaceProvider>
-    </IndexApiProvider>
+    </IndexApiProvider>,
+    "/acme/my",
   );
-  const root = createRootRoute();
-  const router = createRouter({
-    routeTree: root.addChildren([
-      createRoute({ getParentRoute: () => root, path: "$", component: page }),
-    ]),
-    history: createMemoryHistory({ initialEntries: ["/acme/my"] }),
-  });
-  render(<RouterProvider router={router} />);
   return { router, id, iy, byKey };
 }
 
@@ -231,10 +206,6 @@ describe("the sidebar's projects", () => {
 
   // AC 12-23
   it("don't drag in the rail", async () => {
-    Object.defineProperty(window, "innerWidth", {
-      configurable: true,
-      value: 1280,
-    });
     setup({ collapsed: true });
     await waitFor(() => expect(projectRows()).toHaveLength(3));
     dragRow("IY", "WEB");
@@ -320,10 +291,6 @@ describe("the sidebar's projects", () => {
 
   // AC 12-20
   it("hides the action and the empty line in the rail", async () => {
-    Object.defineProperty(window, "innerWidth", {
-      configurable: true,
-      value: 1280,
-    });
     setup({ empty: true, collapsed: true });
     await waitFor(() =>
       expect(

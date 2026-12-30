@@ -4,8 +4,6 @@
 // bootstrap plugin calls `runRequestedRestore` when the runner loads it,
 // before the Switchboard reads the host keypair and before any store opens.
 import {
-  chmodSync,
-  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -22,15 +20,19 @@ import {
   BACKUP_FORMAT,
   BACKUP_ITEMS,
   backupSources,
+  copyItems,
   filesUnder,
-  fileDigest,
+  logFor,
   matchesDigests,
   readStoresVersion,
   SPACE_MARGIN,
   timeStamp,
   writeBackupRecords,
+  writeJson,
 } from "./backup.js";
 import { isLowerVersion } from "./bootstrap.js";
+
+const log = logFor("restore");
 
 /**
  * What a backup must hold to start a desktop, relative to its `.ph`. The
@@ -92,11 +94,7 @@ export const OUTCOME_FILE = "last-restore.json";
  *   | { ok: false, at: string, source: string, code: string, reason: string }} RestoreOutcome
  */
 
-/**
- * @typedef {object} RestoreLogger
- * @property {(message: string) => void} info
- * @property {(message: string) => void} warn
- */
+/** @typedef {import("./backup.js").PluginLogger} PluginLogger */
 
 /** @param {string} file */
 function readJson(file) {
@@ -230,7 +228,7 @@ function isEmptyDirectory(target) {
  * at the next start: forward once the items start moving, backward once a
  * step has failed. Never throws, except when the undo itself fails: the
  * stores must not open on a mix of the two.
- * @param {{ dir: string, now: Date, version: string | null, logger: RestoreLogger, rename?: (from: string, to: string) => void }} input
+ * @param {{ dir: string, now: Date, version: string | null, logger: PluginLogger, rename?: (from: string, to: string) => void }} input
  *   `dir` is `${userData}/.ph/issueyard`. `rename` is `renameSync`; a test
  *   passes its own to stop the restore after any rename.
  * @returns {RestoreOutcome | null}
@@ -257,12 +255,7 @@ export function runRequestedRestore({
   };
   /** @param {RestoreOutcome} outcome */
   const finish = (outcome) => {
-    const temporary = path.join(dir, `${OUTCOME_FILE}.tmp`);
-    writeFileSync(temporary, `${JSON.stringify(outcome, null, 2)}\n`, {
-      mode: 0o600,
-    });
-    chmodSync(temporary, 0o600);
-    renameSync(temporary, path.join(dir, OUTCOME_FILE));
+    writeJson(path.join(dir, OUTCOME_FILE), outcome);
     for (const file of [requestFile, journalFile, `${journalFile}.tmp`])
       rmSync(file, { force: true });
     return outcome;
@@ -296,7 +289,11 @@ export function runRequestedRestore({
     const incoming = freeName(dataDir, `issueyard-restore-${stamp}`);
     const partial = path.join(dataDir, `${incoming}.partial`);
     try {
-      copyBackup(path.join(source, ".ph"), path.join(partial, ".ph"));
+      const from = path.join(source, ".ph");
+      const to = path.join(partial, ".ph");
+      const sources = backupSources(from);
+      mkdirSync(to, { recursive: true, mode: 0o700 });
+      copyItems(from, to, sources, "backup");
       rename(partial, path.join(dataDir, incoming));
       journal = {
         phase: "aside",
@@ -439,54 +436,7 @@ export function runRequestedRestore({
   }
 }
 
-/**
- * Copies the backup's items from `from` into `to`, and checks every file
- * against its source's size.
- * @param {string} from A backup's `.ph`.
- * @param {string} to
- */
-function copyBackup(from, to) {
-  const sources = backupSources(from);
-  mkdirSync(to, { recursive: true, mode: 0o700 });
-  for (const item of sources.items) {
-    const target = path.join(to, item);
-    mkdirSync(path.dirname(target), { recursive: true, mode: 0o700 });
-    cpSync(path.join(from, item), target, {
-      recursive: true,
-      errorOnExist: true,
-      force: false,
-      preserveTimestamps: true,
-    });
-  }
-  const copied = filesUnder(to);
-  for (const [file, size] of sources.files) {
-    if (
-      copied.get(file) !== size ||
-      fileDigest(from, file) !== fileDigest(to, file)
-    )
-      throw new Error(`The copy of ${file} doesn't match the backup.`);
-  }
-}
-
 /** @param {unknown} error */
 function messageOf(error) {
   return error instanceof Error ? error.message : String(error);
-}
-
-/**
- * @param {RestoreLogger} logger
- * @param {"info" | "warn"} level
- * @param {string} event
- * @param {Record<string, unknown>} fields
- */
-function log(logger, level, event, fields) {
-  logger[level](
-    JSON.stringify({
-      ts: new Date().toISOString(),
-      level,
-      component: "restore",
-      event,
-      ...fields,
-    }),
-  );
 }

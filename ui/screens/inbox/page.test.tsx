@@ -1,19 +1,17 @@
 // @vitest-environment happy-dom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectOnlyCopied } from "../testing/failure.js";
 import { errorSentence } from "../../lib/errors.js";
 import { IndexApiError } from "../../lib/index-api.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
-import type { WorkspaceData } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { ALICE, BOB, project, workspace } from "../testing/documents.js";
+import {
+  BOB,
+  project,
+  workspace,
+  workspaceData,
+} from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
 import { InboxApiProvider } from "./api.js";
 import { resetCounts } from "./counts.js";
@@ -32,22 +30,15 @@ vi.mock("../../lib/account.js", async (orig) => ({
 const RAW = "connect ECONNREFUSED 127.0.0.1:5432";
 
 beforeEach(() => resetCounts());
-afterEach(cleanup);
 
-function data(): WorkspaceData {
+function data() {
   return {
-    driveId: "drive",
-    slug: "acme",
-    workspace: workspace({
-      members: [{ address: BOB, handle: "bob", displayName: "Bob" }],
-    }),
+    ...workspaceData(
+      workspace({
+        members: [{ address: BOB, handle: "bob", displayName: "Bob" }],
+      }),
+    ),
     projects: [project({ key: "IY" })],
-    issues: [],
-    plans: [],
-    me: ALICE,
-    role: "owner",
-    roleFor: () => "member",
-    folders: new Map(),
   };
 }
 

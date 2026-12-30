@@ -23,8 +23,6 @@ import {
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { WorkspaceProfile } from "./workspace-profile.js";
 
-afterEach(cleanup);
-
 function profile(
   options: {
     role?: Role;

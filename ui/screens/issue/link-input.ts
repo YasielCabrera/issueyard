@@ -39,15 +39,13 @@ export function parseLink(raw: string): ParsedLink {
       };
     }
     const number = /^(\d+)/.exec(rest)?.[1];
-    if (number) {
-      const kind =
-        what.toLowerCase() === "pull" ? "PULL_REQUEST" : "GITHUB_ISSUE";
-      return {
-        kind,
-        key: `github.com/${owner}/${repo}#${number}`,
-        url: `https://github.com/${owner}/${repo}/${what.toLowerCase()}/${number}`,
-      };
-    }
+    if (number)
+      return shortLink(
+        owner,
+        repo,
+        Number(number),
+        what.toLowerCase() === "pull" ? "PULL_REQUEST" : "GITHUB_ISSUE",
+      );
   }
   let url: URL;
   try {

@@ -50,7 +50,7 @@ import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
 import { OPS, IY, row, workspace, workspaceDataOf } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
+import { allTab, renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
@@ -261,14 +261,7 @@ describe("a cycle belongs to one project", () => {
       index,
       data: planning(true),
       scope: WORKSPACE,
-      fixed: [
-        {
-          id: "all",
-          label: "All",
-          fixedFilters: [],
-          base: { ...fixedBase("board"), layout: "table" as const },
-        },
-      ],
+      fixed: allTab({ ...fixedBase("board"), layout: "table" }),
       path: "/acme/all",
     });
     const rowOf = (title: string) =>
@@ -308,14 +301,7 @@ describe("the cycles a bulk choice offers", () => {
       renderView({
         index,
         data,
-        fixed: [
-          {
-            id: "all",
-            label: "All",
-            fixedFilters: [],
-            base: { ...fixedBase("board"), layout: "table" as const },
-          },
-        ],
+        fixed: allTab({ ...fixedBase("board"), layout: "table" }),
       });
       await screen.findByText("Alpha");
       fireEvent.click(screen.getByTestId("issue-row"), { ctrlKey: true });
@@ -393,28 +379,18 @@ describe("a feature that is off", () => {
     renderView({
       index,
       data: planning(true),
-      fixed: [
-        {
-          id: "all",
-          label: "All",
-          fixedFilters: [],
-          base: {
-            ...base,
-            display: {
-              ...base.display,
-              board: { ...base.display.board, group: "cycle" },
-            },
-          },
+      fixed: allTab({
+        ...base,
+        display: {
+          ...base.display,
+          board: { ...base.display.board, group: "cycle" },
         },
-      ],
+      }),
     });
     await screen.findByText("In sprint");
-    const noCycle = screen
-      .getAllByText(t("views.group.noCycle"))
-      .map((el) => el.closest("[data-testid]"));
-    expect(noCycle.length).toBeGreaterThan(0);
     const column = screen.getByText("Orphan").closest("section, [role=group]");
     expect(column?.textContent).toContain("Loose");
+    expect(column?.textContent).toContain(t("views.group.noCycle"));
   });
 });
 
@@ -441,7 +417,6 @@ describe("an issue's initiative", () => {
         });
         return Promise.resolve();
       },
-      moveNode: () => Promise.resolve(),
     } as unknown as IssueWriter;
     const data = {
       ...workspace,
@@ -560,21 +535,14 @@ describe("an issue's initiative", () => {
       around: (view) => (
         <InitiativesApiProvider api={api}>{view}</InitiativesApiProvider>
       ),
-      fixed: [
-        {
-          id: "all",
-          label: "All",
-          fixedFilters: [],
-          base: {
-            ...base,
-            layout: "table",
-            display: {
-              ...base.display,
-              table: { ...base.display.table, group: "initiative" },
-            },
-          },
+      fixed: allTab({
+        ...base,
+        layout: "table",
+        display: {
+          ...base.display,
+          table: { ...base.display.table, group: "initiative" },
         },
-      ],
+      }),
     });
     const input = await screen.findByLabelText(t("views.table.quickAdd"));
     fireEvent.change(input, { target: { value: "Into the initiative" } });

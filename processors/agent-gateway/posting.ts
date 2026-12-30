@@ -1,10 +1,10 @@
 /**
  * What an agent may send toward GitHub (10 "Limits on agents"): the closed
  * line, the "may post to GitHub" switch and the read-only fields of an
- * `IMPORT` repository. Every write tool asks `postingDenial` before it
- * prepares a batch, so the rules live in this one place. github-sync checks
- * the switch again for operations that never passed the route
- * (08 "Agents and GitHub").
+ * `IMPORT` repository. `iy_issue_update` and `iy_comment_add` ask
+ * `postingDenial` before they prepare a batch, so the rules live in this one
+ * place. github-sync checks the switch again for operations that never passed
+ * the route (08 "Agents and GitHub").
  */
 import type { ToolError } from "./errors.js";
 import { denied, invalid } from "./errors.js";
@@ -32,12 +32,6 @@ export type PostingCheck =
       issue: IssueRecord;
       project: ProjectRecord;
       internal: boolean;
-    }
-  | {
-      tool: "iy_issue_move" | "iy_issue_set_agent" | "iy_issue_link";
-      agent: AgentRecord;
-      issue: IssueRecord;
-      project: ProjectRecord;
     };
 
 /** The issue fields a `TWO_WAY` push sends, besides the state (08 "What pushes"). */
@@ -73,7 +67,6 @@ export function postingDenial(check: PostingCheck): ToolError | undefined {
       'This agent may not post to GitHub, so it can only add internal comments to this issue. Leave out internal: false, or ask a member to turn on "may post to GitHub" in Settings → Agents.',
     );
   }
-  if (check.tool !== "iy_issue_update") return undefined;
   if (check.fields.includes("status")) {
     const current = check.project.statuses.find(
       (status) => status.id === check.issue.state.statusId,

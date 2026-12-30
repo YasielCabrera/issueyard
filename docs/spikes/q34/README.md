@@ -14,7 +14,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q34
 ```
 
-It takes about 20 seconds, prints the report and writes it to [`last-run.json`](last-run.json). Ids and the webhook token are fresh on every run; the status codes are the same.
+It takes about 20 seconds, prints the report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q34/last-run.json). Ids and the webhook token are fresh on every run; the status codes are the same.
 
 ## Setup
 

@@ -16,14 +16,16 @@ import { checkOfflineEngines, reconnect, requireOfflineFiles } from "./site.js";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
-import { chromium, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { expect, it } from "vitest";
 import { startTracker } from "../harness/tracker/index.js";
 import {
   packFixture,
   serveConnect,
   observe,
+  pageText,
   createDrive,
+  inspectRemotes,
   installAndDiscover,
 } from "./site.js";
 
@@ -82,16 +84,11 @@ it.skipIf(!host)(
     const tmp = mkdtempSync(join(tmpdir(), "issueyard-connect-"));
     const archive = packFixture(join(tmp, "npm"));
     const tracker = await startTracker();
-    const owner = await tracker.identity("alice");
+    await tracker.identity("alice");
     tracker.renown.account("alice");
-    const info = await tracker.call<{ serverInfo: { appKey: string } }>(
-      "{serverInfo {appKey}}",
-      {},
-      owner,
-    );
     const home = {
       homeUrl: tracker.switchboard.url,
-      appKey: info.data!.serverInfo.appKey,
+      appKey: tracker.switchboard.identity.appKey,
     };
     const site = await serveConnect({
       site: resolve(host!, ".ph/connect-build/dist"),
@@ -100,12 +97,7 @@ it.skipIf(!host)(
       home,
     });
     const start = (offline = false) =>
-      chromium.launchPersistentContext(join(tmp, "profile"), {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(offline),
-      });
+      site.launch(join(tmp, "profile"), offline);
     let browser = await start();
     let page = await browser.newPage();
     let errors = observe(page);
@@ -274,27 +266,6 @@ it.skipIf(!host)(
       await writePlan(page, "Revised after restart", 4);
       await site.network.setOffline(browser, false);
       await reconnect(page);
-      const inspect = () =>
-        page
-          .evaluate(async () => {
-            const sync = (
-              window as unknown as {
-                ph: {
-                  reactorClientModule: {
-                    reactorModule: {
-                      syncModule: {
-                        syncManager: { inspectRemotes(): Promise<unknown> };
-                      };
-                    };
-                  };
-                };
-              }
-            ).ph.reactorClientModule.reactorModule.syncModule.syncManager;
-            return sync.inspectRemotes();
-          })
-          .catch((error) => String(error));
-      if (process.env.ISSUEYARD_TRACE_SYNC)
-        console.log("reconnect", JSON.stringify(await inspect()));
       await expect
         .poll(
           async () => (await state(offlineId).catch(() => undefined))?.number,
@@ -302,7 +273,10 @@ it.skipIf(!host)(
         )
         .toBe(2)
         .catch(async (error: unknown) => {
-          console.error("sync status", JSON.stringify(await inspect()));
+          console.error(
+            "sync status",
+            JSON.stringify(await inspectRemotes(page).catch(String)),
+          );
           throw error;
         });
       await expect
@@ -400,10 +374,7 @@ it.skipIf(!host)(
       console.error(
         "connect fixture",
         new URL(page.url()).pathname,
-        await page
-          .locator("body")
-          .innerText()
-          .catch(() => ""),
+        await pageText(page),
         site.requests.slice(-25),
         errors.slice(-48),
         await page

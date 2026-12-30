@@ -268,7 +268,7 @@ export function RestrictedProjects({ children }: { children: ReactNode }) {
     };
   }, [workspace, key, registered, visible, slices]);
   return (
-    <WorkspaceProvider data={combined as WorkspaceData}>
+    <WorkspaceProvider data={combined}>
       {id &&
         visible.map((entry) => (
           <Suspense fallback={null} key={key + entry.driveId}>

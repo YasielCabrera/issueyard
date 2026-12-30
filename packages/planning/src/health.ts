@@ -3,6 +3,8 @@
  * the current instant (ISO), so time elapsed is the share of the span that has
  * passed at that moment.
  */
+import { DAY_MS, dayMs } from "./cycles.js";
+
 export type InitiativeHealthInput = {
   status: "PROPOSED" | "PLANNED" | "ACTIVE" | "COMPLETED" | "CANCELED";
   total: number;
@@ -20,14 +22,10 @@ export type InitiativeHealth = {
   elapsed: number | null;
 };
 
-const DAY_MS = 86_400_000;
-
-const dayStart = (day: string) => Date.parse(`${day}T00:00:00.000Z`);
-
 function elapsedShare(input: InitiativeHealthInput, target: string): number {
   const start = input.startDate ?? input.createdAt.slice(0, 10);
-  const from = dayStart(start);
-  const span = dayStart(target) + DAY_MS - from;
+  const from = dayMs(start);
+  const span = dayMs(target) + DAY_MS - from;
   if (span <= 0) return 1;
   return Math.min(1, Math.max(0, (Date.parse(input.now) - from) / span));
 }

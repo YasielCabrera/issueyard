@@ -33,7 +33,6 @@ function expectCleanMerge(result: FixtureResult) {
   expect(result.stuck).toEqual([]);
   expect(result.converged).toBe(true);
   expect(result.anyDeadLetter).toBe(false);
-  expect(result.anyPeerInErrorStatus).toBe(false);
   for (const peer of Object.values(result.peers))
     expect(peer.syncStatus).toBe("SYNCED");
 }

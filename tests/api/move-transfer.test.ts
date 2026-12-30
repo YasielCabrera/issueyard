@@ -190,19 +190,9 @@ async function transfer(maxBytes: number) {
   let chunks = 0;
   let added = 0;
   for await (const chunk of exportAll(WORKSPACE, maxBytes)) {
-    Object.assign(dbs, {
-      gateway: to.gateway,
-      github: to.github,
-      notifier: to.notifier,
-      sharing: to.sharing,
-    });
+    Object.assign(dbs, to);
     added += await importChunk(chunk.table, WORKSPACE, chunk.rows);
-    Object.assign(dbs, {
-      gateway: from.gateway,
-      github: from.github,
-      notifier: from.notifier,
-      sharing: from.sharing,
-    });
+    Object.assign(dbs, from);
     chunks += 1;
   }
   return { chunks, added };
@@ -211,12 +201,7 @@ async function transfer(maxBytes: number) {
 describe("the tables the move copies", () => {
   // AC 02-11
   it("moves every row of the workspace in chunks under the limit, once, and none of another workspace", async () => {
-    Object.assign(dbs, {
-      gateway: from.gateway,
-      github: from.github,
-      notifier: from.notifier,
-      sharing: from.sharing,
-    });
+    Object.assign(dbs, from);
     const limit = 20_000;
     for await (const chunk of exportAll(WORKSPACE, limit))
       expect(Buffer.byteLength(JSON.stringify(chunk.rows))).toBeLessThanOrEqual(

@@ -4,12 +4,14 @@
 // those documents from the list screens' reading of them.
 import { Project } from "document-models/project";
 import { Workspace } from "document-models/workspace";
+import type { PHDocument } from "document-model";
 import type { IssueRow } from "../../ui/lib/index-api.js";
 import {
   roleOf,
   type ProjectDocument,
   type WorkspaceData,
 } from "../../ui/lib/workspace.js";
+import type { LoadedGroup } from "../../ui/screens/views/model/compose.js";
 import type {
   ProjectInfo,
   StatusInfo,
@@ -88,6 +90,46 @@ export const OPS: ProjectInfo = {
 export const ALICE = "0xa11ce00000000000000000000000000000000001";
 export const BOB = "0xb0b0000000000000000000000000000000000002";
 
+/** ALICE's account document, for `reactor.accounts`. */
+export const account = (preferences: object = {}, fields: object = {}) => ({
+  header: { id: "account-1" },
+  state: {
+    global: {
+      address: ALICE,
+      preferences: JSON.stringify(preferences),
+      ...fields,
+    },
+  },
+});
+
+/** A saved view of the project, or of the workspace without one. */
+export function savedView(
+  id: string,
+  name: string,
+  projectId: string | null,
+  position = 1,
+) {
+  return {
+    header: { id },
+    state: {
+      global: {
+        name,
+        icon: null,
+        scope: projectId
+          ? { kind: "PROJECT", projectId }
+          : { kind: "WORKSPACE", projectId: null },
+        private: false,
+        ownerAddress: ALICE,
+        position,
+        layout: "BOARD",
+        filters: JSON.stringify({ version: 1, match: "all", conditions: [] }),
+        display: "{}",
+      },
+    },
+    operations: { global: [] },
+  } as unknown as PHDocument;
+}
+
 export const workspace: ViewsWorkspace = {
   driveId: "drive-1",
   workspaceId: "workspace-1",
@@ -155,7 +197,6 @@ export function workspaceDataOf(views: ViewsWorkspace): WorkspaceData {
     agents: views.agents.map((a) => ({
       id: a.id,
       label: a.label,
-      onBehalfOf: a.onBehalfOf,
       revokedAt: null,
     })),
   });
@@ -170,9 +211,22 @@ export function workspaceDataOf(views: ViewsWorkspace): WorkspaceData {
     me: views.viewer,
     role: views.role,
     roleFor: (address) => roleOf(address, rosters),
-    folders: new Map(),
   };
 }
+
+export const group = (
+  key: string,
+  rows: LoadedGroup["rows"],
+  subKey: string | null = null,
+): LoadedGroup => ({
+  key,
+  subKey,
+  count: rows.length,
+  estimateSum: null,
+  rows: [...rows],
+  endCursor: null,
+  hasMore: false,
+});
 
 let counter = 0;
 export function row(overrides: Partial<IssueRow> = {}): IssueRow {

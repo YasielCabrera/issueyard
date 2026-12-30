@@ -2,7 +2,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "@playwright/test";
 import { expect, it } from "vitest";
 import { startTracker } from "../harness/tracker/index.js";
 import { ISSUEYARD_ICON } from "../../document-models/shared/drive-icon.js";
@@ -43,15 +42,7 @@ it.skipIf(!host)(
         appKey: tracker.switchboard.identity.appKey,
       },
     });
-    const browser = await chromium.launchPersistentContext(
-      join(tmp, "profile"),
-      {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(),
-      },
-    );
+    const browser = await site.launch(join(tmp, "profile"));
     const page = await browser.newPage();
     const logs = observe(page);
     page.setDefaultTimeout(15000);

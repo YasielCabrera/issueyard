@@ -1,22 +1,23 @@
 // The burn-up chart of cycles, initiatives and dashboards (11 "Widget
 // catalog", 12 §3.8): one inline SVG whose marks are the design system's
 // series, each told apart by weight, dash and fill, never by hue.
+import { addDays, daysBetween } from "../../../packages/planning/src/index.js";
 import { formatDate, t } from "../../strings/index.js";
-import { useDashboardsApi, type BurnupResult } from "./api.js";
+import {
+  useDashboardsApi,
+  type BurnupResult,
+  type BurnupSource,
+  type Measure,
+} from "./api.js";
 import { StateView } from "./state-view.js";
 import { useWidgetData } from "./use-widget-data.js";
 import { viewerToday, viewerTimeZone } from "./today.js";
 
-/** The burn-up chart of cycles, initiatives and dashboards (11 "Widget catalog", 12 §3.8). */
 export type BurnupChartProps = {
   workspaceId: string;
   projectId?: string;
-  source: {
-    kind: "CYCLE" | "ACTIVE_CYCLE" | "INITIATIVE" | "ALL";
-    cycleId?: string;
-    initiativeId?: string;
-  };
-  measure: "COUNT" | "POINTS";
+  source: BurnupSource;
+  measure: Measure;
   days?: number;
   forecastWeeks?: number;
   forecast?: "LINE" | "RANGE";
@@ -24,18 +25,9 @@ export type BurnupChartProps = {
   signal?: number;
 };
 
-const DAY_MS = 86_400_000;
 const WIDTH = 600;
 const HEIGHT = 280;
 const MARGIN = { left: 36, right: 12, top: 12, bottom: 24 };
-
-const dayNumber = (day: string) => Math.floor(Date.parse(day) / DAY_MS);
-const addDays = (day: string, count: number) =>
-  new Date((dayNumber(day) + count) * DAY_MS).toISOString().slice(0, 10);
-
-/** Days from `from` to `to`, negative when `to` is earlier. */
-export const daysBetween = (from: string, to: string) =>
-  dayNumber(to) - dayNumber(from);
 
 export function BurnupChart(props: BurnupChartProps) {
   const api = useDashboardsApi();

@@ -7,7 +7,20 @@
  * set; every request lands in `log`. It is a `fetch`, so the client under
  * test needs no network, and CI never reaches github.com.
  */
-import { createHash, createHmac, createVerify } from "node:crypto";
+import {
+  createHash,
+  createHmac,
+  createVerify,
+  generateKeyPairSync,
+} from "node:crypto";
+
+/** The team's app key pair: the client signs with the private half, the double checks the public half. */
+export const { privateKey: APP_PRIVATE_KEY, publicKey: APP_PUBLIC_KEY } =
+  generateKeyPairSync("rsa", {
+    modulusLength: 2048,
+    publicKeyEncoding: { type: "spki", format: "pem" },
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+  });
 
 export type Clock = () => number;
 
@@ -31,7 +44,6 @@ export type GitHubIssueState = {
   updated_at: string;
   closed_at: string | null;
   milestone: { title: string } | null;
-  locked: boolean;
   pull?: PullState;
   /** 410 after a delete; a `301` to its new home after a transfer. */
   gone?: "deleted" | { owner: string; name: string; number: number };
@@ -60,14 +72,10 @@ export type RepoState = {
   owner: string;
   name: string;
   private: boolean;
-  has_issues: boolean;
   default_branch: string;
   issues: GitHubIssueState[];
   comments: CommentState[];
   labels: Label[];
-  /** Logins that can read the repository; empty means every known user. */
-  readers: string[];
-  archived: boolean;
 };
 
 export type LoggedRequest = {
@@ -145,9 +153,6 @@ type DeviceCode = {
   deviceCode: string;
   userCode: string;
   approvedAs?: GitHubUser;
-  denied?: boolean;
-  slowDown?: boolean;
-  polls: number;
 };
 
 const API_HOST = "api.github.com";
@@ -226,24 +231,17 @@ export class GitHubDouble {
       owner: input.owner,
       name: input.name,
       private: input.private ?? true,
-      has_issues: input.has_issues ?? true,
       default_branch: input.default_branch ?? "main",
       issues: [],
       comments: [],
       labels: input.labels ?? [],
-      readers: input.readers ?? [],
-      archived: input.archived ?? false,
     };
     this.repos.push(repo);
     return repo;
   }
 
   repo(owner: string, name: string): RepoState {
-    const found = this.repos.find(
-      (repo) =>
-        repo.owner.toLowerCase() === owner.toLowerCase() &&
-        repo.name.toLowerCase() === name.toLowerCase(),
-    );
+    const found = this.findRepo(owner, name);
     if (!found) throw new Error(`No repository ${owner}/${name}`);
     return found;
   }
@@ -277,7 +275,6 @@ export class GitHubDouble {
         input.closed_at ??
         (input.state === "closed" ? (input.updated_at ?? at) : null),
       milestone: input.milestone ?? null,
-      locked: false,
       ...(input.pull ? { pull: input.pull } : {}),
     };
     repo.issues.push(githubIssue);
@@ -423,14 +420,6 @@ export class GitHubDouble {
     code.approvedAs = this.userNamed(login);
   }
 
-  denyDevice(userCode: string): void {
-    this.devices.find((item) => item.userCode === userCode)!.denied = true;
-  }
-
-  slowDownDevice(userCode: string): void {
-    this.devices.find((item) => item.userCode === userCode)!.slowDown = true;
-  }
-
   // ---- What the test reads back ----
 
   /** Requests to the REST API, optionally of one method or path pattern. */
@@ -559,11 +548,7 @@ export class GitHubDouble {
   ): Response {
     const payload = body === undefined ? "" : JSON.stringify(body);
     const etag = `W/"${createHash("sha1").update(payload).digest("hex")}"`;
-    if (
-      status === 200 &&
-      request["if-none-match"] &&
-      request["if-none-match"] === etag
-    )
+    if (status === 200 && request["if-none-match"] === etag)
       return new Response(null, {
         status: 304,
         headers: { etag, ...this.rateHeaders() },
@@ -640,7 +625,6 @@ export class GitHubDouble {
       const code: DeviceCode = {
         deviceCode: `dc_${this.id()}`,
         userCode: `WDJB-${String(this.id()).slice(-4)}`,
-        polls: 0,
       };
       this.devices.push(code);
       return {
@@ -668,12 +652,6 @@ export class GitHubDouble {
       (item) => item.deviceCode === input.device_code,
     );
     if (!code) return { error: "expired_token" };
-    code.polls += 1;
-    if (code.slowDown) {
-      code.slowDown = false;
-      return { error: "slow_down", interval: 10 };
-    }
-    if (code.denied) return { error: "access_denied" };
     if (!code.approvedAs) return { error: "authorization_pending" };
     this.devices.splice(this.devices.indexOf(code), 1);
     return this.issuePair(code.approvedAs);
@@ -766,13 +744,7 @@ export class GitHubDouble {
     }
     if (method === "GET" && path === "/search/issues") {
       const target = /repo:([^/\s]+)\/(\S+)/.exec(query.q ?? "");
-      const repo = target
-        ? this.repos.find(
-            (item) =>
-              item.owner.toLowerCase() === target[1].toLowerCase() &&
-              item.name.toLowerCase() === target[2].toLowerCase(),
-          )
-        : undefined;
+      const repo = target && this.findRepo(target[1], target[2]);
       const open = (repo?.issues ?? []).filter(
         (githubIssue) =>
           !githubIssue.gone &&
@@ -783,11 +755,7 @@ export class GitHubDouble {
     }
     const repoMatch = /^\/repos\/([^/]+)\/([^/]+)(\/.*)?$/.exec(path);
     if (!repoMatch) return notFound();
-    const repo = this.repos.find(
-      (item) =>
-        item.owner.toLowerCase() === repoMatch[1].toLowerCase() &&
-        item.name.toLowerCase() === repoMatch[2].toLowerCase(),
-    );
+    const repo = this.findRepo(repoMatch[1], repoMatch[2]);
     if (!repo || !this.reads(repo, login)) return notFound();
     return this.repoRoute(repo, method, repoMatch[3] ?? "", query, body, user);
   }
@@ -822,11 +790,6 @@ export class GitHubDouble {
       return { status: 201, body: labelJson(label) };
     }
     if (rest === "/issues" && method === "GET") {
-      if (!repo.has_issues)
-        return {
-          status: 410,
-          body: { message: "Issues are disabled for this repo" },
-        };
       return this.page(
         this.listGitHubIssues(repo, query, false).map((githubIssue) =>
           this.githubIssueJson(repo, githubIssue),
@@ -904,8 +867,6 @@ export class GitHubDouble {
           base + rest,
         );
       if (method === "POST") {
-        if (githubIssue.locked)
-          return { status: 403, body: { message: "Issue is locked" } };
         const made = this.addComment(repo, number, {
           body: String(input.body),
           user: user.login,
@@ -932,11 +893,6 @@ export class GitHubDouble {
         };
       if (method === "GET") return ok(this.githubIssueJson(repo, githubIssue));
       if (method === "PATCH") {
-        if (repo.archived)
-          return {
-            status: 403,
-            body: { message: "Repository was archived so is read-only." },
-          };
         this.editGitHubIssue(repo, githubIssue.number, {
           ...(typeof input.title === "string" ? { title: input.title } : {}),
           ...(input.body !== undefined ? { body: input.body as string } : {}),
@@ -1010,7 +966,7 @@ export class GitHubDouble {
       user: githubIssue.user,
       labels: githubIssue.labels.map(labelJson),
       state: githubIssue.state,
-      locked: githubIssue.locked,
+      locked: false,
       assignee: githubIssue.assignees[0] ?? null,
       assignees: githubIssue.assignees,
       milestone: githubIssue.milestone,
@@ -1093,10 +1049,17 @@ export class GitHubDouble {
     return { login, id: idOfLogin(login) };
   }
 
+  private findRepo(owner: string, name: string): RepoState | undefined {
+    return this.repos.find(
+      (repo) =>
+        repo.owner.toLowerCase() === owner.toLowerCase() &&
+        repo.name.toLowerCase() === name.toLowerCase(),
+    );
+  }
+
   private reads(repo: RepoState, login: string): boolean {
     const installation = this.installationOf(login);
-    if (installation) return installation.repoIds.includes(repo.id);
-    return repo.readers.length === 0 || repo.readers.includes(login);
+    return !installation || installation.repoIds.includes(repo.id);
   }
 
   private installationOf(login: string) {
@@ -1249,8 +1212,8 @@ function repoJson(repo: RepoState) {
     full_name: `${repo.owner}/${repo.name}`,
     owner: { login: repo.owner },
     private: repo.private,
-    has_issues: repo.has_issues,
-    archived: repo.archived,
+    has_issues: true,
+    archived: false,
     default_branch: repo.default_branch,
     html_url: `https://github.com/${repo.owner}/${repo.name}`,
   };

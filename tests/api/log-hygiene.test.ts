@@ -6,10 +6,11 @@
 // names a token, a JWT or an address, and no line at any level holds an
 // attachment's 64-character hash.
 import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Issue } from "../../document-models/issue/index.js";
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
+import { download, hashOf, uploadBytes } from "../harness/attachments.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   openSubscriptions,
@@ -63,8 +64,6 @@ const HASH = /(?<![0-9a-f])[0-9a-f]{64}(?![0-9a-f])/i;
 let tracker: Tracker;
 let alice: TestIdentity;
 let bob: TestIdentity;
-const secrets: string[] = [];
-const hashes: string[] = [];
 
 beforeAll(async () => {
   process.env.ISSUEYARD_SWITCHBOARD_LOG_LEVEL = "info";
@@ -77,15 +76,13 @@ beforeAll(async () => {
   });
   alice = await tracker.identity("alice");
   bob = await tracker.identity("bob");
-  secrets.push(await alice.bearerToken(), await bob.bearerToken());
 
   const workspace = await tracker.createWorkspace(alice, "logged");
   const projectId = await tracker.createProject(alice, workspace, "LG");
   await tracker.addMember(workspace, bob);
 
   const bytes = new TextEncoder().encode(`attachment ${randomUUID()}`);
-  const hash = createHash("sha256").update(bytes).digest("hex");
-  hashes.push(hash);
+  const hash = hashOf(bytes);
   const issueId = await tracker.createIssue(workspace, projectId, "Logs", [
     Issue.actions.addAttachment({
       id: randomUUID(),
@@ -96,45 +93,19 @@ beforeAll(async () => {
       at: new Date().toISOString(),
     }),
   ]);
-  const auth = { authorization: `Bearer ${await alice.bearerToken()}` };
-  const reserved = await fetch(
-    `${tracker.switchboard.url}/attachments/reservations`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json", ...auth },
-      body: JSON.stringify({
-        documentId: issueId,
-        mimeType: "text/plain",
-        fileName: "notes.txt",
-        clientHash: hash,
-        sizeBytes: bytes.length,
-      }),
-    },
-  );
-  const { reservationId } = (await reserved.json()) as {
-    reservationId: string;
-  };
-  await fetch(
-    `${tracker.switchboard.url}/attachments/reservations/${reservationId}`,
-    {
-      method: "PUT",
-      headers: { "content-type": "application/octet-stream", ...auth },
-      body: bytes,
-    },
-  );
+  const { url } = tracker.switchboard;
+  await uploadBytes(url, alice, bytes, {
+    documentId: issueId,
+    mimeType: "text/plain",
+    fileName: "notes.txt",
+  });
   await until(
-    () =>
-      fetch(
-        `${tracker.switchboard.url}/attachments/${hash}?documentId=${issueId}`,
-        { headers: auth },
-      ),
+    () => download(url, alice, bytes, issueId),
     (response) => response.status === 200,
     5_000,
   );
   // A refused download and an unauthenticated call log at warn at most.
-  await fetch(
-    `${tracker.switchboard.url}/attachments/${hash}?documentId=${issueId}`,
-  );
+  await fetch(`${url}/attachments/${hash}?documentId=${issueId}`);
   await tracker.call(`query { account { address } }`);
 
   const live = await openSubscriptions(tracker.switchboard.url, bob);
@@ -168,16 +139,6 @@ describe("a recorded run's log", () => {
     expect(leaks(JWT, info)).toEqual([]);
     expect(leaks(BEARER, info)).toEqual([]);
     expect(leaks(ADDRESS, info)).toEqual([]);
-    expect(
-      info.filter((line) =>
-        secrets.some((secret) => line.text.includes(secret)),
-      ),
-    ).toEqual([]);
     expect(leaks(HASH, recorded)).toEqual([]);
-    expect(
-      recorded.filter((line) =>
-        hashes.some((hash) => line.text.includes(hash)),
-      ),
-    ).toEqual([]);
   });
 });

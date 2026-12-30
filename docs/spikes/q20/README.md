@@ -14,7 +14,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q20
 ```
 
-It takes about three minutes and runs the four parts in turn, prints the report and writes it to [`last-run.json`](last-run.json). Part (d) uses ports 27879 (Switchboard) and 22879 (Vetra Studio) and is skipped with `not run: port … is in use` when either is taken. Every process the spike starts is stopped before it exits.
+It takes about three minutes and runs the four parts in turn, prints the report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q20/last-run.json). Part (d) uses ports 27879 (Switchboard) and 22879 (Vetra Studio) and is skipped with `not run: port … is in use` when either is taken. Every process the spike starts is stopped before it exits.
 
 ## Two grant layers
 

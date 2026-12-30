@@ -46,7 +46,7 @@ This is not the reference runner of [16](../../specs/16-testing-and-verification
 
 ## Observed
 
-From [`last-run.json`](last-run.json) (the final run) and its `earlierRuns` (two earlier runs at 500 and 1,000 of the same script, kept for the spread). Times are min to max over the runs, with the median.
+From [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q24/last-run.json) (the final run) and its `earlierRuns` (two earlier runs at 500 and 1,000 of the same script, kept for the spread). Times are min to max over the runs, with the median.
 
 ### Creating one more document
 

@@ -30,7 +30,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
-import type { IssueRow } from "../../lib/index-api.js";
+import type { IssueRow, RelationRow } from "../../lib/index-api.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
@@ -58,7 +58,6 @@ import {
 import { IssueMenuItems } from "./issue-menu.js";
 import { Hits } from "./search/hits.js";
 import { NestToggle } from "./tree/nested.js";
-import type { RelationRow } from "../../lib/index-api.js";
 import { CHILDREN_SHOWN, relationFrom } from "./tree/use-tree.js";
 import { useView } from "./view-context.js";
 
@@ -96,15 +95,10 @@ const WIDTH: Partial<Record<Property, number>> = {
 };
 
 type Item =
-  | { kind: "header"; group: LoadedGroup; id: string }
-  | { kind: "row"; row: IssueRow; group: LoadedGroup }
-  | { kind: "child"; row: IssueRow; group: LoadedGroup }
-  | {
-      kind: "relation";
-      relation: RelationRow;
-      of: IssueRow;
-      group: LoadedGroup;
-    }
+  | { kind: "header"; group: LoadedGroup }
+  | { kind: "row"; row: IssueRow }
+  | { kind: "child"; row: IssueRow }
+  | { kind: "relation"; relation: RelationRow; of: IssueRow }
   | { kind: "more"; group: LoadedGroup }
   | { kind: "add"; group: LoadedGroup };
 
@@ -114,8 +108,7 @@ export function Table() {
   const parent = useRef<HTMLDivElement>(null);
   const flat = display.group === "none";
   const properties = display.properties;
-  const widthOf = (p: Property | "title") =>
-    display.columnWidths[p] ?? (p === "title" ? undefined : (WIDTH[p] ?? 120));
+  const widthOf = (p: Property) => display.columnWidths[p] ?? WIDTH[p] ?? 120;
   const template = [
     "36px",
     display.columnWidths.title
@@ -141,18 +134,18 @@ export function Table() {
             view.myIssues,
           ),
         );
-      if (!flat) list.push({ kind: "header", group, id });
+      if (!flat) list.push({ kind: "header", group });
       if (collapsed) continue;
       for (const row of group.rows) {
-        list.push({ kind: "row", row, group });
+        list.push({ kind: "row", row });
         for (const relation of view.tree.relationsOf(row.id))
-          list.push({ kind: "relation", relation, of: row, group });
+          list.push({ kind: "relation", relation, of: row });
         if (view.tree.nested && row.childCount > 0 && view.tree.isOpen(row.id))
           for (const child of (view.tree.childrenOf(row.id) ?? []).slice(
             0,
             CHILDREN_SHOWN,
           ))
-            list.push({ kind: "child", row: child, group });
+            list.push({ kind: "child", row: child });
       }
       if (group.hasMore && group.rows.length < group.count)
         list.push({ kind: "more", group });
@@ -229,7 +222,7 @@ export function Table() {
       </div>
       {stickyGroup && (
         <div className="sticky top-8 z-10 h-0">
-          <GroupHeader group={stickyGroup} template={template} />
+          <GroupHeader group={stickyGroup} />
         </div>
       )}
       <div
@@ -244,9 +237,7 @@ export function Table() {
               className="absolute inset-x-0"
               style={{ transform: `translateY(${v.start}px)`, height: v.size }}
             >
-              {item.kind === "header" && (
-                <GroupHeader group={item.group} template={template} />
-              )}
+              {item.kind === "header" && <GroupHeader group={item.group} />}
               {item.kind === "row" && (
                 <Row row={item.row} template={template} />
               )}
@@ -368,7 +359,7 @@ function HeaderCell(props: {
   );
 }
 
-function GroupHeader(props: { group: LoadedGroup; template: string }) {
+function GroupHeader(props: { group: LoadedGroup }) {
   const view = useView();
   const display = view.display.table;
   const { group } = props;

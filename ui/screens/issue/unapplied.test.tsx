@@ -2,7 +2,7 @@
 import { act, cleanup, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Issue } from "document-models/issue";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { errorSentence } from "../../lib/errors.js";
 import { t } from "../../strings/index.js";
 import { pinClock } from "../testing/clock.js";
@@ -10,16 +10,8 @@ import { ALICE, BOB, project, issue, workspace } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
 import { journal } from "./journal.js";
 
-function paragraphText(
-  el: Element | null,
-  test: (text: string | null) => boolean,
-) {
-  return el?.tagName === "P" && test(el.textContent);
-}
-
 pinClock();
 beforeEach(() => journal.reset());
-afterEach(cleanup);
 
 const AT = "2026-12-01T10:00:00.000Z";
 
@@ -68,10 +60,10 @@ describe("changes that didn't apply", () => {
     });
     await userEvent.click(pill);
     expect(
-      await screen.findByText((_, el) =>
-        paragraphText(el, (text) =>
-          (text ?? "").includes(errorSentence("STALE_REVISION")),
-        ),
+      await screen.findByText(
+        (_, el) =>
+          el?.tagName === "P" &&
+          el.textContent.includes(errorSentence("STALE_REVISION")),
       ),
     ).toBeTruthy();
     await userEvent.click(

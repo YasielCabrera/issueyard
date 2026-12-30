@@ -8,7 +8,6 @@ import {
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium, type Page } from "@playwright/test";
 import { expect, it } from "vitest";
 import { startTracker } from "../harness/tracker/index.js";
 import {
@@ -47,27 +46,17 @@ it.skipIf(!host)(
       expect(result.errors).toEqual([]);
     };
     await grant();
-    const info = await tracker.call<{ serverInfo: { appKey: string } }>(
-      "{serverInfo{appKey}}",
-      {},
-      bob,
-    );
     const site = await serveConnect({
       site: resolve(host!, ".ph/connect-build/dist"),
       archive: packFixture(join(tmp, "npm")),
       renown: tracker.renown.url,
       home: {
         homeUrl: tracker.switchboard.url,
-        appKey: info.data!.serverInfo.appKey,
+        appKey: tracker.switchboard.identity.appKey,
       },
     });
     const launch = (offline = false) =>
-      chromium.launchPersistentContext(join(tmp, "browser"), {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(offline),
-      });
+      site.launch(join(tmp, "browser"), offline);
     let browser = await launch();
     let page = await browser.newPage();
     const logs = [observe(page)];

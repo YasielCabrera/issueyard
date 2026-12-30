@@ -7,8 +7,6 @@ import { ALICE, BOB, project, issue, workspace } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
 import { watchAction } from "./watching.js";
 
-afterEach(cleanup);
-
 const members = [
   { address: ALICE, handle: "alice", displayName: "Alice" },
   { address: BOB, handle: "bob", displayName: "Bob" },

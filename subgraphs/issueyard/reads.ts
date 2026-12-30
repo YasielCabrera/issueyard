@@ -18,7 +18,6 @@ import {
   readableDocumentsSubquery,
   type ReadableFilter,
 } from "@powerhousedao/reactor-api";
-import { createHash } from "node:crypto";
 import {
   sql,
   type Expression,
@@ -27,11 +26,13 @@ import {
   type SqlBool,
 } from "kysely";
 import { tsQuery, type DB } from "../../processors/issue-index/index.js";
-import { consumeSearch } from "../../processors/agent-gateway/index.js";
+import {
+  consumeIssueIds,
+  consumeSearch,
+} from "../../processors/agent-gateway/index.js";
 import { serverToday } from "../../processors/shared/index.js";
+import { argsHash, decodeCursor, encodeCursor } from "./cursor.js";
 import { fail, invalid, limit, notFound } from "./errors.js";
-
-export { tsQuery };
 
 export type IndexReader = Pick<Kysely<DB>, "selectFrom">;
 
@@ -41,8 +42,6 @@ export type Scope = {
   viewer: string;
   drives: { driveId: string; filter: ReadableFilter }[];
 };
-
-type IssuesEB = ExpressionBuilder<DB, "issues">;
 
 /** Resolves the caller's scope in a workspace, or NOT_FOUND when they can't read it. */
 export async function scopeOf(
@@ -102,6 +101,21 @@ export function readable(scope: Scope, table: string, idColumn: string) {
     ),
     sql` or `,
   )})`;
+}
+
+/** NOT_FOUND unless the issue exists and the caller can read it. */
+export async function requireReadableIssue(
+  db: IndexReader,
+  scope: Scope,
+  issueId: string,
+) {
+  const issue = await db
+    .selectFrom("issues")
+    .select("id")
+    .where("id", "=", issueId)
+    .where(readable(scope, "issues", "id"))
+    .executeTakeFirst();
+  if (!issue) notFound("issue");
 }
 
 // ---- Rows ----
@@ -256,7 +270,7 @@ type RawRow = Awaited<
   ReturnType<ReturnType<typeof rowQuery>["execute"]>
 >[number];
 
-const json = <T>(value: unknown, empty: T): T =>
+export const json = <T>(value: unknown, empty: T): T =>
   value == null
     ? empty
     : ((typeof value === "string" ? JSON.parse(value) : value) as T);
@@ -349,7 +363,6 @@ async function withParents(db: IndexReader, scope: Scope, rows: IssueRow[]) {
         id,
         [...path]
           .map((p) => known.get(p)!)
-          .filter(Boolean)
           .map(({ id: pid, key, title }) => ({ id: pid, key, title })),
       );
       if (parent.parent && !path.includes(parent.parent))
@@ -642,14 +655,6 @@ function base(db: IndexReader, scope: Scope, prepared: Prepared) {
   return q;
 }
 
-type Cursor = { h: string; k: unknown[] };
-
-const argsHash = (value: unknown) =>
-  createHash("sha256")
-    .update(JSON.stringify(value))
-    .digest("base64url")
-    .slice(0, 16);
-
 function sortTuple(prepared: Prepared) {
   const { value, empty } = orderingValue(prepared.query.ordering.field);
   return [
@@ -716,17 +721,10 @@ export async function listIssues(
   if (args.subGroupKey)
     q = q.where(sql<SqlBool>`${prepared.subGroup.key} = ${args.subGroupKey}`);
   if (args.after) {
-    let cursor: Cursor;
-    try {
-      cursor = JSON.parse(
-        Buffer.from(args.after, "base64url").toString(),
-      ) as Cursor;
-    } catch {
-      return invalid("after", "The cursor isn't valid.");
-    }
-    if (cursor.h !== hash || cursor.k.length !== tuple.length)
+    const k = decodeCursor(args.after, hash).k as unknown[];
+    if (k.length !== tuple.length)
       invalid("after", "The cursor comes from other arguments.");
-    q = q.where(after(tuple, cursor.k));
+    q = q.where(after(tuple, k));
   }
   let ordered = q.select(
     tuple.map((part, index) => sql`${part.expr}`.as(`sort_${index}`)),
@@ -744,12 +742,9 @@ export async function listIssues(
   return {
     rows,
     endCursor: last
-      ? Buffer.from(
-          JSON.stringify({
-            h: hash,
-            k: tuple.map((_, index) => last[`sort_${index}`]),
-          }),
-        ).toString("base64url")
+      ? encodeCursor(hash, {
+          k: tuple.map((_, index) => last[`sort_${index}`]),
+        })
       : null,
     hasMore: raw.length > args.first,
   };
@@ -916,38 +911,21 @@ export async function issueGroups(
     const group = entries[index];
     group.firstPage = {
       rows: row.ids.map((id) => byId.get(id)!),
-      endCursor: Buffer.from(
-        JSON.stringify({
-          h: argsHash({
-            query,
-            groupKey: group.key,
-            subGroupKey: group.subKey,
-          }),
-          k: tuple.map((_, index) => row[`sort_${index}`]),
-        }),
-      ).toString("base64url"),
+      endCursor: encodeCursor(
+        argsHash({ query, groupKey: group.key, subGroupKey: group.subKey }),
+        { k: tuple.map((_, index) => row[`sort_${index}`]) },
+      ),
       hasMore: group.count > firstPerGroup,
     };
   });
   return entries;
 }
 
-const calls = new Map<string, number[]>();
-
-/** A per-caller rate limit of 14 §9: `max` calls in a sliding window. */
-export function rateLimit(
-  key: string,
-  max: number,
-  windowMs: number,
-  now = Date.now(),
-) {
-  const recent = (calls.get(key) ?? []).filter((at) => now - at < windowMs);
-  if (recent.length >= max)
+function requireSlot(slot: ReturnType<typeof consumeSearch>) {
+  if (!slot.ok)
     fail("RATE_LIMITED", "Too many calls; try again shortly.", {
-      retryAfter: Math.ceil((windowMs - (now - recent[0])) / 1000),
+      retryAfter: slot.retryAfter,
     });
-  recent.push(now);
-  calls.set(key, recent);
 }
 
 export async function listIssueIds(
@@ -957,7 +935,7 @@ export async function listIssueIds(
   max: number,
 ): Promise<string[]> {
   limit("limit", max, 5000);
-  rateLimit(`listIssueIds:${scope.viewer}`, 10, 60_000);
+  requireSlot(consumeIssueIds(scope.viewer));
   const page = await listIssues(db, scope, query, { first: 500 });
   const ids = page.rows.map((row) => row.id);
   let cursor = page.endCursor;
@@ -1133,11 +1111,7 @@ export async function searchIssues(
   limit("text", args.text.length, 200);
   limit("first", args.first, 50);
   // One bucket with `iy_search` and `iy_issue_list` with `query` (14 §9).
-  const searchSlot = consumeSearch(scope.viewer, 1);
-  if (!searchSlot.ok)
-    fail("RATE_LIMITED", "Too many calls; try again shortly.", {
-      retryAfter: searchSlot.retryAfter,
-    });
+  requireSlot(consumeSearch(scope.viewer));
   if (mode === "degraded") return degradedSearch(db, scope, args);
   const ts = tsQuery(args.text);
   if (!ts) return [];

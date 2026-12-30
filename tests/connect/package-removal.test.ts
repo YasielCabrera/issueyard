@@ -17,6 +17,7 @@ import {
   installAndOpen,
   installArchive,
   observe,
+  pageText,
   packFixture,
   requireOfflineFiles,
   serveConnect,
@@ -61,13 +62,7 @@ it.skipIf(!host)(
       ...common,
       site: resolve(".ph/connect-build/dist"),
     });
-    const open = (profile: string) =>
-      chromium.launchPersistentContext(join(tmp, profile), {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(false),
-      });
+    const open = (profile: string) => site.launch(join(tmp, profile));
     let browser = await open("connect");
     let page = await browser.newPage();
     const logs = [observe(page)];
@@ -162,10 +157,7 @@ it.skipIf(!host)(
     } catch (e) {
       console.error(
         "package removal",
-        await page
-          .locator("body")
-          .innerText()
-          .catch(() => ""),
+        await pageText(page),
         logs.map((log) => log.slice(-6)),
       );
       throw e;

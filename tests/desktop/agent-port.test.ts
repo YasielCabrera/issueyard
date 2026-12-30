@@ -8,7 +8,7 @@ import {
   CLIENT_VERSION_HEADER,
 } from "../../packages/agent-client/src/version.js";
 import { mkdtempSync, rmSync } from "node:fs";
-import { connect, createServer, type Server, type Socket } from "node:net";
+import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,64 +16,25 @@ import {
   agentCrypto,
   AgentClient,
   claimPairing,
-  fingerprint,
+  fingerprintOf,
   loadConnections,
   pollPairing,
   saveConnection,
   type Connection,
 } from "../../packages/agent-client/src/index.ts";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
+import { seededDesktop } from "./seeded-desktop.ts";
 import {
   buildDesktopStack,
+  connectPort,
   freshDataDir,
   StackStartError,
   startDesktopStack,
-  type DesktopStack,
+  switchboardPort,
 } from "./stack.ts";
-import { hostKeyRoute } from "./switchboard-client.ts";
+import { graphql, reachable } from "./switchboard-client.ts";
 
-const switchboardPort = Number(
-  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
-);
-const connectPort = Number(process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879);
 const START = 180_000;
-
-/** Whether a TCP connection to `127.0.0.1:port` succeeds. */
-function reachable(port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = connect({ host: "127.0.0.1", port, timeout: 2000 });
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("error", () => resolve(false));
-    socket.once("timeout", () => {
-      socket.destroy();
-      resolve(false);
-    });
-  });
-}
-
-async function graphql<T>(
-  stack: DesktopStack,
-  token: string,
-  query: string,
-  variables = {},
-) {
-  const response = await fetch(`${stack.switchboardUrl}/graphql/issueyard`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${token}`,
-      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const body = (await response.json()) as { data?: T; errors?: unknown[] };
-  if (!body.data || body.errors?.length)
-    throw new Error(JSON.stringify(body.errors));
-  return body.data;
-}
 
 describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
   "a paired bridge on the desktop",
@@ -82,6 +43,10 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
     let owner: TestIdentity;
     const dataDir = freshDataDir("agent-port");
     const configDir = mkdtempSync(path.join(tmpdir(), "iy-agent-port-"));
+    const { claimAndDelegate } = seededDesktop({
+      renown: () => renown,
+      owner: () => owner,
+    });
 
     beforeAll(async () => {
       buildDesktopStack();
@@ -104,7 +69,6 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
           switchboardPort,
           connectPort,
           dataDir,
-          keepDataDir: true,
           renownUrl: renown.url,
         };
         let stack = await startDesktopStack(ports);
@@ -112,35 +76,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
         let keys;
         try {
           const token = await owner.bearerToken();
-          const claimed = await fetch(
-            `${stack.switchboardUrl}/api/issueyard/bootstrap/claim`,
-            {
-              method: "POST",
-              headers: {
-                authorization: `Bearer ${token}`,
-                origin: stack.connectUrl,
-              },
-            },
-          );
-          expect(claimed.status).toBe(200);
-          const started = await hostKeyRoute(
-            stack.switchboardUrl,
-            token,
-            "start",
-            stack.connectUrl,
-          );
-          await renown.approveConsole(
-            started.body.approveUrl ?? "",
-            owner.name,
-          );
-          for (let i = 0; i < 60; i++) {
-            if (
-              (await hostKeyRoute(stack.switchboardUrl, token, "status")).body
-                .state === "delegated"
-            )
-              break;
-            await new Promise((resolve) => setTimeout(resolve, 500));
-          }
+          await claimAndDelegate(stack);
           await graphql(stack, token, "mutation { createAccount { address } }");
           const { createWorkspace } = await graphql<{
             createWorkspace: { workspaceId: string };
@@ -200,7 +136,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
             {
               input: {
                 pairingId,
-                fingerprint: fingerprint(generated.crypto.did),
+                fingerprint: fingerprintOf(generated.crypto.did),
                 grants: [
                   {
                     workspaceId: createWorkspace.workspaceId,
@@ -242,7 +178,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
             (error: unknown) => error,
           );
           expect(failed).toBeInstanceOf(StackStartError);
-          expect(await reachable(switchboardPort + 1)).toBe(false);
+          expect(await reachable("127.0.0.1", switchboardPort + 1)).toBe(false);
         } finally {
           for (const socket of held) socket.destroy();
           await new Promise((resolve) => squatter.close(resolve));

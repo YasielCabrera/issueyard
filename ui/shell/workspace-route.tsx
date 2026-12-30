@@ -40,7 +40,6 @@ export function WorkspaceRouteBody(props: {
   const { data } = props;
   useEffect(() => {
     if (attach?.status === "pending") return;
-    if (isFailed(data) && attach?.status === "error") return;
     if (isAttaching(data) || (isFailed(data) && attach?.status !== "error"))
       void router.invalidate();
   }, [attach, data, router]);

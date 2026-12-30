@@ -3,21 +3,14 @@ import { userKey } from "../../lib/browser-profile.js";
 // and the app badge read, kept in local storage so a workspace whose
 // Switchboard can't be reached still contributes its last count (11 "Badges").
 import { useSyncExternalStore } from "react";
+import { readJson, writeStored } from "../../lib/storage.js";
 import type { InboxTotals } from "./api.js";
 
 const KEY = "issueyard.inbox.counts";
 
 type Known = Record<string, InboxTotals>;
 
-function load(): Known {
-  try {
-    return JSON.parse(localStorage.getItem(userKey(KEY)) ?? "{}") as Known;
-  } catch {
-    return {};
-  }
-}
-
-let known: Known = load();
+let known = (readJson(userKey(KEY)) as Known | undefined) ?? {};
 const listeners = new Set<() => void>();
 
 export function recordCount(workspaceId: string, totals: InboxTotals): void {
@@ -28,11 +21,7 @@ export function recordCount(workspaceId: string, totals: InboxTotals): void {
   )
     return;
   known = { ...known, [workspaceId]: totals };
-  try {
-    localStorage.setItem(userKey(KEY), JSON.stringify(known));
-  } catch {
-    // The count stays in memory.
-  }
+  writeStored(userKey(KEY), JSON.stringify(known));
   for (const listener of listeners) listener();
 }
 
@@ -41,11 +30,7 @@ export const knownCounts = () => known;
 /** Forgets every count; for tests and sign-out. */
 export function resetCounts(): void {
   known = {};
-  try {
-    localStorage.removeItem(userKey(KEY));
-  } catch {
-    // Nothing to remove.
-  }
+  writeStored(userKey(KEY), undefined);
   for (const listener of listeners) listener();
 }
 

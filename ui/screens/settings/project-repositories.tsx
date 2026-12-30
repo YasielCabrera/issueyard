@@ -6,6 +6,7 @@ import { useDispatch } from "../../lib/reactor.js";
 import { Project } from "document-models/project";
 import { LoaderCircle, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { Failure } from "../../components/failure.js";
 import { GitHubMark } from "../../components/github-mark.js";
 import { Button } from "../../components/ui/button.js";
@@ -86,7 +87,6 @@ export function ProjectRepositories(props: {
   api: GitHubApi | undefined;
   /** Opens the workspace's GitHub settings, where a connection is renewed. */
   onReconnect?: () => void;
-  now?: Date;
 }) {
   const { api, project, workspace } = props;
   const p = project.state.global;
@@ -112,14 +112,16 @@ export function ProjectRepositories(props: {
     run(Project.actions.updateRepository({ id, ...patch, at: at() }));
   const connections = workspace.state.global.githubConnections;
   const intake = p.statuses.filter((status) => INTAKE.has(status.category));
-  const now = props.now ?? new Date();
-  const changeMode = async (id: string, from: SyncMode, to: SyncMode) => {
+  const now = new Date();
+  const ask = (api: GitHubApi, id: string, pending?: boolean) =>
+    void api
+      .differences(id)
+      .catch(() => ({ differing: 0 }))
+      .then(({ differing }) => setSwitching({ id, differing, pending }));
+  const changeMode = (id: string, from: SyncMode, to: SyncMode) => {
     if (to !== "TWO_WAY" || from === "TWO_WAY" || !api)
       return update(id, { syncMode: to });
-    const { differing } = await api
-      .differences(id)
-      .catch(() => ({ differing: 0 }));
-    setSwitching({ id, differing });
+    ask(api, id);
   };
   return (
     <SettingsPage
@@ -241,18 +243,7 @@ export function ProjectRepositories(props: {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() =>
-                            void api
-                              .differences(repository.id)
-                              .catch(() => ({ differing: 0 }))
-                              .then(({ differing }) =>
-                                setSwitching({
-                                  id: repository.id,
-                                  differing,
-                                  pending: true,
-                                }),
-                              )
-                          }
+                          onClick={() => ask(api, repository.id, true)}
                         >
                           {t("github.modeSwitch.answer")}
                         </Button>
@@ -272,7 +263,7 @@ export function ProjectRepositories(props: {
                       value={repository.syncMode}
                       disabled={!canEdit}
                       onValueChange={(value) =>
-                        void changeMode(
+                        changeMode(
                           repository.id,
                           repository.syncMode,
                           value as SyncMode,
@@ -378,33 +369,17 @@ export function ProjectRepositories(props: {
           }}
         />
       )}
-      <Dialog
+      <ConfirmDialog
         open={!!removing}
-        onOpenChange={(open) => !open && setRemoving(undefined)}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("github.remove.title")}</DialogTitle>
-            <DialogDescription>{t("github.remove.body")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setRemoving(undefined)}>
-              {t("github.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                run(
-                  Project.actions.removeRepository({ id: removing!, at: at() }),
-                );
-                setRemoving(undefined);
-              }}
-            >
-              {t("github.repository.remove")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title={t("github.remove.title")}
+        body={t("github.remove.body")}
+        confirm={t("github.repository.remove")}
+        onClose={() => setRemoving(undefined)}
+        onConfirm={() => {
+          run(Project.actions.removeRepository({ id: removing!, at: at() }));
+          setRemoving(undefined);
+        }}
+      />
       <Dialog
         open={!!switching}
         onOpenChange={(open) => !open && setSwitching(undefined)}

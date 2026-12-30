@@ -1,7 +1,7 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
-import { sql } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
+import { columnsByTable } from "../../tests/harness/columns.js";
 import { TABLES, up } from "./migrations.js";
 
 let db: IRelationalDb | undefined;
@@ -57,17 +57,7 @@ describe("sharing tables", () => {
     await up(store);
     await up(store);
 
-    const { rows } = await sql<{ table_name: string; column_name: string }>`
-      select table_name, column_name from information_schema.columns
-      where table_schema not in ('pg_catalog', 'information_schema')`.execute(
-      store,
-    );
-    const created = new Map<string, string[]>();
-    for (const row of rows)
-      created.set(row.table_name, [
-        ...(created.get(row.table_name) ?? []),
-        row.column_name,
-      ]);
+    const created = await columnsByTable(store);
 
     expect([...created.keys()].sort()).toEqual([...TABLES].sort());
     for (const table of TABLES)

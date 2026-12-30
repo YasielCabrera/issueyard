@@ -1,8 +1,8 @@
 # Spikes
 
-Each open question Qn in [13](../specs/13-open-questions.md#powerhouse-behavior-to-verify) was settled by a spike, run as [16 "Spikes"](../specs/16-testing-and-verification.md#spikes) describes. Each folder here holds the spike's README, with the question, the setup and the result, and the output of its last run.
+Each open question Qn in [13](../specs/13-open-questions.md#powerhouse-behavior-to-verify) was settled by a spike, run as [16 "Spikes"](../specs/16-testing-and-verification.md#spikes) describes. Each folder here holds the spike's README, with the question, the setup and the result.
 
-The scripts were removed from the repository on 2026-12-09. They are in commit [`04c0048`](https://github.com/YasielCabrera/issueyard/tree/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes), and each README's run commands work from a checkout of that commit. The throwaway model they ran on is now [`tests/harness/spike-model/`](../../tests/harness/spike-model/).
+The scripts and the output of their last runs were removed from the repository. They are in commit [`04c0048`](https://github.com/YasielCabrera/issueyard/tree/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes), and each README's run commands work from a checkout of that commit. The throwaway model they ran on is now [`tests/harness/spike-model/`](../../tests/harness/spike-model/).
 
 [Open parts](open-parts.md) lists the parts that haven't run in full, and the [wallet checklist](wallet-checklist.md) lists the steps that need a person and the real Renown.
 
@@ -26,8 +26,10 @@ On every Powerhouse upgrade, the tests below run with the slow tests included (1
 | [Q18](q18/README.md) | Reducers read the verified signer; processors get `resultingState` | [`created-by.test.ts`](../../tests/sync/created-by.test.ts), [`agent-tools.test.ts`](../../tests/api/agent-tools.test.ts) |
 | [Q19](q19/README.md) | A processor factory's outer function runs once per process; the hosted image serves `/graphql` | [`multi-drive-processors.test.ts`](../../tests/api/multi-drive-processors.test.ts) (slow), [`images.test.ts`](../../tests/topology/images.test.ts) (slow, topology) |
 | [Q20](q20/README.md) | The bot's writes pass the in-document grants | Every tracker test that creates a workspace, [`stack.test.ts`](../../tests/desktop/stack.test.ts) (desktop); `ph login` by hand |
+| [Q22](q22/README.md) | One browser Connect keeps drives of several owners apart | [`owner-selection.test.ts`](../../tests/connect/owner-selection.test.ts) (`pnpm verify:connect`) |
 | [Q23](q23/README.md) | The desktop starts offline after one online sign-in | [`offline-start.e2e.ts`](../../tests/e2e/desktop/offline-start.e2e.ts) (slow), [`offline-bot-write.e2e.ts`](../../tests/e2e/desktop/offline-bot-write.e2e.ts) (slow), [`offline-first-run.e2e.ts`](../../tests/e2e/desktop/offline-first-run.e2e.ts); the real Renown by hand |
 | [Q24](q24/README.md) | Workspace drives are `powerhouse/reactor-drive` | Every tracker test that creates a workspace. The size ceiling has no test yet |
+| [Q25](q25/README.md) | A browser copies a 10,000-issue workspace within the first-list and storage budgets | [`scale.test.ts`](../../tests/connect/scale.test.ts), by hand with a size |
 | [Q26](q26/README.md), [S1](s1-replica-plugin/README.md) | A replica's reactor comes from the host plugin; signatures survive the replica | [`replica-plugin.test.ts`](../../tests/api/replica-plugin.test.ts) (slow), [`device-sync.test.ts`](../../tests/api/device-sync.test.ts) (slow), [`replica.test.ts`](../../tests/topology/replica.test.ts) (slow, topology); the real Renown by hand |
 | [Q27](q27/README.md) | Bot dispatches stay on the owner | [`replica.test.ts`](../../tests/topology/replica.test.ts) (slow, topology) |
 | [Q28](q28/README.md) | No host setting restricts origins, so routes check `Origin`; the CSP the desktop serves | [`origin.test.ts`](../../tests/api/origin.test.ts), [`bootstrap-claim.test.ts`](../../subgraphs/issueyard/bootstrap-claim.test.ts), [`build-output.test.ts`](../../tests/desktop/build-output.test.ts) (slow, desktop) |
@@ -40,5 +42,3 @@ On every Powerhouse upgrade, the tests below run with the slow tests included (1
 | [Q36](q36/README.md) | A refused device key stops at its next request, sync included | [`devices.test.ts`](../../tests/api/devices.test.ts), [`device-sync.test.ts`](../../tests/api/device-sync.test.ts) (slow) |
 | [Q37](q37/README.md) | Offline writes made after a credential expired are accepted after a new sign-in | [`credential-renewal.test.ts`](../../tests/sync/credential-renewal.test.ts) (slow); what the real Renown answers by hand |
 | [Q38](q38/README.md) | Drives protected before they exist; `/graphql/r` writes refused; roles on enforcing peers; a removed member's edit refused (the app's issues miss this until the 13 gap "Documents don't inherit their drive's protection" closes; the test pins the denied record) | [`protect-drives.test.js`](../../tests/access/protect-drives.test.js), [`reactor-writes.test.js`](../../tests/access/reactor-writes.test.js), [`created-by.test.ts`](../../tests/sync/created-by.test.ts), [`offline-revocation.test.ts`](../../tests/sync/offline-revocation.test.ts) (slow), [`restricted-project.test.ts`](../../tests/api/restricted-project.test.ts) (slow), [`move.test.ts`](../../tests/topology/move.test.ts) (topology; `it.fails` until the move works) |
-
-Q22 and Q25 never ran, and nothing relies on them.

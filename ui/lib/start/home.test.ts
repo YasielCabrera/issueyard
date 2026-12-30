@@ -16,8 +16,6 @@ beforeEach(() => {
   localStorage.clear();
   fakes = new Map([OLD, NEW, LOCAL].map((o) => [o, new FakeIndexApi()]));
   local = fakes.get(LOCAL)!;
-  local.moveFake.attachReplica = () => true;
-  local.moveFake.detachReplica = () => true;
   fakes.get(OLD)!.homeFake.homeUrl = OLD;
   fakes.get(NEW)!.homeFake.homeUrl = NEW;
 });

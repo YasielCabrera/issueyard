@@ -44,7 +44,6 @@ export function Identicon(props: {
   seed: string;
   size?: number;
   className?: string;
-  title?: string;
 }) {
   const seed = props.seed.toLowerCase();
   const art = useMemo(() => blockies(seed), [seed]);
@@ -52,9 +51,7 @@ export function Identicon(props: {
   return (
     <svg
       data-identicon={seed}
-      role={props.title ? "img" : undefined}
-      aria-hidden={props.title ? undefined : true}
-      aria-label={props.title}
+      aria-hidden
       viewBox={`0 0 ${GRID} ${GRID}`}
       width={size}
       height={size}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { grammarOf, highlight, loadLanguage } from "./highlight.js";
+import { grammarOf, highlight, onGrammarLoaded } from "./highlight.js";
 
 const CODE = [
   "deleteItem: global({",
@@ -20,7 +20,10 @@ describe("highlight", () => {
   });
 
   it("colors every character of the code once its grammar loads", async () => {
-    await loadLanguage("ts");
+    await new Promise<void>((done) => {
+      onGrammarLoaded(done);
+      highlight(CODE, "ts");
+    });
     const lines = highlight(CODE, "ts");
     expect(lines?.map((line) => line.map((t) => t.content).join(""))).toEqual(
       CODE.split("\n"),

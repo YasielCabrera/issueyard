@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // An initiative's Issues tab (09 "Initiative detail"): New issue opens with
 // the initiative and its first linked project.
-import { cleanup, configure, waitFor } from "@testing-library/react";
+import { configure, waitFor } from "@testing-library/react";
 import { InitiativesApiProvider } from "../../ui/screens/initiatives/api.js";
 import { InitiativeIssues } from "../../ui/screens/initiatives/issues-tab.js";
 import {
@@ -11,22 +11,15 @@ import {
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { viewPrefill } from "../../ui/screens/issue/prefill-source.js";
 import { OPS, IY } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { resetReactor } from "./reactor-mock.js";
+import { renderView, setupViews } from "./harness.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => {
-  stubLayout();
-  // The first render of a view is slow on a busy machine.
-  configure({ asyncUtilTimeout: 10_000 });
-});
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
+// The first render of a view is slow on a busy machine.
+configure({ asyncUtilTimeout: 10_000 });
 
 describe("the Issues tab of an initiative", () => {
   // AC 09-13

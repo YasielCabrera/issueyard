@@ -5,7 +5,7 @@ import { ShortValue } from "../../components/short-value.js";
 import { Button } from "../../components/ui/button.js";
 import { Tabs, TabsList, TabsTrigger } from "../../components/ui/tabs.js";
 import type { Priority } from "../../lib/index-api.js";
-import { shownStatus } from "../../lib/statuses.js";
+import { PRIORITIES, shownStatus } from "../../lib/statuses.js";
 import {
   around,
   formatDate,
@@ -30,7 +30,7 @@ import { planTimelineEntries } from "../plan/timeline.js";
 import { linkText } from "./link-input.js";
 import { useJournal, matchFailures } from "./journal.js";
 import type { MarkdownContext } from "./markdown.js";
-import { PRIORITY_LABEL, personName } from "./properties.js";
+import { personName } from "./properties.js";
 import type { useIssueEdit } from "./scope.js";
 import { keyOf, type IssueScope } from "./scope.js";
 
@@ -74,7 +74,9 @@ export function namesFor(scope: IssueScope, now: Date): Names {
     project: (id) =>
       scope.projects.find((p) => p.header.id === id)?.state.global.key ?? id,
     priority: (value) =>
-      value in PRIORITY_LABEL ? t(PRIORITY_LABEL[value as Priority]) : value,
+      PRIORITIES.includes(value as Priority)
+        ? t(`priority.${value as Priority}`)
+        : value,
     date: (value) => formatDate(value, now),
     isBot: (signer) =>
       !!signer.appKey &&
@@ -112,7 +114,7 @@ export function actorLabel(scope: IssueScope, signer: Entry["signer"]) {
 /**
  * What an entry says after its actor, such as "finished working on this ·
  * 0f3c91ab: Fixed the redirect": an agent entry adds its short session id
- * and its note, as packages/activity's `agentLine` writes them.
+ * and its note.
  */
 export function entryText(entry: Entry): string {
   const text = t(

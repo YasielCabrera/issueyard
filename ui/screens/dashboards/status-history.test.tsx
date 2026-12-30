@@ -17,8 +17,6 @@ vi.mock("@powerhousedao/reactor-browser", async (original) =>
   ),
 );
 
-afterEach(cleanup);
-
 const stretch = (
   statusId: string,
   category: string,

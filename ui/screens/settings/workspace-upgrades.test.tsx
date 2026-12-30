@@ -1,11 +1,5 @@
 // @vitest-environment happy-dom
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Workspace } from "document-models/workspace";
 import { afterEach, describe, expect, it } from "vitest";
@@ -25,8 +19,6 @@ import {
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { WorkspaceGeneral } from "./workspace-general.js";
 
-afterEach(cleanup);
-
 const HOST = "yard.example.com";
 const PHONE = {
   switchboardKey: "did:key:phone",
@@ -36,7 +28,6 @@ const PHONE = {
 };
 const ISSUES: PendingUpgrade = {
   documentType: "issueyard/issue",
-  toVersion: 2,
   release: "1.0.12",
   documents: 3,
   failed: 0,

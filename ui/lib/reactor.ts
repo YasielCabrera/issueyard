@@ -10,14 +10,8 @@ import {
   getFullReactorClient as getFullReactorClientCore,
   useDispatch as useDispatchCore,
   useDocumentById as useDocumentByIdCore,
-  useDocumentOfType as useDocumentOfTypeCore,
-  useDriveById as useDriveByIdCore,
   useReactorClient as useReactorClientCore,
-  useReactorHalves as useReactorHalvesCore,
-  useSelectedDocument as useSelectedDocumentCore,
-  useSelectedDocumentOfType as useSelectedDocumentOfTypeCore,
   useSelectedDocumentSafe as useSelectedDocumentSafeCore,
-  useSelectedDrive as useSelectedDriveCore,
   useSelectedDriveSafe as useSelectedDriveSafeCore,
 } from "@powerhousedao/reactor-browser";
 import type { Action } from "document-model";
@@ -205,19 +199,5 @@ export const useDispatch: typeof useDispatchCore = <TDocument, TAction>(
 ) => guardedHook(useDispatchCore<TDocument, TAction>)(document);
 
 export const useDocumentById = guardedHook(useDocumentByIdCore);
-export const useDocumentOfType = guardedHook(useDocumentOfTypeCore);
-export const useDriveById = guardedHook(useDriveByIdCore);
-export const useSelectedDocument = guardedHook(useSelectedDocumentCore);
 export const useSelectedDocumentSafe = guardedHook(useSelectedDocumentSafeCore);
-export const useSelectedDocumentOfType = guardedHook(
-  useSelectedDocumentOfTypeCore,
-);
-export const useSelectedDrive = guardedHook(useSelectedDriveCore);
 export const useSelectedDriveSafe = guardedHook(useSelectedDriveSafeCore);
-
-/** The reactor's client halves, with `write` gated. */
-export const useReactorHalves: typeof useReactorHalvesCore = () => {
-  const halves = useReactorHalvesCore();
-  const drive = useDriveWrites();
-  return halves && gateWrites(halves, drive);
-};

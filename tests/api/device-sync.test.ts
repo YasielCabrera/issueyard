@@ -10,6 +10,8 @@ import {
   forgetRefusal,
   ownerStatusFor,
   post,
+  registerDevice,
+  REVOKE_DEVICE,
   startDevice,
   startOwner,
   type Device,
@@ -34,9 +36,6 @@ let first: Side;
 let second: Side;
 let device: Device;
 
-const REGISTER = `mutation ($input: DeviceInput!) { registerDevice(input: $input) }`;
-const REVOKE = `mutation ($key: String!) { revokeDevice(switchboardKey: $key) }`;
-
 async function startSide(slug: string, key: string): Promise<Side> {
   const tracker = await startOwner();
   const alice = await tracker.identity("alice");
@@ -60,21 +59,15 @@ async function rename(side: TestSwitchboard, id: string, title: string) {
 }
 
 const registerOn = (side: Side) =>
-  side.tracker.call(
-    REGISTER,
-    {
-      input: {
-        id: "device-1",
-        label: "Alice's laptop",
-        switchboardKey: device.identity.appKey,
-        clientVersion: "1.0.0",
-      },
-    },
-    side.alice,
-  );
+  registerDevice(side.tracker, side.alice, {
+    id: "device-1",
+    label: "Alice's laptop",
+    key: device.identity.appKey,
+    version: "1.0.0",
+  });
 
 const revokeOn = (side: Side) =>
-  side.tracker.call(REVOKE, { key: device.identity.appKey }, side.alice);
+  side.tracker.call(REVOKE_DEVICE, { key: device.identity.appKey }, side.alice);
 
 beforeAll(async () => {
   first = await startSide("team-a", "AA");

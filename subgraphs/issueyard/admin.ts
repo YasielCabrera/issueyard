@@ -22,8 +22,9 @@ import { ISSUEYARD_ICON } from "../../document-models/shared/drive-icon.js";
 import { Account } from "../../document-models/account/index.js";
 import { accountPolicy } from "../../document-models/account/policy.js";
 import { Project } from "../../document-models/project/index.js";
+import { projectDefaults } from "../../document-models/project/defaults.js";
 import { projectPolicy } from "../../document-models/project/policy.js";
-import { issueOperations } from "../../document-models/issue/policy.js";
+import { isProjectKey } from "../../document-models/project/v1/rules.js";
 import { Workspace } from "../../document-models/workspace/index.js";
 import { workspacePolicy } from "../../document-models/workspace/policy.js";
 import {
@@ -43,9 +44,13 @@ import {
 import {
   adoptionGrants,
   drivePolicy,
+  globalOperations,
+  RANK,
   rosterPolicy,
+  serialized,
   type BotKeys,
   type Policy,
+  type Role,
   type RosterIds,
 } from "../../processors/shared/index.js";
 import { displayNameOf } from "../../document-models/shared/display-name.js";
@@ -65,38 +70,42 @@ import {
   primaryDrive,
 } from "./drive-graph.js";
 import { creationReceipt } from "./workspace-creation.js";
-import { serialized } from "./serialized.js";
 import { sameOrigin } from "./origins.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import { requireOwnedWorkspace } from "./owner-guard.js";
 import type { IndexReader } from "./reads.js";
 import { lookupRenownProfile } from "./renown-read-model.js";
-import {
-  readRosterOperations,
-  rosterMembers,
-  syncOwnedNow,
-} from "./roster-sync.js";
+import { rosterMembers, syncOwnedNow } from "./roster-sync.js";
 
 export const REACTOR_DRIVE = "powerhouse/reactor-drive";
 export const GROUP = "powerhouse/reactor-group";
 /** The drive app every workspace drive opens in (17 "Repository layout"). */
 export const WORKSPACE_APP = "workspace-app";
 
-export const RESERVED_SLUGS = new Set(
+const RESERVED_SLUGS = new Set(
   "d settings invite onboarding file w api graphql mcp assets static fonts icons health login logout new admin".split(
     " ",
   ),
 );
-export const RESERVED_KEYS = new Set([
-  "MY",
-  "ALL",
-  "INBOX",
-  "ISSUE",
-  "SETTINGS",
-  "DASHBOARDS",
-]);
 const SLUG = /^[a-z][a-z0-9-]{1,39}$/;
-const KEY = /^[A-Z][A-Z0-9]{0,9}$/;
+
+export function requireSlug(slug: string) {
+  if (!SLUG.test(slug) || RESERVED_SLUGS.has(slug))
+    fail(
+      "SLUG_INVALID",
+      "A slug starts with a letter and has 2 to 40 lowercase letters, digits and dashes.",
+    );
+}
+
+export async function takeSlug(slug: string, workspaceId: string) {
+  try {
+    await reserveSlug(slug, workspaceId);
+  } catch (error) {
+    if ((error as { code?: string }).code === "SLUG_TAKEN")
+      fail("SLUG_TAKEN", "Another workspace has this slug.");
+    throw error;
+  }
+}
 
 /** The trimmed name, or `DISPLAY_NAME_INVALID` when it breaks the display-name rule (03 "Account"). */
 export function validDisplayName(displayName: string): string {
@@ -138,13 +147,7 @@ export const randomIds: IdSource = {
   stampsCreation: false,
 };
 
-export type Role = "OWNER" | "ADMIN" | "MEMBER" | "GUEST";
-export const RANK: Record<Role, number> = {
-  GUEST: 0,
-  MEMBER: 1,
-  ADMIN: 2,
-  OWNER: 3,
-};
+export { RANK, type Role };
 
 export type AdminContext = {
   caller: string;
@@ -287,15 +290,10 @@ async function addTo(
   context: AdminContext,
   driveId: string,
   document: PHDocument,
-  folder?: string,
 ) {
-  if (context.ids.stampsCreation && !folder)
+  if (context.ids.stampsCreation)
     return createStamped(context, document, driveId);
-  const write = await context.clients.write.drives.addFile(
-    driveId,
-    document,
-    folder,
-  );
+  const write = await context.clients.write.drives.addFile(driveId, document);
   await write.readable;
   return write.documentId;
 }
@@ -319,7 +317,6 @@ async function indexed(
   context: AdminContext,
   table: "workspaces" | "projects",
   id: string,
-  predicate: (row: { head_operation_index: number }) => boolean = () => true,
 ): Promise<void> {
   const deadline = Date.now() + 2000;
   while (Date.now() < deadline) {
@@ -328,12 +325,12 @@ async function indexed(
       .select("head_operation_index")
       .where("id", "=", id)
       .executeTakeFirst();
-    if (row && predicate(row)) return;
+    if (row) return;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }
 
-function requireAllowed(context: AdminContext) {
+export function requireAllowed(context: AdminContext) {
   if (
     context.allowedAccounts.length &&
     !context.allowedAccounts.includes(context.caller)
@@ -341,37 +338,7 @@ function requireAllowed(context: AdminContext) {
     fail("ACCOUNT_NOT_ALLOWED", "This Switchboard doesn't admit this account.");
 }
 
-// ---- Roles ----
-
-export type WorkspaceState = {
-  icon?: string | null;
-  name: string;
-  slug: string;
-  rosters: RosterIds;
-  switchboard: { address?: string | null; appKey: string; url?: string | null };
-  formerSwitchboards?: {
-    appKey: string;
-    replacedAt: string;
-    address?: string | null;
-  }[];
-  members: {
-    id: string;
-    address: string;
-    handle: string;
-    joinedAt?: string;
-    [field: string]: unknown;
-  }[];
-  projects: {
-    id: string;
-    projectId: string;
-    key: string | null;
-    driveId: string;
-    restricted: boolean;
-    rosterId?: string | null;
-  }[];
-  agents: GlobalStateOf<typeof Workspace>["agents"];
-  githubConnections: { id: string; ownerAddress: string }[];
-};
+export type WorkspaceState = GlobalStateOf<typeof Workspace>;
 
 export async function workspaceOf(context: AdminContext, workspaceId: string) {
   const document = await context.clients.read
@@ -487,7 +454,7 @@ export async function rosterAddresses(
   if (state)
     return [
       ...rosterMembers(
-        await readRosterOperations(context.botRead, rosterId),
+        await globalOperations(context.botRead, rosterId),
         botOf(state),
       ),
     ];
@@ -539,8 +506,6 @@ export async function newMemberProfile(
     joinedAt: at(context),
   };
 }
-
-// ---- Accounts ----
 
 const homeSlug = (address: string) => `account-${address.slice(2, 10)}`;
 
@@ -688,8 +653,6 @@ async function createLocalAccount(context: AdminContext) {
   return (await accountInfo(context))!;
 }
 
-// ---- Workspaces and projects ----
-
 type WorkspaceIntent = {
   name: string;
   slug: string;
@@ -721,11 +684,7 @@ async function provisionWorkspace(
   const name = input.name.trim();
   if (name.length < 1 || name.length > 80)
     fail("NAME_INVALID", "A workspace name has 1 to 80 characters.");
-  if (!SLUG.test(input.slug) || RESERVED_SLUGS.has(input.slug))
-    fail(
-      "SLUG_INVALID",
-      "A slug starts with a letter and has 2 to 40 lowercase letters, digits and dashes.",
-    );
+  requireSlug(input.slug);
   const bot = requireBot(context);
 
   const rosterNames = [
@@ -795,13 +754,7 @@ async function provisionWorkspace(
     }
     return { workspaceId, driveId: receipt.driveId, slug: input.slug };
   }
-  try {
-    await reserveSlug(input.slug, workspaceId);
-  } catch (error) {
-    if ((error as { code?: string }).code === "SLUG_TAKEN")
-      fail("SLUG_TAKEN", "Another workspace has this slug.");
-    throw error;
-  }
+  await takeSlug(input.slug, workspaceId);
 
   const driveDraft = drivePolicy(rosters, bot);
   const driveId = drive.header.id;
@@ -848,9 +801,7 @@ async function provisionWorkspace(
   await context.permissions?.setDocumentProtection(driveId, true);
   if (!prior.has(driveId)) await create(context, drive);
   for (const roster of rosterDrafts) await addChild(roster);
-  const group = await context.clients.read.getDocumentModelModule(GROUP);
-  const addMember = (group.actions as Record<string, (input: object) => Action>)
-    .addMember;
+  const { add } = await rosterActions(context);
   for (const [roster, address] of [
     [rosters.owners, context.caller],
     [rosters.bots, bot],
@@ -859,7 +810,7 @@ async function provisionWorkspace(
       !prior.has(roster) ||
       !(await rosterAddresses(context, roster)).includes(address.toLowerCase())
     )
-      await run(context, roster, [addMember({ address })]);
+      await run(context, roster, [add(address)]);
   }
   await addChild(workspace);
   const saved = (
@@ -961,17 +912,8 @@ async function registerCreatedWorkspace(
   ]);
 }
 
-const DEFAULT_STATUSES = [
-  ["Backlog", "BACKLOG", "#71717a", true, null, false],
-  ["Todo", "UNSTARTED", "#6b7280", true, null, false],
-  ["In Progress", "STARTED", "#eab308", true, null, false],
-  ["In Review", "STARTED", "#8b5cf6", false, null, false],
-  ["Done", "COMPLETED", "#22c55e", true, null, false],
-  ["Canceled", "CANCELED", "#ef4444", true, "NOT_PLANNED", true],
-] as const;
-
 function validKey(key: string) {
-  if (!KEY.test(key) || RESERVED_KEYS.has(key))
+  if (!isProjectKey(key))
     fail(
       "KEY_INVALID",
       "A key is 1 to 10 capital letters and digits, starting with a letter.",
@@ -1093,7 +1035,7 @@ export async function createProject(
       "Restricted projects aren't available in trusted-team mode.",
     );
   const bot = requireBot(context);
-  const workspaceDrive = await driveOf(context, document.header.id);
+  const workspaceDrive = await primaryDrive(context, document.header.id);
   const policy = projectPolicy(workspace.rosters, bot);
   const project = await draft(context, "issueyard/project", name, policy);
   const projectId = project.header.id;
@@ -1112,19 +1054,6 @@ export async function createProject(
       rosterId = created.rosterId;
     }
     await addTo(context, driveId, project);
-    const statuses = DEFAULT_STATUSES.map(
-      ([statusName, category, color, isDefault, closeReason, collapsed]) => ({
-        id: context.ids.id(),
-        name: statusName,
-        category,
-        color,
-        isDefault,
-        closeReason,
-        collapsedByDefault: collapsed,
-      }),
-    );
-    const byName = (statusName: string) =>
-      statuses.find((status) => status.name === statusName)!.id;
     await run(context, projectId, [
       Project.actions.initProject({
         workspaceId: input.workspaceId,
@@ -1132,21 +1061,7 @@ export async function createProject(
         name,
         restricted,
         rosterId,
-        statuses,
-        features: {
-          cycles: false,
-          initiatives: true,
-          estimates: false,
-          subIssues: true,
-        },
-        automation: {
-          agentStartedStatusId: byName("In Progress"),
-          prOpenedStatusId: byName("In Review"),
-          prMergedStatusId: byName("Done"),
-          autoArchive: { completedDays: 28, canceledDays: 7 },
-          completeParentWhenChildrenDone: false,
-          closeChildrenWhenParentCloses: false,
-        },
+        ...projectDefaults(() => context.ids.id()),
         at: at(context),
       }),
       ...(icon !== null || color !== null
@@ -1189,8 +1104,6 @@ export async function createProject(
     key: input.key,
   };
 }
-
-export const driveOf = primaryDrive;
 
 /** `setProjectKey`: until the first number, an admin changes the key. */
 export async function setProjectKey(
@@ -1245,7 +1158,7 @@ export async function setHandle(
     fail("DUPLICATE_HANDLE", "Another member has this handle.");
   await run(context, args.workspaceId, [
     Workspace.actions.upsertMemberProfile({
-      profile: { ...own, handle: args.handle } as never,
+      profile: { ...own, handle: args.handle },
       at: at(context),
     }),
   ]);
@@ -1280,7 +1193,7 @@ export async function setMemberName(
   if (own.displayName === displayName && own.handle === handle) return handle;
   await run(context, args.workspaceId, [
     Workspace.actions.upsertMemberProfile({
-      profile: { ...own, displayName, handle } as never,
+      profile: { ...own, displayName, handle },
       at: at(context),
     }),
   ]);
@@ -1301,7 +1214,7 @@ export async function deleteWorkspaceDocument(
   args: { workspaceId: string; documentId: string },
 ) {
   const { role } = await requireRole(context, args.workspaceId, "GUEST");
-  const driveId = await driveOf(context, args.workspaceId);
+  const driveId = await primaryDrive(context, args.workspaceId);
   const document = await context.clients.read
     .get(args.documentId)
     .catch(() => undefined);
@@ -1378,9 +1291,6 @@ export async function removeDocument(
       throw error;
   }
 }
-
-/** The operations a member's issue may run, for tests that check the template. */
-export const memberIssueOperations = issueOperations.member;
 
 // ---- Agents (10 "Pairing", "Expiry and revocation") ----
 

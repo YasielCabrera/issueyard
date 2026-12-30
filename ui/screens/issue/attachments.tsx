@@ -23,15 +23,9 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
+import { copyWithToast } from "../../components/copy-button.js";
 import { Button } from "../../components/ui/button.js";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -420,35 +414,17 @@ export function AttachmentsSection(props: {
         index={viewing}
         onIndex={setViewing}
       />
-      <Dialog
+      <ConfirmDialog
         open={!!removing}
-        onOpenChange={(open) => !open && setRemoving(undefined)}
-      >
-        <DialogContent className="sm:max-w-[440px]">
-          <DialogHeader>
-            <DialogTitle>{t("issue.attachment.removeTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("issue.attachment.removeBody", {
-                name: removing?.name ?? "",
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setRemoving(undefined)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (removing) props.onRemove(removing);
-                setRemoving(undefined);
-              }}
-            >
-              {t("issue.attachment.removeConfirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title={t("issue.attachment.removeTitle")}
+        body={t("issue.attachment.removeBody", { name: removing?.name ?? "" })}
+        confirm={t("issue.attachment.removeConfirm")}
+        onClose={() => setRemoving(undefined)}
+        onConfirm={() => {
+          if (removing) props.onRemove(removing);
+          setRemoving(undefined);
+        }}
+      />
     </section>
   );
 }
@@ -493,13 +469,7 @@ function AttachmentMenu(props: {
             {t("issue.attachment.addToDescription")}
           </DropdownMenuItem>
         )}
-        <DropdownMenuItem
-          onSelect={() =>
-            void navigator.clipboard
-              .writeText(markdown)
-              .then(() => toast(t("issue.copied")))
-          }
-        >
+        <DropdownMenuItem onSelect={() => copyWithToast(markdown)}>
           <Copy aria-hidden />
           {t("issue.attachment.copyMarkdown")}
         </DropdownMenuItem>

@@ -29,12 +29,10 @@ export function nextMondayNine(now: Date): Date {
 export function SnoozeMenu(props: {
   children: ReactNode;
   onSnooze: (until: Date) => void;
-  now?: () => Date;
   /** Controlled, for the `H` shortcut. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }) {
-  const now = props.now ?? (() => new Date());
   const [held, setHeld] = useState(false);
   const open = props.open ?? held;
   const setOpen = props.onOpenChange ?? setHeld;
@@ -51,7 +49,7 @@ export function SnoozeMenu(props: {
     const [h = 9, m = 0] = time.split(":").map(Number);
     const d = new Date(day);
     d.setHours(h, m, 0, 0);
-    return d > now() ? d : undefined;
+    return d > new Date() ? d : undefined;
   };
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -62,7 +60,7 @@ export function SnoozeMenu(props: {
             variant="ghost"
             size="sm"
             className="justify-start"
-            onClick={() => choose(tomorrowNine(now()))}
+            onClick={() => choose(tomorrowNine(new Date()))}
           >
             {t("inbox.snooze.tomorrow")}
           </Button>
@@ -70,7 +68,7 @@ export function SnoozeMenu(props: {
             variant="ghost"
             size="sm"
             className="justify-start"
-            onClick={() => choose(nextMondayNine(now()))}
+            onClick={() => choose(nextMondayNine(new Date()))}
           >
             {t("inbox.snooze.nextWeek")}
           </Button>
@@ -89,7 +87,7 @@ export function SnoozeMenu(props: {
               mode="single"
               selected={day}
               onSelect={setDay}
-              disabled={{ before: now() }}
+              disabled={{ before: new Date() }}
             />
             <div className="flex items-center gap-2">
               <Input

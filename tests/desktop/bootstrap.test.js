@@ -115,16 +115,12 @@ describe("desktop bootstrap plugin", () => {
     }
   });
 
-  it("reuses the secrets at the next start", () => {
-    const first = start();
-    const second = start();
-    expect(second.result.secrets).toEqual(first.result.secrets);
-  });
-
+  // AC 15-17
   it("keeps the secrets in the keychain when there is one, and writes no file", () => {
     const keychain = memoryKeychain();
-    const { result } = start({ keychain });
+    const { result, lines } = start({ keychain });
     expect(result.store).toBe("keychain");
+    expect(lines.join("\n")).not.toContain("secret_moved_to_keychain");
     expect(Object.keys(keychain.items).sort()).toEqual(
       [SECRETS.attachmentSigning.item, SECRETS.tokenKey.item].sort(),
     );
@@ -328,18 +324,6 @@ describe("desktop bootstrap plugin", () => {
     });
 
     // AC 15-17
-    it("creates new secrets in the keychain on a fresh install, and moves nothing", () => {
-      const keychain = memoryKeychain();
-      const { result, lines } = start({ keychain });
-      expect(result.store).toBe("keychain");
-      expect(keychain.items[SECRETS.tokenKey.item]).toBe(
-        result.secrets.tokenKey,
-      );
-      expect(events(lines, "secret_moved_to_keychain")).toHaveLength(0);
-      expect(existsSync(secretsFile())).toBe(false);
-    });
-
-    // AC 15-17
     it("keeps using the file while there is no keychain", () => {
       const before = startedOnFile();
       const { result, lines } = start();
@@ -377,6 +361,9 @@ describe("desktop bootstrap plugin", () => {
         writeFileSync(path.join(phDir(), name, "base", "page"), name);
       }
     }
+
+    const page = (/** @type {string} */ folder, store = "reactor-storage") =>
+      readFileSync(path.join(folder, store, "base", "page"), "utf8");
 
     it("keeps the runner copy if the independent checkpoint is damaged before cleanup", () => {
       startToReady("1.0.0");
@@ -438,12 +425,7 @@ describe("desktop bootstrap plugin", () => {
       writeFileSync(recovery, "");
       const { lines } = startToReady("1.1.0");
       expect(lines.join("\n")).toContain("upgrade_checkpoint_skipped");
-      expect(
-        readFileSync(
-          path.join(previous("1.0.0"), "reactor-storage", "base", "page"),
-          "utf8",
-        ),
-      ).toBe("reactor-storage");
+      expect(page(previous("1.0.0"))).toBe("reactor-storage");
       start({ version: "1.1.0" });
       expect(existsSync(path.join(dir, "previous"))).toBe(false);
     });
@@ -526,9 +508,7 @@ describe("desktop bootstrap plugin", () => {
           /invalid stored version/,
         );
         expect(existsSync(path.join(dir, "previous"))).toBe(false);
-        expect(
-          readFileSync(path.join(phDir(), "reactor-storage/base/page"), "utf8"),
-        ).toBe("reactor-storage");
+        expect(page(phDir())).toBe("reactor-storage");
       },
     );
 
@@ -539,12 +519,7 @@ describe("desktop bootstrap plugin", () => {
       const upgrade = start({ version: "1.1.0" });
       expect(upgrade.lines.join("\n")).toContain('"event":"stores_copied"');
       for (const name of ["reactor-storage", "read-storage"]) {
-        expect(
-          readFileSync(
-            path.join(previous("1.0.0"), name, "base", "page"),
-            "utf8",
-          ),
-        ).toBe(name);
+        expect(page(previous("1.0.0"), name)).toBe(name);
       }
       expect(readReleaseRecord(dir)?.pendingUpgrade).toEqual({
         from: "1.0.0",
@@ -583,12 +558,7 @@ describe("desktop bootstrap plugin", () => {
       );
       const again = start({ version: "1.1.0" });
       expect(again.lines.join("\n")).not.toContain("stores_copied");
-      expect(
-        readFileSync(
-          path.join(previous("1.0.0"), "reactor-storage", "base", "page"),
-          "utf8",
-        ),
-      ).toBe("reactor-storage");
+      expect(page(previous("1.0.0"))).toBe("reactor-storage");
     });
 
     // AC 15-14
@@ -628,12 +598,7 @@ describe("desktop bootstrap plugin", () => {
 
       const next = start({ version: "1.0.0" });
       expect(next.lines.join("\n")).not.toContain("previous_stores_removed");
-      expect(
-        readFileSync(
-          path.join(previous("1.0.0"), "reactor-storage", "base", "page"),
-          "utf8",
-        ),
-      ).toBe("reactor-storage");
+      expect(page(previous("1.0.0"))).toBe("reactor-storage");
     });
 
     // AC 15-14
@@ -653,12 +618,7 @@ describe("desktop bootstrap plugin", () => {
         from: "1.0.0",
         to: "2.0.0",
       });
-      expect(
-        readFileSync(
-          path.join(previous("1.0.0"), "reactor-storage", "base", "page"),
-          "utf8",
-        ),
-      ).toBe("reactor-storage");
+      expect(page(previous("1.0.0"))).toBe("reactor-storage");
     });
 
     // AC 15-14

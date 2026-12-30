@@ -3,15 +3,8 @@ import { Project } from "document-models/project";
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { Button } from "../../components/ui/button.js";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,11 +16,16 @@ import type { ProjectAction, ProjectDocument } from "../../lib/workspace.js";
 import { formatRange, t } from "../../strings/index.js";
 import type { CycleRow, CyclesApi } from "./api.js";
 import { CycleDialog, type CycleInput } from "./cycle-dialog.js";
-import { CYCLE_ERRORS, orderedCycles, stateIn } from "./model.js";
+import {
+  CYCLE_ERRORS,
+  orderedCycles,
+  stateIn,
+  type CycleError,
+} from "./model.js";
 import { transferAll, TransferDialog } from "./transfer.js";
 
 /** The name of the cycle error a rejected action carries. */
-export function cycleErrorName(error: unknown): string {
+export function cycleErrorName(error: unknown): CycleError {
   const message = error instanceof Error ? error.message : String(error);
   const snake = (name: string) =>
     name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
@@ -100,31 +98,6 @@ export function useTransfer(options: {
   return { open: setRow, node };
 }
 
-function Confirm(props: {
-  title: string;
-  description: string;
-  confirm: string;
-  onConfirm: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent className="sm:max-w-[420px]">
-        <DialogHeader>
-          <DialogTitle>{props.title}</DialogTitle>
-          <DialogDescription>{props.description}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="ghost" onClick={props.onClose}>
-            {t("cycles.dialog.cancel")}
-          </Button>
-          <Button onClick={props.onConfirm}>{props.confirm}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 /**
  * The row menu and the dialogs behind it (09 "Finish early and start next"):
  * each action shows only when allowed.
@@ -146,10 +119,9 @@ export function CycleActions(props: {
   const writes = cycleWrites(props.dispatch);
   const cycles = project.state.global.cycles;
   const doc = cycles.find((c) => c.id === row.id);
-  const upcoming = orderedCycles(cycles, today).filter(
+  const next = orderedCycles(cycles, today).find(
     (c) => stateIn(c, today) === "UPCOMING",
   );
-  const next = upcoming[0];
   const close = () => setOpen(undefined);
   const changed = () => props.onChanged?.();
   if (!doc) return null;
@@ -215,9 +187,10 @@ export function CycleActions(props: {
       ) : null}
 
       {open === "finish" ? (
-        <Confirm
+        <ConfirmDialog
+          variant="default"
           title={t("cycles.finish.title", { name: doc.name })}
-          description={t("cycles.finish.description")}
+          body={t("cycles.finish.description")}
           confirm={t("cycles.finish.confirm")}
           onClose={close}
           onConfirm={() =>
@@ -232,9 +205,10 @@ export function CycleActions(props: {
       ) : null}
 
       {open === "startNext" && next ? (
-        <Confirm
+        <ConfirmDialog
+          variant="default"
           title={t("cycles.startNext.title", { next: next.name })}
-          description={t("cycles.startNext.description", {
+          body={t("cycles.startNext.description", {
             name: doc.name,
             next: next.name,
             range: formatRange(today, next.endDate ?? today),
@@ -263,9 +237,10 @@ export function CycleActions(props: {
       ) : null}
 
       {open === "delete" ? (
-        <Confirm
+        <ConfirmDialog
+          variant="default"
           title={t("cycles.delete.title", { name: doc.name })}
-          description={t("cycles.delete.description", {
+          body={t("cycles.delete.description", {
             count: row.progress.total,
           })}
           confirm={t("cycles.delete.confirm")}

@@ -2,12 +2,9 @@
 // 06 "Calendar": a `byWeek` calendar shows week columns, split into day
 // sections only while `splitByDay` is on.
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
 import { CalendarLayout } from "../../ui/screens/views/calendar.js";
 import type { CalendarDisplay } from "../../ui/screens/views/model/display.js";
 import type { ViewsWorkspace } from "../../ui/screens/views/model/workspace.js";
-
-afterEach(cleanup);
 
 const display = (splitByDay: boolean): CalendarDisplay => ({
   mode: "byWeek",

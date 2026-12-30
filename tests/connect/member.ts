@@ -1,6 +1,7 @@
 import type { IReactorClient } from "@powerhousedao/reactor";
 import type { Page } from "@playwright/test";
 import { expect } from "vitest";
+import { callIndex } from "../api/replica-support.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import type { Tracker } from "../harness/tracker/index.js";
 
@@ -27,45 +28,55 @@ export async function signInToApp(page: Page, origin: string, account: string) {
 
 // A reorder can materialize the same signed action at a second revision.
 // Compare the user actions, including the one whose title is no longer shown.
-export async function localTitleIds(page: Page, id: string) {
-  return page.evaluate(async (id) => {
-    const { reactorClient } = (
-      window as unknown as {
-        ph: { reactorClient: IReactorClient };
-      }
-    ).ph;
-    const ops = await reactorClient.read.getOperations(id, {
-      scopes: ["global"],
-    });
-    return [
-      ...new Set(
-        ops.results
-          .filter(({ action }) => action.type === "SET_TITLE")
-          .map(({ action }) => action.id),
-      ),
-    ].sort();
-  }, id);
+export async function localActionIds(page: Page, id: string, type: string) {
+  return page.evaluate(
+    async ({ id, type }) => {
+      const { read } = (
+        window as unknown as { ph: { reactorClient: IReactorClient } }
+      ).ph.reactorClient;
+      const ops = await read.getOperations(id, { scopes: ["global"] });
+      return [
+        ...new Set(
+          ops.results
+            .filter(
+              (op) => op.action.type === type && !op.error && !op.deniedReason,
+            )
+            .map((op) => op.action.id),
+        ),
+      ].sort();
+    },
+    { id, type },
+  );
 }
 
-export async function localTitle(page: Page, id: string) {
+export async function localGlobal<T>(page: Page, id: string) {
   return page
     .evaluate(async (id) => {
-      const store = (
-        window as unknown as {
-          ph: {
-            reactorClient: {
-              read: {
-                get(
-                  id: string,
-                ): Promise<{ state: { global: { title: string } } }>;
-              };
-            };
-          };
-        }
-      ).ph;
-      return (await store.reactorClient.read.get(id)).state.global.title;
+      const { read } = (
+        window as unknown as { ph: { reactorClient: IReactorClient } }
+      ).ph.reactorClient;
+      const { state } = await read.get(id);
+      return (state as unknown as { global: T }).global;
     }, id)
     .catch(() => undefined);
+}
+
+export const localTitle = async (page: Page, id: string) =>
+  (await localGlobal<{ title: string }>(page, id))?.title;
+
+/** Creates the member's account at `url` and adds the workspace to it. */
+export async function registerMembership(
+  url: string,
+  member: TestIdentity,
+  input: Record<string, string>,
+) {
+  for (const mutation of [
+    "mutation {createAccount {address}}",
+    "mutation($input:MembershipInput!){addMembership(input:$input){address}}",
+  ]) {
+    const result = await callIndex({ url }, member, mutation, { input });
+    expect(result.errors).toBeUndefined();
+  }
 }
 
 export async function inviteMember(

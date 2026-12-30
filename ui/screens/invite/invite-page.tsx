@@ -1,5 +1,4 @@
 import { organizationPath } from "../../lib/organization-route.js";
-import { LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import { showSavedNameUntilSynced } from "../../lib/account.js";
@@ -20,6 +19,7 @@ import {
 import { Spot, spotForError } from "../../shell/art.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t, type MessageKey } from "../../strings/index.js";
+import { Progress } from "../onboarding/account-step.js";
 import { NameStep } from "../onboarding/name-step.js";
 import { desktopLink, ownerOrigin } from "./owner-url.js";
 
@@ -185,15 +185,7 @@ export function InvitePage(props: InvitePageProps) {
       />
     );
   if (step.kind === "loading" || accountLoading)
-    return (
-      <p
-        role="status"
-        className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
-      >
-        <LoaderCircle aria-hidden className="size-4 animate-spin" />
-        {t("invites.page.loading")}
-      </p>
-    );
+    return <Progress label={t("invites.page.loading")} />;
   if (step.kind === "noAccount")
     return (
       <EmptyState

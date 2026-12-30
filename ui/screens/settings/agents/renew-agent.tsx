@@ -7,6 +7,7 @@ import type { RenownPage } from "../../../lib/host-key.js";
 import { formatDate, t } from "../../../strings/index.js";
 import { DEFAULT_KEY_DAYS, type AgentsApi, type MyAgent } from "./api.js";
 import { approveAgent } from "./approve-agent.js";
+import { PairingRun } from "./pairing.js";
 
 type Step =
   | { kind: "working" }
@@ -33,18 +34,12 @@ export function RenewAgentDialog(props: {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const stop = new AbortController();
-    const { signal } = stop;
-    const live = () => !signal.aborted;
-    let pairingId: string | undefined;
-    const settle = () => {
-      const open = pairingId;
-      pairingId = undefined;
-      if (open) void api.reject(open).catch(() => undefined);
-    };
+    const run = new PairingRun(api);
+    const { signal } = run;
     const renew = async () => {
-      pairingId = (await api.open({ agentId: id })).pairingId;
-      if (!live()) return settle();
+      const { pairingId } = await api.open({ agentId: id });
+      run.hold(pairingId);
+      if (signal.aborted) return;
       await approveAgent(
         api,
         {
@@ -56,26 +51,23 @@ export function RenewAgentDialog(props: {
         {
           signal,
           onPage: (page) => {
-            if (live()) setStep({ kind: "renown", page });
+            if (!signal.aborted) setStep({ kind: "renown", page });
           },
         },
       );
-      pairingId = undefined;
+      run.approved();
       await onRenewed();
-      if (live()) setStep({ kind: "done" });
+      if (!signal.aborted) setStep({ kind: "done" });
     };
     renew().catch((error: unknown) => {
-      settle();
-      if (live())
-        setStep({
-          kind: "failed",
-          failure: explained(error, t("settings.agents.renewFailed.text")),
-        });
+      if (signal.aborted) return;
+      run.stop();
+      setStep({
+        kind: "failed",
+        failure: explained(error, t("settings.agents.renewFailed.text")),
+      });
     });
-    return () => {
-      stop.abort();
-      settle();
-    };
+    return () => run.stop();
   }, [api, id, appKey, onRenewed, attempt]);
 
   const text = () => {

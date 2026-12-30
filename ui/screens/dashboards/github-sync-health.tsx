@@ -10,25 +10,12 @@ import { Badge } from "../../components/ui/badge.js";
 import { useGitHubApi, type RepositoryStatus } from "../../lib/github-api.js";
 import { syncFailure } from "../../lib/sync-failure.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
-import { formatRelative, t, type MessageKey } from "../../strings/index.js";
+import { formatRelative, t } from "../../strings/index.js";
 import { useDashboardsApi } from "./api.js";
 import { StateView } from "./state-view.js";
 import { useWidgetData } from "./use-widget-data.js";
 import { HeaderNote } from "./widget-frame.js";
 import { keyOf, type WidgetProps } from "./widgets/shared.js";
-
-type Row = {
-  projectId: string;
-  projectName: string;
-  repositoryId: string;
-  repo: string;
-  mode: string;
-  lastSyncedAt: string | null;
-  lastError: string | null;
-  openGitHubIssues: number | null;
-  linked: number;
-  conflicts: number;
-};
 
 export function GitHubSyncHealthWidget(props: WidgetProps) {
   const { values, context } = props;
@@ -75,7 +62,7 @@ export function GitHubSyncHealthWidget(props: WidgetProps) {
   return (
     <StateView state={state} retry={retry} shape="list">
       {({ counts, live }) => {
-        const rows: Row[] = projects.flatMap((project) =>
+        const rows = projects.flatMap((project) =>
           project.state.global.repositories.map((repository) => {
             const stored = project.state.global.syncStatus.find(
               (status) => status.repositoryId === repository.id,
@@ -88,7 +75,6 @@ export function GitHubSyncHealthWidget(props: WidgetProps) {
                 c.githubRepo.toLowerCase() === name.toLowerCase(),
             );
             return {
-              projectId: project.header.id,
               projectName: project.state.global.name ?? "",
               repositoryId: repository.id,
               repo: name,
@@ -100,7 +86,6 @@ export function GitHubSyncHealthWidget(props: WidgetProps) {
               openGitHubIssues: running
                 ? running.openGitHubIssueCount
                 : (stored?.openGitHubIssueCount ?? null),
-              linked: count?.linked ?? 0,
               conflicts: count?.conflicts ?? 0,
             };
           }),
@@ -135,7 +120,7 @@ export function GitHubSyncHealthWidget(props: WidgetProps) {
                     )}
                   </span>
                   <Badge variant="secondary" className="font-normal">
-                    {t(`dashboards.github.mode.${row.mode}` as MessageKey)}
+                    {t(`dashboards.github.mode.${row.mode}`)}
                   </Badge>
                   <span className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-1 ps-6 text-xs text-muted-foreground">
                     {row.lastError && (

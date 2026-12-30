@@ -5,7 +5,12 @@ import type { Action } from "document-model";
 import { IssueV2 } from "../../../../document-models/index.js";
 import type { Priority, IssueRow } from "../../../lib/index-api.js";
 import type { GroupBy } from "./display.js";
-import { mergeKey, projectById, type ViewsWorkspace } from "./workspace.js";
+import {
+  assigneeKey,
+  mergeKey,
+  projectById,
+  type ViewsWorkspace,
+} from "./workspace.js";
 
 export type IssueEdit = {
   issueId: string;
@@ -39,6 +44,26 @@ function edit(
 ): IssueEdit {
   return { issueId: row.id, row, actions: forward, undo, patch };
 }
+
+const cycleEdit = (row: IssueRow, cycleId: string | null, at: string) =>
+  edit(
+    row,
+    [actions.setCycle({ cycleId, at })],
+    [actions.setCycle({ cycleId: row.cycleId ?? null, at })],
+    { cycleId },
+  );
+
+const initiativeEdit = (
+  row: IssueRow,
+  initiativeId: string | null,
+  at: string,
+) =>
+  edit(
+    row,
+    [actions.setInitiative({ initiativeId, at })],
+    [actions.setInitiative({ initiativeId: row.initiativeId ?? null, at })],
+    { initiativeId },
+  );
 
 const assigneeInput = (value: string) =>
   value.startsWith("gh:")
@@ -144,17 +169,8 @@ export function planGroupMove(options: {
             actions.removeAssignee({ ...assigneeInput(target), at }),
           );
         }
-        const kept = row.assignees.filter(
-          (a) => (a.address ?? `gh:${a.githubLogin}`) !== source,
-        );
-        const added =
-          target === "none"
-            ? []
-            : [
-                target.startsWith("gh:")
-                  ? { githubLogin: target.slice(3) }
-                  : { address: target },
-              ];
+        const kept = row.assignees.filter((a) => assigneeKey(a) !== source);
+        const added = target === "none" ? [] : [assigneeInput(target)];
         plan.edits.push(
           edit(row, forward, undo, { assignees: [...kept, ...added] }),
         );
@@ -166,31 +182,12 @@ export function planGroupMove(options: {
           plan.skipped.push({ row, reason: { kind: "otherProjectCycle" } });
           return;
         }
-        plan.edits.push(
-          edit(
-            row,
-            [actions.setCycle({ cycleId, at })],
-            [actions.setCycle({ cycleId: row.cycleId ?? null, at })],
-            { cycleId },
-          ),
-        );
+        plan.edits.push(cycleEdit(row, cycleId, at));
         return;
       }
       case "initiative": {
         const initiativeId = valueOf(to) === "none" ? null : valueOf(to);
-        plan.edits.push(
-          edit(
-            row,
-            [actions.setInitiative({ initiativeId, at })],
-            [
-              actions.setInitiative({
-                initiativeId: row.initiativeId ?? null,
-                at,
-              }),
-            ],
-            { initiativeId },
-          ),
-        );
+        plan.edits.push(initiativeEdit(row, initiativeId, at));
         return;
       }
       default:
@@ -309,9 +306,7 @@ export function planBulk(
         break;
       case "addAssignee":
       case "removeAssignee": {
-        const has = row.assignees.some(
-          (a) => (a.address ?? `gh:${a.githubLogin}`) === change.value,
-        );
+        const has = row.assignees.some((a) => assigneeKey(a) === change.value);
         const adding = change.kind === "addAssignee";
         if (has === adding) break;
         const input = { ...assigneeInput(change.value), at };
@@ -331,10 +326,7 @@ export function planBulk(
             {
               assignees: adding
                 ? [...row.assignees, assigneeInput(change.value)]
-                : row.assignees.filter(
-                    (a) =>
-                      (a.address ?? `gh:${a.githubLogin}`) !== change.value,
-                  ),
+                : row.assignees.filter((a) => assigneeKey(a) !== change.value),
             },
           ),
         );
@@ -436,30 +428,11 @@ export function planBulk(
           plan.skipped.push({ row, reason: { kind: "otherProjectCycle" } });
           break;
         }
-        plan.edits.push(
-          edit(
-            row,
-            [actions.setCycle({ cycleId: change.value, at })],
-            [actions.setCycle({ cycleId: row.cycleId ?? null, at })],
-            { cycleId: change.value },
-          ),
-        );
+        plan.edits.push(cycleEdit(row, change.value, at));
         break;
       case "initiative":
         if ((row.initiativeId ?? null) === change.value) break;
-        plan.edits.push(
-          edit(
-            row,
-            [actions.setInitiative({ initiativeId: change.value, at })],
-            [
-              actions.setInitiative({
-                initiativeId: row.initiativeId ?? null,
-                at,
-              }),
-            ],
-            { initiativeId: change.value },
-          ),
-        );
+        plan.edits.push(initiativeEdit(row, change.value, at));
         break;
       case "archive":
         if (row.archivedAt) break;

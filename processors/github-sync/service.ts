@@ -14,9 +14,11 @@ import {
   applied,
   globalStateOf,
   operationTime,
+  RANK,
   signerOf,
   workspaceMoving,
   type Clock,
+  type Role,
 } from "../shared/index.js";
 import { Unauthorized } from "./client.js";
 import { DeviceFlow } from "./device.js";
@@ -42,13 +44,7 @@ import {
   type WorkspaceView,
 } from "./views.js";
 
-export type Role = "OWNER" | "ADMIN" | "MEMBER" | "GUEST";
-export const RANK: Record<Role, number> = {
-  GUEST: 0,
-  MEMBER: 1,
-  ADMIN: 2,
-  OWNER: 3,
-};
+export { RANK, type Role };
 
 export type ServicePorts = EnginePorts & {
   /** The physical drive confirmed by both containment edge representations. */
@@ -701,19 +697,20 @@ export class GithubSyncService {
   async roleOf(workspaceId: string, caller: string): Promise<Role | null> {
     const workspace = workspaceOf(await this.ports.read(workspaceId));
     if (!workspace?.rosters) return null;
-    const address = caller.toLowerCase();
-    const holds = async (rosterId: string) => {
-      const roster = await this.ports.read(rosterId);
-      const members =
-        (roster?.state.global as { members?: string[] } | undefined)?.members ??
-        [];
-      return members.some((item) => item.toLowerCase() === address);
-    };
-    if (await holds(workspace.rosters.owners)) return "OWNER";
-    if (await holds(workspace.rosters.admins)) return "ADMIN";
-    if (await holds(workspace.rosters.members)) return "MEMBER";
-    if (await holds(workspace.rosters.guests)) return "GUEST";
+    const { owners, admins, members, guests } = workspace.rosters;
+    if (await this.holds(owners, caller)) return "OWNER";
+    if (await this.holds(admins, caller)) return "ADMIN";
+    if (await this.holds(members, caller)) return "MEMBER";
+    if (await this.holds(guests, caller)) return "GUEST";
     return null;
+  }
+
+  private async holds(rosterId: string, caller: string): Promise<boolean> {
+    const roster = await this.ports.read(rosterId);
+    const members =
+      (roster?.state.global as { members?: string[] } | undefined)?.members ??
+      [];
+    return members.some((item) => item.toLowerCase() === caller.toLowerCase());
   }
 
   /**
@@ -729,13 +726,7 @@ export class GithubSyncService {
     if (RANK[role] >= RANK.ADMIN) return true;
     const project = projectOf(await this.ports.read(projectId));
     if (!project?.restricted) return true;
-    const roster = project.rosterId
-      ? await this.ports.read(project.rosterId)
-      : undefined;
-    const members =
-      (roster?.state.global as { members?: string[] } | undefined)?.members ??
-      [];
-    return members.some((item) => item.toLowerCase() === caller.toLowerCase());
+    return !!project.rosterId && this.holds(project.rosterId, caller);
   }
 
   async primaryDrive(workspaceId: string, driveId: string) {
@@ -860,6 +851,7 @@ export class GithubSyncService {
     workspaceId: string,
     readable: (projectId: string) => Promise<boolean> = async () => true,
   ) {
+    const workspace = await this.workspace(workspaceId);
     const out = [];
     for (const binding of await this.tables.bindings()) {
       if (binding.workspaceId !== workspaceId) continue;
@@ -870,7 +862,6 @@ export class GithubSyncService {
       const repository = project?.repositories.find(
         (r) => r.id === binding.repositoryId,
       );
-      const workspace = await this.workspace(workspaceId);
       const connection = workspace?.githubConnections.find(
         (item) => item.id === repository?.connectionId,
       );
@@ -897,7 +888,6 @@ export class GithubSyncService {
         statusHolds: await this.statusHolds(binding.projectId),
       });
     }
-    const workspace = await this.workspace(workspaceId);
     const connections = [];
     for (const connection of workspace?.githubConnections ?? [])
       connections.push({

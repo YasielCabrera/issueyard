@@ -86,19 +86,7 @@ export class PrAutomation {
 
   /** `suppressPr(issueId, key)`: a skip word named this issue in this PR. */
   async suppress(issueId: string, key: string): Promise<void> {
-    await this.db
-      .insertInto("automation_pr_events")
-      .values({
-        issue_id: issueId,
-        pr_key: key,
-        event: "suppressed",
-        state: null,
-        at: this.deps.clock.now(),
-      })
-      .onConflict((oc) =>
-        oc.columns(["issue_id", "pr_key", "event"]).doNothing(),
-      )
-      .execute();
+    await this.record(issueId, key, "suppressed", null);
   }
 
   /** A link operation on an owned issue. */
@@ -120,19 +108,7 @@ export class PrAutomation {
       // A placeholder an agent added: github-sync's first snapshot of it
       // tells whether the PR had merged before the agent linked it.
       if (link.state == null && (await this.deps.signedByAgent(entry)))
-        await this.db
-          .insertInto("automation_pr_events")
-          .values({
-            issue_id: issueId,
-            pr_key: link.key,
-            event: "agent_linked",
-            state: null,
-            at: this.deps.clock.now(),
-          })
-          .onConflict((oc) =>
-            oc.columns(["issue_id", "pr_key", "event"]).doNothing(),
-          )
-          .execute();
+        await this.record(issueId, link.key, "agent_linked", null);
       // A member linking the PR by hand ends a skip word's suppression.
       if (input.source === "USER")
         await this.db
@@ -182,6 +158,30 @@ export class PrAutomation {
       await this.release(issueId, issue);
   }
 
+  /** Writes an event once; false when it was already there. */
+  private async record(
+    issueId: string,
+    key: string,
+    event: string,
+    state: string | null,
+  ): Promise<boolean> {
+    const row = await this.db
+      .insertInto("automation_pr_events")
+      .values({
+        issue_id: issueId,
+        pr_key: key,
+        event,
+        state,
+        at: this.deps.clock.now(),
+      })
+      .onConflict((oc) =>
+        oc.columns(["issue_id", "pr_key", "event"]).doNothing(),
+      )
+      .returning("issue_id")
+      .executeTakeFirst();
+    return row !== undefined;
+  }
+
   private async has(issueId: string, key: string, event: string) {
     return this.db
       .selectFrom("automation_pr_events")
@@ -195,23 +195,8 @@ export class PrAutomation {
   private async opened(issueId: string, issue: IssueState, link: Link) {
     if (link.closing !== true) return;
     if (await this.has(issueId, link.key, "suppressed")) return;
-    const claimed = await this.db
-      .insertInto("automation_pr_events")
-      .values({
-        issue_id: issueId,
-        pr_key: link.key,
-        event: "opened",
-        state: "fired",
-        at: this.deps.clock.now(),
-      })
-      .onConflict((oc) =>
-        oc.columns(["issue_id", "pr_key", "event"]).doNothing(),
-      )
-      .returning("issue_id")
-      .executeTakeFirst();
-    if (!claimed) return;
-    const project = await this.deps.project(issue.projectId!);
-    await this.move(issueId, issue, project?.prOpenedStatusId, "PR_OPENED");
+    if (!(await this.record(issueId, link.key, "opened", "fired"))) return;
+    await this.move(issueId, issue, "PR_OPENED");
   }
 
   /** The merge rule, steps 1 to 3 of 08 "Automation". */
@@ -227,19 +212,7 @@ export class PrAutomation {
     if (row?.state === "fired") return;
     if (link.closing !== true || !intoDefault) return;
     if (this.blocked(issue, link.key)) {
-      await this.db
-        .insertInto("automation_pr_events")
-        .values({
-          issue_id: issueId,
-          pr_key: link.key,
-          event: "merged",
-          state: "waiting",
-          at: this.deps.clock.now(),
-        })
-        .onConflict((oc) =>
-          oc.columns(["issue_id", "pr_key", "event"]).doNothing(),
-        )
-        .execute();
+      await this.record(issueId, link.key, "merged", "waiting");
       return;
     }
     await this.fire(issueId, issue, link.key, held);
@@ -281,14 +254,7 @@ export class PrAutomation {
       .returning("issue_id")
       .executeTakeFirst();
     if (!claimed) return;
-    const project = await this.deps.project(issue.projectId!);
-    await this.move(
-      issueId,
-      issue,
-      project?.prMergedStatusId,
-      "PR_MERGED",
-      held,
-    );
+    await this.move(issueId, issue, "PR_MERGED", held);
   }
 
   /** Re-evaluation: a sibling stopped blocking, so waiting merges may fire. */
@@ -313,13 +279,15 @@ export class PrAutomation {
   private async move(
     issueId: string,
     issue: IssueState,
-    targetId: string | null | undefined,
     reason: "PR_OPENED" | "PR_MERGED",
     held = false,
   ) {
-    if (!targetId) return;
     const project = await this.deps.project(issue.projectId!);
-    if (!project) return;
+    const targetId =
+      reason === "PR_OPENED"
+        ? project?.prOpenedStatusId
+        : project?.prMergedStatusId;
+    if (!project || !targetId) return;
     const statuses = project.statuses;
     const target =
       statuses.find((s) => s.id === targetId) ??

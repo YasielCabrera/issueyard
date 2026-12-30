@@ -139,8 +139,7 @@ describe("memberships", () => {
 
 describe("SET_PREFERENCE", () => {
   type Input = Omit<Parameters<typeof actions.setPreference>[0], "at">;
-  const set = (input: Input, when = at) =>
-    actions.setPreference({ ...input, at: when });
+  const set = (input: Input) => actions.setPreference({ ...input, at });
   const json = (value: unknown) => JSON.stringify(value);
   const prefs = (document: ReturnType<typeof initialized>) =>
     JSON.parse(document.state.global.preferences as string) as Record<
@@ -413,12 +412,12 @@ describe("SET_PREFERENCE", () => {
 });
 
 describe("devices", () => {
-  const register = (id: string, key = `did:key:${id}`, when = at) =>
+  const register = (id: string, key = `did:key:${id}`) =>
     actions.registerDevice({
       id,
       label: `Laptop ${id}`,
       switchboardKey: key,
-      at: when,
+      at,
     });
   const withDevice = () => reducer(initialized(), register("d1"));
 

@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeIndexApi } from "../../screens/testing/fake-index-api.js";
-import type { AccountDevice, AccountMembership } from "../account.js";
+import { accountMembership } from "../../screens/testing/fake-home.js";
+import type { AccountDevice } from "../account.js";
 import { CLIENT_VERSION } from "../client-gate.js";
 import type { StartContext } from "./context.js";
 import { registerThisDevice } from "./devices.js";
@@ -11,15 +12,6 @@ const HOME = "https://home.example.com";
 const OWNER = "https://team.example.com";
 const KEY = "did:key:this-desktop";
 
-const membership = (n: number, ownerUrl: string): AccountMembership => ({
-  id: `m${n}`,
-  workspaceId: `ws-${n}`,
-  driveId: `drive-${n}`,
-  ownerUrl,
-  slug: `team-${n}`,
-  name: `Team ${n}`,
-  joinedAt: "2026-12-01T10:00:00.000Z",
-});
 const device = (
   key: string,
   change: Partial<AccountDevice> = {},
@@ -52,7 +44,7 @@ beforeEach(() => {
 function context(change: Partial<StartContext> = {}): StartContext {
   return {
     api: local,
-    memberships: [membership(1, OWNER)],
+    memberships: [accountMembership(1, OWNER)],
     devices: [],
     homeUrl: HOME,
     local,
@@ -91,7 +83,7 @@ describe("registering this device at start", () => {
 
   it("registers on the local Switchboard when it is the home of a solo account", async () => {
     await registerThisDevice(
-      context({ homeUrl: LOCAL, memberships: [membership(1, LOCAL)] }),
+      context({ homeUrl: LOCAL, memberships: [accountMembership(1, LOCAL)] }),
     );
     expect(local.devicesFake.devices.has(KEY)).toBe(true);
   });

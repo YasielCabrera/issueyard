@@ -19,6 +19,17 @@ function clockAt(start: number) {
   return { clock, read: () => new Date(clock.now) };
 }
 
+async function setup() {
+  const handle = await openDb();
+  const world = new World();
+  const service = new AllocatorService(
+    handle,
+    world.dispatcher,
+    world.ownership,
+  );
+  return { handle, world, service };
+}
+
 describe("allocator", () => {
   it("keeps the first plan dispatch time through replay and refuses a competing plan", async () => {
     const db = await openDb();
@@ -212,13 +223,7 @@ describe("allocator", () => {
   });
 
   it("gives an issue moved from A to B and back three numbers, two of them MOVED_OUT", async () => {
-    const handle = await openDb();
-    const world = new World();
-    const service = new AllocatorService(
-      handle,
-      world.dispatcher,
-      world.ownership,
-    );
+    const { handle, world, service } = await setup();
     await service.onOperations([world.create("t", "A")]);
     await world.drain(service);
     await service.onOperations([world.move("t", "B")]);
@@ -241,13 +246,7 @@ describe("allocator", () => {
   });
 
   it("raises the old project's floor when a move supersedes a number before it arrives", async () => {
-    const handle = await openDb();
-    const world = new World();
-    const service = new AllocatorService(
-      handle,
-      world.dispatcher,
-      world.ownership,
-    );
+    const { world, service } = await setup();
     await service.onOperations([world.create("first", "A")]);
     await world.drain(service);
     await service.onOperations([world.create("t", "A")]);
@@ -262,13 +261,7 @@ describe("allocator", () => {
 
   // AC 02-15
   it("raises the counter above a stored number from an older backup's owner", async () => {
-    const handle = await openDb();
-    const world = new World();
-    const service = new AllocatorService(
-      handle,
-      world.dispatcher,
-      world.ownership,
-    );
+    const { world, service } = await setup();
     await service.onOperations([world.create("a", "p1")]);
     await world.drain(service);
     world.issues.set("restored", {
@@ -331,13 +324,7 @@ describe("allocator", () => {
 
   // AC 02-14
   it("gives no number again after a rebuild, the deleted issue's included", async () => {
-    const handle = await openDb();
-    const world = new World();
-    const service = new AllocatorService(
-      handle,
-      world.dispatcher,
-      world.ownership,
-    );
+    const { handle, world, service } = await setup();
     for (const id of ["a", "b", "c"]) {
       await service.onOperations([world.create(id, "p1")]);
       await world.drain(service);
@@ -415,13 +402,7 @@ describe("allocator", () => {
   });
 
   it("ignores an ASSIGN_NUMBER signed by a member and works only for workspaces it owns", async () => {
-    const handle = await openDb();
-    const world = new World();
-    const service = new AllocatorService(
-      handle,
-      world.dispatcher,
-      world.ownership,
-    );
+    const { handle, world, service } = await setup();
     world.issues.set("t", { projectId: "p1", number: 9, formerNumbers: [] });
     await service.onOperations([
       fixture({

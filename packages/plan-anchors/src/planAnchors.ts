@@ -1,36 +1,25 @@
 import {
   contextFits,
   matchQuote,
+  type QuoteContext,
+  type QuoteSelector,
+  type QuoteSpan,
   type SearchText,
   searchText,
 } from "./quoteMatch.ts";
 
 /** 07 "Model behavior": source is at most 4,000 characters; context is 32. */
-export const PLAN_ANCHOR_SOURCE_MAX_CHARS = 4_000;
-export const PLAN_ANCHOR_SOURCE_CONTEXT_MAX_CHARS = 32;
-
-const SOURCE_MAX_CHARS = PLAN_ANCHOR_SOURCE_MAX_CHARS;
-const SOURCE_CONTEXT_MAX_CHARS = PLAN_ANCHOR_SOURCE_CONTEXT_MAX_CHARS;
-
-export type PlanQuote = {
-  readonly text: string;
-  readonly prefix: string;
-  readonly suffix: string;
-};
-
-export type PlanSourceContext = {
-  readonly prefix: string;
-  readonly suffix: string;
-};
+const SOURCE_MAX_CHARS = 4_000;
+export const SOURCE_CONTEXT_MAX_CHARS = 32;
 
 /**
  * The anchor a comment stores. `quote` is absent for a whole block. The plan
  * document stores an absent field as null, so null reads as absent.
  */
 export type PlanAnchor = {
-  readonly quote?: PlanQuote | null;
+  readonly quote?: QuoteSelector | null;
   readonly source: string;
-  readonly sourceContext?: PlanSourceContext | null;
+  readonly sourceContext?: QuoteContext | null;
   readonly revision: number;
 };
 
@@ -54,12 +43,6 @@ const BLOCK_MARKERS =
 const UNDERSCORES = /_+/g;
 const WORD_CHARACTER = /[\p{L}\p{N}]/u;
 
-/** A [start, end) range of a plan body. */
-export interface PlanSourceSpan {
-  readonly start: number;
-  readonly end: number;
-}
-
 export type PlanAnchorLocation =
   | {
       readonly status: "current" | "moved";
@@ -73,8 +56,8 @@ export type PlanAnchorLocation =
  * except inside a fenced code block, which is one block from its opening fence to its closing one.
  * A scanner, not a parser: it only has to find the passage around a quote.
  */
-export function planSourceBlocks(body: string): Array<PlanSourceSpan> {
-  const blocks: Array<PlanSourceSpan> = [];
+export function planSourceBlocks(body: string): Array<QuoteSpan> {
+  const blocks: Array<QuoteSpan> = [];
   let start = -1;
   let end = 0;
   let fence = "";
@@ -159,7 +142,7 @@ export function anchorFromSourceQuote(
  */
 export function anchorFromRenderedSelection(
   body: string,
-  span: PlanSourceSpan,
+  span: QuoteSpan,
   quote: PlanAnchor["quote"],
   revision: number,
 ): PlanAnchor {
@@ -185,11 +168,7 @@ export function anchorFromRenderedSelection(
 }
 
 /** `span` of `body`, cut to the source limit around `focus` when it is longer. */
-function sourceWindow(
-  body: string,
-  span: PlanSourceSpan,
-  focus: PlanSourceSpan,
-) {
+function sourceWindow(body: string, span: QuoteSpan, focus: QuoteSpan) {
   const margin = Math.max(
     0,
     Math.floor((SOURCE_MAX_CHARS - (focus.end - focus.start)) / 2),
@@ -242,10 +221,10 @@ export function locatePlanAnchor(
     : { status: "moved", ...found };
 }
 
-function locateSource(body: string, anchor: PlanAnchor): PlanSourceSpan | null {
+function locateSource(body: string, anchor: PlanAnchor): QuoteSpan | null {
   const { source, sourceContext } = anchor;
   if (source === "") return null;
-  let found: PlanSourceSpan | null = null;
+  let found: QuoteSpan | null = null;
   for (
     let start = body.indexOf(source);
     start !== -1;
@@ -262,7 +241,7 @@ function locateSource(body: string, anchor: PlanAnchor): PlanSourceSpan | null {
 
 function quoteFinder(
   body: string,
-): (quote: NonNullable<PlanAnchor["quote"]>) => PlanSourceSpan | null {
+): (quote: NonNullable<PlanAnchor["quote"]>) => QuoteSpan | null {
   let searched: ReadonlyArray<SearchText> | undefined;
   return (quote) => {
     searched ??= [searchText(body), searchText(body, markupMask(body))];
@@ -353,23 +332,4 @@ export function orderPlanCommentThreads<C extends PlanThreadComment>(
       const to = place(right);
       return from === to ? 0 : from - to;
     });
-}
-
-/**
- * The ordered threads of one plan, with each comment current, moved or
- * outdated against `body`. The plan page and `iy_plan_get` both call this,
- * so people and agents agree on the order and the state.
- */
-export function planThreads<C extends PlanThreadComment>(plan: {
-  readonly body: string;
-  readonly revision: number;
-  readonly comments: ReadonlyArray<C>;
-}): {
-  readonly revision: number;
-  readonly threads: Array<PlanCommentThread<C>>;
-} {
-  return {
-    revision: plan.revision,
-    threads: orderPlanCommentThreads(plan.body, plan.comments),
-  };
 }

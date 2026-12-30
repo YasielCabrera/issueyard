@@ -15,11 +15,11 @@ This directory is the maintained source for verifying the user-facing behavior o
 
 ## Driving conventions
 
-- A journey with one `test` can use the `page` fixture, as the template does. A file with several tests opens one browser context in `test.beforeAll`: `browser.newContext({ baseURL: desktop.stack.connectUrl, viewport: { width: 1440, height: 900 }, serviceWorkers: "block" })`. Keep its single page in a module variable and close the context in `test.afterAll`.
+- A journey with one `test` can use the `page` fixture, as the template does. A file with several tests opens one browser context in `test.beforeAll` with `openDesktopPage(browser, desktop)` from `fixture.js`. Keep the page it returns in a module variable and close its context in `test.afterAll`.
 - Add `test.describe.configure({ mode: "serial" });`. The steps share the stack, the sign-in and the page.
 - Do not use the per-test `page` fixture across tests. Connect's reactor lives in the browser context's storage, so a new context starts signed out and empty.
 - Name controls by role and `t("<key>")`, never by hard-coded English. Pass `exact: true` where names share a start (`New issue` and `New issue here`, `Plan` and `Plans`).
-- Use the product helpers in `../../tests/e2e/desktop/product.js` (`onboard`, `firstProject`, `anotherProject`, `createProject`, `openNewIssue`, `newIssue`, `createIssues`, `pick`) and `../../tests/e2e/desktop/views-world.js` (`board`, `column`, `card`, `row`, `drag`, `openWorkspace`).
+- Use the product helpers in `../../tests/e2e/desktop/product.js` (`onboard`, `firstProject`, `anotherProject`, `createProject`, `openNewIssue`, `newIssue`, `createIssue`, `pick`) and `../../tests/e2e/desktop/views-world.js` (`board`, `column`, `card`, `row`, `drag`, `openWorkspace`).
 - Wait on observable state with `expect(...)`, `expect.poll` or `expect(async () => ...).toPass()`. Do not use fixed sleeps.
 - Give a long journey `test.setTimeout(240_000)`. Stack start and seeding take most of a minute.
 - Read stored state as a second view: the Switchboard through `graphql(desktop.stack.switchboardUrl, () => owner.bearerToken())` from `world.js` (paths `"r"` and `"issueyard"`), where `owner = await desktop.renown.identity("owner")`, or Connect through `page.evaluate(() => window.ph.reactorClient...)`.

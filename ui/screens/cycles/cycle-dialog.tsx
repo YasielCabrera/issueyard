@@ -16,8 +16,13 @@ import {
   nextCycleName,
   nextCycleStart,
 } from "../../../packages/planning/src/index.js";
-import { t, type MessageKey } from "../../strings/index.js";
-import { stateIn, datesOf, type ProjectCycle } from "./model.js";
+import { t } from "../../strings/index.js";
+import {
+  stateIn,
+  datesOf,
+  type CycleError,
+  type ProjectCycle,
+} from "./model.js";
 
 export type CycleInput = {
   name: string;
@@ -37,7 +42,7 @@ export function CycleDialog(props: {
   cycle?: ProjectCycle;
   today: string;
   /** Resolves with an error name to show, or undefined when it applied. */
-  onSubmit: (input: CycleInput) => Promise<string | undefined>;
+  onSubmit: (input: CycleInput) => Promise<CycleError | undefined>;
   onClose: () => void;
 }) {
   const { cycle, today } = props;
@@ -56,7 +61,7 @@ export function CycleDialog(props: {
   const [custom, setCustom] = useState(
     cycle ? !matchesWeeks(initialStart, initialEnd) : false,
   );
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<CycleError>();
   const [busy, setBusy] = useState(false);
   const startLocked = state !== "UPCOMING";
   const endLocked = state === "COMPLETED";
@@ -158,11 +163,7 @@ export function CycleDialog(props: {
           ) : null}
           {error ? (
             <p role="alert" className="text-sm text-destructive">
-              {t(
-                (`cycles.error.${error}` in cycleErrors
-                  ? `cycles.error.${error}`
-                  : "cycles.error.generic") as MessageKey,
-              )}
+              {t(`cycles.error.${error}`)}
             </p>
           ) : null}
         </div>
@@ -178,14 +179,6 @@ export function CycleDialog(props: {
     </Dialog>
   );
 }
-
-const cycleErrors: Record<string, true> = {
-  "cycles.error.NameInvalid": true,
-  "cycles.error.GoalTooLong": true,
-  "cycles.error.InvalidCycleRange": true,
-  "cycles.error.CycleOverlap": true,
-  "cycles.error.CycleDatesLocked": true,
-};
 
 function matchesWeeks(start: string, end: string) {
   const { unit, count } = cycleLength(start, end);

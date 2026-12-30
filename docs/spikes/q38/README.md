@@ -22,7 +22,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q38
 ```
 
-It takes about four minutes, runs the three parts below one after the other, prints the report and writes it to [`last-run.json`](last-run.json). Addresses are stable; document ids and app keys change on every run. `Q38_ONLY=recipe|alternative|solo` runs one part and writes `last-run-<part>.json`.
+It takes about four minutes, runs the three parts below one after the other, prints the report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q38/last-run.json). Addresses are stable; document ids and app keys change on every run. `Q38_ONLY=recipe|alternative|solo` runs one part and writes `last-run-<part>.json`.
 
 ## Setup
 

@@ -7,9 +7,7 @@
  * Switchboard; the allocator numbers it. Extra members are written into the
  * members roster as the bot, and roster sync admits them.
  */
-import type { IReactorClient } from "@powerhousedao/reactor";
-import { addRelationshipAction } from "@powerhousedao/reactor";
-import { creationActions, generateId, type Action } from "document-model";
+import { generateId } from "document-model";
 import {
   CLIENT_VERSION,
   CLIENT_VERSION_HEADER,
@@ -21,10 +19,15 @@ import type {
   RenownDouble,
   TestIdentity,
 } from "../../tests/harness/renown/index.js";
-import type { SeedTimeline } from "../../tests/harness/seed/index.js";
 import { addSecondMember } from "../../tests/harness/second-member/index.js";
 import { seedBurnupFixtures } from "./burnup.js";
-import type { Call, SeedContext } from "./context.js";
+import {
+  createStamped,
+  execute,
+  type Call,
+  type InProcess,
+  type SeedContext,
+} from "./context.js";
 import { seedCycles } from "./cycles.js";
 import { seedInitiatives } from "./initiatives.js";
 import { createRng } from "./rng.js";
@@ -115,62 +118,6 @@ async function listed(call: Call, workspaceId: string, projectId: string) {
     if (!page.listIssues.hasMore) return keys;
     after = page.listIssues.endCursor;
   }
-}
-
-/**
- * A seeded run in this process (tests/harness/seed/): issues are created
- * through the Switchboard's own client from actions the timeline stamps,
- * as the reactor subgraph would create them with ids of its own.
- */
-export type InProcess = { client: IReactorClient; timeline: SeedTimeline };
-
-async function createStampedIssue(
-  inProcess: InProcess,
-  driveId: string,
-  policy: unknown,
-  init: (at: string, revisionId: string) => Action,
-): Promise<string> {
-  const { client, timeline } = inProcess;
-  const draft = await client.read.newDocument("issueyard/issue", {
-    name: "",
-  });
-  (draft.state as { auth?: unknown }).auth = policy;
-  timeline.header(draft);
-  const id = draft.header.id;
-  const stamp = (action: Action) => timeline.action(action);
-  const batch = await client.write.executeBatch({
-    jobs: [
-      {
-        key: "create",
-        documentId: id,
-        scope: "document",
-        branch: "main",
-        actions: creationActions(
-          draft,
-          draft.header.protocolVersions ?? {},
-        ).map(stamp),
-        dependsOn: [],
-      },
-      {
-        key: "parent",
-        documentId: driveId,
-        scope: "document",
-        branch: "main",
-        actions: [stamp(addRelationshipAction(driveId, id, "child"))],
-        dependsOn: ["create"],
-      },
-      {
-        key: "init",
-        documentId: id,
-        scope: "global",
-        branch: "main",
-        actions: [stamp(init(timeline.tick().toISOString(), timeline.id()))],
-        dependsOn: ["create"],
-      },
-    ],
-  });
-  await batch.readable;
-  return id;
 }
 
 /** The seeded owner's name, so the app's name step lets them through. */
@@ -288,9 +235,10 @@ export async function seedTracker(
       } as never);
     if (target.inProcess) {
       issueIds.push({
-        id: await createStampedIssue(
+        id: await createStamped(
           target.inProcess,
           createWorkspace.driveId,
+          "issueyard/issue",
           policy,
           init,
         ),
@@ -307,22 +255,9 @@ export async function seedTracker(
         { document: draft, parent: createWorkspace.driveId },
       );
       issueIds.push({ id: createDocument.id, projectId });
-      const action = init(new Date().toISOString(), generateId());
-      await reactor(
-        `mutation ($id: String!, $actions: [ActionInput!]!) { execute(documentIdOrSlug: $id, actions: $actions) { id } }`,
-        {
-          id: createDocument.id,
-          actions: [
-            {
-              id: action.id,
-              type: action.type,
-              timestampUtcMs: action.timestampUtcMs,
-              input: action.input,
-              scope: action.scope,
-            },
-          ],
-        },
-      );
+      await execute({ reactor }, createDocument.id, [
+        init(new Date().toISOString(), generateId()),
+      ]);
     }
     if ((n + 1) % 50 === 0) log(`created ${n + 1}/${options.issues}`);
   }
@@ -357,7 +292,6 @@ export async function seedTracker(
     await new Promise((resolve) => setTimeout(resolve, 1_000));
   }
   const context: SeedContext = {
-    call,
     client: target.inProcess?.client,
     workspaceId: createWorkspace.workspaceId,
     driveId: createWorkspace.driveId,

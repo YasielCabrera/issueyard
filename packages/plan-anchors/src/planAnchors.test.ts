@@ -6,7 +6,6 @@ import {
   locatePlanAnchor,
   orderPlanCommentThreads,
   planSourceBlocks,
-  planThreads,
   type PlanAnchor,
 } from "./planAnchors.ts";
 
@@ -541,7 +540,7 @@ describe("orderPlanCommentThreads", () => {
     ]);
   });
 
-  it("exposes the same threads from a plan's body, revision and comments", () => {
+  it("leaves deleted comments out", () => {
     const comments = [
       comment("gone", { anchor: quoted("three", "Gamma three.") }),
       comment("deleted", {
@@ -551,10 +550,6 @@ describe("orderPlanCommentThreads", () => {
       comment("alpha", { anchor: quoted("one", "Alpha one.") }),
     ];
     const ordered = orderPlanCommentThreads(body, comments);
-    expect(planThreads({ body, revision: 4, comments })).toEqual({
-      revision: 4,
-      threads: ordered,
-    });
     expect(ordered.map((thread) => thread.comment.id)).toEqual([
       "alpha",
       "gone",

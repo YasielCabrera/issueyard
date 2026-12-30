@@ -20,8 +20,6 @@ import { renderInRouter } from "../testing/render.js";
 import { renderIssue } from "../testing/issue-harness.js";
 import { ProjectFeatures } from "./project-features.js";
 
-afterEach(cleanup);
-
 describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
   // AC 09-15
   it("keeps the cycles and an issue's cycleId when turned off, hides the Cycles page and filter, and shows them again", async () => {
@@ -47,7 +45,7 @@ describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
       Issue.actions.setCycle({ cycleId: "c1", at: AT }),
     ]);
 
-    const { container } = render(
+    render(
       <ProjectFeatures
         project={store.document}
         role="admin"
@@ -70,7 +68,6 @@ describe("Project → Features: Cycles", { timeout: 30_000 }, () => {
       Issue.actions.setTitle({ title: "Edited while cycles are off", at: AT }),
     ]);
     expect(edited.state.global.cycleId).toBe("c1");
-    void container;
     cleanup();
 
     const page = (document: ProjectDocument) =>

@@ -1,14 +1,10 @@
 // 08 "Authentication" and "Routes and mutations" on an in-process
 // Switchboard that runs the project's package, with GitHub replaced by the
 // recorded double (16 "Shared harnesses").
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.js";
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Project } from "../../document-models/project/index.js";
 import { ROUTES } from "../../processors/github-sync/routes.js";
+import { addRepository, githubApi } from "../harness/github/binding.js";
 import { GitHubDouble, installGitHubDouble } from "../harness/github/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
@@ -33,13 +29,10 @@ let dave: TestIdentity;
 /** Every request and response body the test exchanged, for the token check. */
 const traffic: string[] = [];
 
-/** The harness loads the package as `issueyard-test-package`; production serves `/api/issueyard/`. */
 /** A route's JSON answer, loosely: each test reads the fields it expects. */
 type Answer = Record<string, string> & {
   repositories?: { lastSyncedAt: string | null }[];
 };
-
-const base = () => `${tracker.switchboard.url}/api/issueyard-test-package/`;
 
 async function route(
   method: "GET" | "POST",
@@ -47,22 +40,9 @@ async function route(
   caller?: TestIdentity,
   body?: Record<string, unknown>,
 ) {
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-  };
-  if (caller) headers.authorization = `Bearer ${await caller.bearerToken()}`;
-  const response = await fetch(base() + path, {
-    method,
-    headers,
-    body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
-  });
-  const text = await response.text();
-  traffic.push(JSON.stringify(body ?? {}), text);
-  return {
-    status: response.status,
-    body: (text ? JSON.parse(text) : {}) as Answer,
-  };
+  const answer = await githubApi(tracker)<Answer>(method, path, caller, body);
+  traffic.push(JSON.stringify(body ?? {}), JSON.stringify(answer.body));
+  return answer;
 }
 
 async function gql<T = Record<string, unknown>>(
@@ -201,36 +181,7 @@ describe("routes", () => {
     ).global.githubConnections[0].id;
     const repo = github.addRepo({ owner: "acme", name: "api" });
     github.addGitHubIssue(repo, { title: "From GitHub" });
-    repositoryId = generateId();
-    const project = await tracker.switchboard.client.read.get(projectId);
-    const backlog = (
-      project.state as unknown as {
-        global: { statuses: { id: string; category: string }[] };
-      }
-    ).global.statuses.find((status) => status.category === "BACKLOG")!;
-    const write = await tracker.switchboard.client.write.execute(
-      projectId,
-      "main",
-      [
-        Project.actions.addRepository({
-          repository: {
-            id: repositoryId,
-            host: "github.com",
-            owner: "acme",
-            name: "api",
-            githubRepoId: repo.id,
-            connectionId,
-            syncMode: "TWO_WAY",
-            intakeStatusId: backlog.id,
-            importClosedSince: null,
-            isDefault: true,
-            publishNewIssues: true,
-          },
-          at: new Date().toISOString(),
-        }),
-      ],
-    );
-    await write.readable;
+    repositoryId = await addRepository(tracker, projectId, repo, connectionId);
     const status = await until(
       () =>
         route(

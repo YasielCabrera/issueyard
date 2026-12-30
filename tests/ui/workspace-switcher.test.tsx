@@ -2,39 +2,24 @@
 // The workspace switcher (12 §4.1): the account's workspaces with the role
 // their rosters give the user, and the highlighted workspace's projects in
 // Starred, Recently opened, All and Hidden from the account's preferences.
-import {
-  act,
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
 import { SidebarProvider } from "../../ui/components/ui/sidebar.js";
-import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
 import { resetAccountSession } from "../../ui/lib/account.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
 import { CreateProjectHost } from "../../ui/screens/project/create-project-host.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import type {
-  ProjectDocument,
-  Role,
-  WorkspaceData,
-} from "../../ui/lib/workspace.js";
+import type { ProjectDocument, Role } from "../../ui/lib/workspace.js";
 import {
   ALICE,
+  AT,
+  membership,
   project,
   workspace,
+  workspaceData,
 } from "../../ui/screens/testing/documents.js";
+import { renderInRouter } from "../../ui/screens/testing/render.js";
 import { WorkspaceSwitcher } from "../../ui/shell/workspace-switcher.js";
 import { t } from "../../ui/strings/index.js";
 import { reactor, resetReactor } from "../views/reactor-mock.js";
@@ -98,20 +83,12 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
   };
 });
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 afterEach(() => {
   cleanup();
   resetReactor();
   resetAccountSession();
   otherDocs.clear();
 });
-
-const AT = "2026-12-01T10:00:00.000Z";
 
 function projects() {
   const api = project({ key: "API", name: "Gateway" });
@@ -172,59 +149,20 @@ function setup(options: { role?: Role } = {}) {
       },
     },
   ];
-  const role = options.role ?? "owner";
-  const data: WorkspaceData = {
-    driveId: "drive-1",
-    slug: "acme",
-    workspace: ws,
-    projects: all,
-    issues: [],
-    plans: [],
-    me: ALICE,
-    role,
-    roleFor: () => role,
-    folders: new Map(),
-  };
-  const page = () => (
+  const data = { ...workspaceData(ws, options.role), projects: all };
+  const { router } = renderInRouter(
     <IndexApiProvider api={new FakeIndexApi()}>
       <WorkspaceProvider data={data}>
         <CreateProjectHost>
-          <TooltipProvider>
-            <SidebarProvider>
-              <WorkspaceSwitcher />
-            </SidebarProvider>
-          </TooltipProvider>
+          <SidebarProvider>
+            <WorkspaceSwitcher />
+          </SidebarProvider>
         </CreateProjectHost>
       </WorkspaceProvider>
-    </IndexApiProvider>
+    </IndexApiProvider>,
+    "/acme/settings",
   );
-  const root = createRootRoute();
-  const router = createRouter({
-    routeTree: root.addChildren([
-      createRoute({ getParentRoute: () => root, path: "$", component: page }),
-    ]),
-    history: createMemoryHistory({ initialEntries: ["/acme/settings"] }),
-  });
-  render(<RouterProvider router={router} />);
   return { router, p, workspaceId: id };
-}
-
-function membership(
-  slug: string,
-  name: string,
-  driveId: string,
-  workspaceId: string,
-) {
-  return {
-    id: `m-${slug}`,
-    workspaceId,
-    driveId,
-    ownerUrl: "http://localhost:4001",
-    slug,
-    name,
-    joinedAt: AT,
-    leftAt: null,
-  };
 }
 
 async function openSwitcher() {

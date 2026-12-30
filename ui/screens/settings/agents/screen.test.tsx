@@ -9,8 +9,6 @@ import { ALICE, AT, BOB, signed, workspace } from "../../testing/documents.js";
 import type { AgentsApi } from "./api.js";
 import { AgentsSettings } from "./screen.js";
 
-afterEach(cleanup);
-
 const DID = "did:key:zDnaeAgentKeyForTheSettingsScreenTest1a2b3c4d";
 
 function fakeApi() {
@@ -77,12 +75,6 @@ describe("Workspace → Agents", () => {
     );
     expect(screen.getByText(t("settings.agents.description"))).toBeTruthy();
     expect(screen.getByText("Claude Code on alice-laptop")).toBeTruthy();
-    expect(
-      screen.queryByRole("button", { name: t("settings.agents.pair") }),
-    ).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: t("settings.agents.renew") }),
-    ).toBeNull();
   });
 
   it("shows the empty state", () => {

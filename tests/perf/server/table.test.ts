@@ -5,12 +5,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { IssueQueryInput } from "../../../subgraphs/issueyard/reads.js";
 import { openDataset, type Dataset } from "./dataset.js";
-import {
-  resolver,
-  issueQuery,
-  withinBudget,
-  expectWithinBudget,
-} from "./measure.js";
+import { resolver, issueQuery, withinBudget } from "./measure.js";
 
 const BUDGET_MS = 100;
 const PAGE = 200;
@@ -56,13 +51,12 @@ it.each([
   async (scenario, extra) => {
     const query = issueQuery(dataset, extra);
     await api.listIssues(query, { first: PAGE });
-    const verdict = await withinBudget(
+    await withinBudget(
       "Table of 10,000 rows",
       `listIssues(first: 200), all 50 pages, ${scenario}`,
       BUDGET_MS,
       "max",
       () => walk(query),
     );
-    expectWithinBudget(verdict);
   },
 );

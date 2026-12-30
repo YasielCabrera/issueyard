@@ -20,12 +20,7 @@ import type { Workspace } from "document-models/workspace";
 import { useEffect, useMemo, useState } from "react";
 import { browserProfile } from "./browser-profile.js";
 import { watchDriveFiles, type FileNode } from "./drive-listing.js";
-export {
-  DRIVE_CHILD,
-  filesFromEdges,
-  type FileNode,
-  type DriveEdge,
-} from "./drive-listing.js";
+export type { FileNode } from "./drive-listing.js";
 
 export const WORKSPACE_TYPE = "issueyard/workspace";
 export const PROJECT_TYPE = "issueyard/project";
@@ -108,12 +103,6 @@ export function filesOfType(nodes: readonly FileNode[], type: string) {
     (node) => node.kind === "file" && node.documentType === type,
   );
 }
-
-/** The project an issue document lives in, from its state. */
-export const projectOf = (
-  issue: IssueDocument,
-  projects: readonly ProjectDocument[],
-) => projects.find((p) => p.header.id === issue.state.global.projectId);
 
 /**
  * Looks `ref` up among the issues this device holds (06 "Issue open
@@ -211,12 +200,6 @@ export type WorkspaceData = {
   role: Role | null;
   /** The role the rosters give `address`. */
   roleFor: (address: string) => Role | null;
-  /**
-   * The project folder ids by project id. Always empty: a workspace drive
-   * keeps its documents at the root (02 "createProject"), so new issues go
-   * there too.
-   */
-  folders: Map<string, { root?: string; issues?: string }>;
 };
 
 /**
@@ -271,7 +254,6 @@ export function useWorkspaceData(
       me,
       role: me ? roleFor(me) : null,
       roleFor,
-      folders: new Map(),
     };
   }, [
     driveId,

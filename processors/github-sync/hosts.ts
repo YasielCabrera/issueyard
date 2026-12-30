@@ -7,7 +7,7 @@ export type HostResolver = (host: string) => Promise<string[]>;
 
 const cache = new Map<string, Promise<void>>();
 
-const defaultResolver: HostResolver = async (host) =>
+export const defaultResolver: HostResolver = async (host) =>
   (await lookup(host, { all: true })).map((entry) => entry.address);
 
 /** Drops the one-time resolution cache. Tests use it between cases. */

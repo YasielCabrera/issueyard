@@ -4,7 +4,7 @@
 // backend makes reactorClient "remote", so this Connect builds no local
 // reactor). Developers use it to inspect drives, documents and operation
 // history; it is never installed or deployed.
-import connect from "../connect/host.js";
+import { remoteReactor } from "../connect/host.js";
 import switchboard, { withoutHostedGuard } from "../switchboard/host.js";
 
 /** @satisfies {PHHost} */
@@ -40,34 +40,7 @@ export default {
           "@powerhousedao/connect/plugins/generic",
         ],
       },
-      // Every URL is the switchboard member's output (what it actually
-      // bound), so the compound starts it first.
-      reactor: {
-        // the override is a full statement: keep the connect host's protocol
-        protocol: connect.reactor.protocol,
-        backends: {
-          // The switchboard, by the address of its system drive.
-          sb: {
-            kind: "remote",
-            remote: {
-              url: {
-                $output: {
-                  host: "switchboard",
-                  path: ["drives", "system", "url"],
-                },
-              },
-            },
-          },
-        },
-        // Every drive the switchboard member serves, by the URL it reports,
-        // in key-sorted order.
-        drives: {
-          $map: {
-            over: { $output: { host: "switchboard", path: ["drives"] } },
-            to: { slug: { $key: true }, remote: { url: { $item: ["url"] } } },
-          },
-        },
-      },
+      reactor: remoteReactor,
     },
   },
 };
