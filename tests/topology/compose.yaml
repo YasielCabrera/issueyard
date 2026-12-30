@@ -4,9 +4,10 @@
 # service publishes a port, and the project name is the caller's, so lanes
 # and CI jobs don't collide. Start it with tests/topology/run.sh.
 #
-# The services run this checkout from a bind mount (`ph-cli run switchboard`,
-# the code the hosted image runs), with node_modules, dist and .ph in named
-# volumes. The runner hosts the Renown double (alias `renown`) and signs the
+# The services run a copy of this checkout (`ph-cli run switchboard`, the code
+# the hosted image runs), which `prepare` puts in the `work` volume with its
+# node_modules, dist and .ph. They share one mount because `ph-cli build`
+# renames its output into dist, and a rename can't cross mounts. The runner hosts the Renown double (alias `renown`) and signs the
 # hosted bot in; the hosted and desktop services wait for what it writes.
 name: ${COMPOSE_PROJECT_NAME:-iy-topology}
 
@@ -19,10 +20,7 @@ x-node: &node
   working_dir: /work
   init: true
   volumes:
-    - ${TOPOLOGY_ROOT}:/work
-    - nm:/work/node_modules
-    - dist:/work/dist
-    - ph:/work/.ph
+    - work:/work
     - home:/home/dev
 
 x-hosted-env: &hosted-env
@@ -54,10 +52,16 @@ services:
     environment:
       <<: *env
       PNPM_VERSION: ${PNPM_VERSION}
+    volumes:
+      - ${TOPOLOGY_ROOT}:/checkout:ro
+      - work:/work
+      - home:/home/dev
     command:
       - bash
       - -ec
       - |
+        find . -mindepth 1 -maxdepth 1 ! -name node_modules ! -name dist ! -name .ph -exec rm -rf {} +
+        tar -C /checkout --exclude=./.git --exclude=node_modules --exclude=./dist --exclude=./.ph -cf - . | tar -xf -
         if [ "$$(uname -m)" = aarch64 ] && ! command -v g++ >/dev/null; then
           apt-get update -qq
           apt-get install -y --no-install-recommends make g++
@@ -97,10 +101,7 @@ services:
     environment:
       <<: *hosted-env
     volumes:
-      - ${TOPOLOGY_ROOT}:/work
-      - nm:/work/node_modules
-      - dist:/work/dist
-      - ph:/work/.ph
+      - work:/work
       - home:/home/dev
       - hosted:/data
     command:
@@ -139,10 +140,7 @@ services:
       # A replica reaches the hosted Switchboard over https (attachReplica).
       NODE_EXTRA_CA_CERTS: /ca/caddy/pki/authorities/local/root.crt
     volumes:
-      - ${TOPOLOGY_ROOT}:/work
-      - nm:/work/node_modules
-      - dist:/work/dist
-      - ph:/work/.ph
+      - work:/work
       - home:/home/dev
       - desktop-a:/data
       - caddy:/ca:ro
@@ -175,10 +173,7 @@ services:
       TOPOLOGY_DESKTOP_A_URL: http://desktop-a:8879
       TOPOLOGY_DESKTOP_B_URL: http://desktop-b:8879
     volumes:
-      - ${TOPOLOGY_ROOT}:/work
-      - nm:/work/node_modules
-      - dist:/work/dist
-      - ph:/work/.ph
+      - work:/work
       - home:/home/dev
       - hosted:/hosted
       - caddy:/ca:ro
@@ -197,9 +192,7 @@ services:
       caddy: { condition: service_started }
 
 volumes:
-  nm:
-  dist:
-  ph:
+  work:
   home:
   pg:
   caddy:
