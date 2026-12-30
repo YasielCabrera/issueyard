@@ -55,6 +55,8 @@ import { sharing, sharingStarted } from "../../processors/sharing/index.js";
 import {
   agentLastUsed,
   tailnet,
+  type Tailnet,
+  type TailnetStatus,
 } from "../../processors/agent-gateway/index.js";
 import { delegationHeld } from "./agent-delegation.js";
 import {
@@ -110,6 +112,26 @@ function header(request: Request, name: string): string | undefined {
     name
   ];
   return Array.isArray(value) ? value[0] : value;
+}
+
+/** What `ask` learns about Tailscale, told to this desktop's owner alone. */
+async function ownerTailnet(
+  user: { address: string } | undefined,
+  ask: (net: Tailnet) => Promise<TailnetStatus>,
+): Promise<Response> {
+  const net = tailnet();
+  const owner = net?.owner();
+  return Response.json(
+    net && owner && owner === user?.address.toLowerCase()
+      ? await ask(net)
+      : {
+          state: "unavailable",
+          dnsName: null,
+          serving: null,
+          missing: [],
+          sync: { url: null },
+        },
+  );
 }
 
 /** The package's version, from its `package.json` in the source tree or beside `dist/`. */
@@ -687,6 +709,9 @@ export class IssueyardSubgraph extends Subgraph {
       host,
       url:
         process.env.ISSUEYARD_HOME_URL ??
+        // A phone calls a desktop by its Tailscale name. What it creates here
+        // still belongs to this desktop.
+        tailnet()?.origin() ??
         (hostHeader ? `http://${hostHeader}` : ""),
       allowedAccounts: (process.env.ISSUEYARD_ALLOWED_ACCOUNTS ?? "")
         .split(",")
@@ -1060,18 +1085,13 @@ export class IssueyardSubgraph extends Subgraph {
       this.http.get(
         "bridge/tailnet",
         { auth: "renown", body: "none" },
-        async (_request, ctx) => {
-          const resolver = tailnet();
-          const owner = resolver?.owner();
-          if (!resolver || !owner || owner !== ctx.user?.address.toLowerCase())
-            return Response.json({
-              state: "unavailable",
-              dnsName: null,
-              serving: null,
-              missing: [],
-            });
-          return Response.json(await resolver.status());
-        },
+        (_request, ctx) => ownerTailnet(ctx.user, (net) => net.status()),
+      ),
+      // Lets the owner's other devices sync with this one (15 "The phone app").
+      this.http.post(
+        "bridge/tailnet",
+        { auth: "renown", body: "none" },
+        (_request, ctx) => ownerTailnet(ctx.user, (net) => net.share()),
       ),
       this.http.nodeRoute({
         method: "GET",

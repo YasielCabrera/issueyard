@@ -5,7 +5,7 @@ import {
 } from "@powerhousedao/reactor-browser";
 import type { OpeningOrganization } from "./owner-preview.js";
 import { attachBrowserDrive } from "./browser-drive.js";
-import { chosenHome } from "./home-store.js";
+import { chosenHome, seenFromHere } from "./home-store.js";
 import { readHostedSettings } from "./hosted-home.js";
 import {
   active,
@@ -28,7 +28,7 @@ export async function attachStandaloneDrive(
   expectedWorkspaceId?: string,
   onVerified?: (opening: OpeningOrganization) => void,
 ) {
-  const origin = originOf(url);
+  const origin = originOf(seenFromHere(url));
   const signedIn = () => getPHStore()?.renown?.user?.address.toLowerCase();
   const address = signedIn();
   if (!address) throw new Error(driveText("drive.attach.signIn"));

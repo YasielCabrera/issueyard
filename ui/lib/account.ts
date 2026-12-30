@@ -13,7 +13,7 @@ import { useReactorClient } from "./reactor.js";
 import { Account } from "document-models/account";
 import { useCallback, useSyncExternalStore } from "react";
 import { at } from "./dispatch.js";
-import { accountDocument } from "./home-store.js";
+import { accountDocument, seenFromHere } from "./home-store.js";
 
 export const ACCOUNT_TYPE = "issueyard/account";
 
@@ -216,8 +216,10 @@ function storeFor(client: Client, address: string): Store {
               id: document.header.id,
               displayName: shownName(address, created.localName),
               homeUrl:
-                (document.state as { global?: { homeUrl?: string | null } })
-                  .global?.homeUrl ?? null,
+                seenFromHere(
+                  (document.state as { global?: { homeUrl?: string | null } })
+                    .global?.homeUrl ?? "",
+                ) || null,
               devices:
                 (
                   document.state as {

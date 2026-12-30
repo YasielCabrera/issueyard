@@ -80,7 +80,7 @@ The bridge sends its release in the `X-Issueyard-Client-Version` header and as i
 node -e "fetch('http://<name>.ts.net:7879/api/issueyard/bridge/setup.mjs?client=claude').then(r=>r.text()).then(s=>import('data:text/javascript,'+encodeURIComponent(s)))"
 ```
 
-In this release Tailscale Serve is set up by hand, with three mounts on the Switchboard's port: `/api/issueyard`, `/attachments` and `/graphql/issueyard-public` (the bridge's version check). `tailscale serve --bg --http=<port> --set-path=<path> http://127.0.0.1:<port><path>` adds one.
+The bridge needs three Tailscale Serve mounts on the Switchboard's port: `/api/issueyard`, `/attachments` and `/graphql/issueyard-public` (the bridge's version check). `tailscale serve --bg --http=<port> --set-path=<path> http://127.0.0.1:<port><path>` adds one by hand. **Share through Tailscale** ([04](04-identity-and-access.md#another-device)) adds these three with the paths a phone needs, over `https`.
 
 It is built on `@issueyard/agent-client`, a library in this repository that handles pairing, key storage, bearer tokens, signing, the commit step, `tools/list` passthrough and uploads of local files. Nothing else uses the library in v1.
 

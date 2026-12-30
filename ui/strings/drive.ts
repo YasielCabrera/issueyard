@@ -38,6 +38,35 @@ export const driveStrings = {
   "drive.setup.copy": "Copy address",
   "drive.setup.useAddress":
     "In Connect, choose Add drive and paste this address. On desktop, paste it in Join workspace. Sign in with the same Renown account.",
+  "drive.setup.scanAddress":
+    "In Issueyard on your phone, choose Scan QR code. Sign in with the same Renown account.",
+  "drive.setup.qr": "QR code with this workspace’s address",
+  "drive.scan.open": "Scan QR code",
+  "drive.scan.title": "Scan QR code",
+  "drive.scan.body":
+    "On your other device, open Settings → General and find Sync on another device.",
+  "drive.scan.viewfinder": "Camera view",
+  "drive.scan.noCamera":
+    "Issueyard can’t use the camera. Allow it in your phone’s settings, or enter the address.",
+  "drive.scan.wrongCode":
+    "This isn’t an Issueyard code. Scan the one under Sync on another device.",
+  "drive.tailnet.unavailable":
+    "To sync your phone with this computer, install Tailscale on both and sign in.",
+  "drive.tailnet.stopped":
+    "Tailscale is stopped on this computer. Start it to sync your phone.",
+  "drive.tailnet.share":
+    "Share Issueyard with your own Tailscale devices to sync your phone with this computer.",
+  "drive.tailnet.shareAction": "Share through Tailscale",
+  "drive.tailnet.sharing": "Sharing…",
+  "drive.tailnet.enable":
+    "Your tailnet doesn’t allow sharing over HTTPS yet. Turn it on in Tailscale, then try again.",
+  "drive.tailnet.enableAction": "Open Tailscale",
+  "drive.tailnet.conflict":
+    "Another app already uses {paths} in Tailscale Serve. Remove it there, then try again.",
+  "drive.tailnet.failed":
+    "Tailscale didn’t share Issueyard. Check Tailscale on this computer, then try again.",
+  "drive.tailnet.reach":
+    "Your phone reaches this computer through Tailscale while both are connected and Issueyard is open here. Changes made in between sync later.",
   "drive.setup.driveId": "Drive ID",
   "drive.setup.details": "Server details",
   "drive.setup.find": "Find workspaces",

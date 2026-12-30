@@ -2,6 +2,7 @@ import type { HostPlugin } from "@powerhousedao/host-core";
 import type { IncomingMessage, Server } from "node:http";
 
 export const GUARDED: RegExp[];
+export const PHONE_ORIGINS: string[];
 export function acceptedOrigins(
   env: Record<string, string | undefined>,
 ): string[] | null;

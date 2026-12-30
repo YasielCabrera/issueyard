@@ -5,6 +5,7 @@ import { userKey } from "./browser-profile.js";
 import { useRouter, useRouterState } from "@tanstack/react-router";
 import { useCallback, type ComponentProps, type MouseEvent } from "react";
 import { useAccountPreferences } from "./account.js";
+import { drivePath } from "./organization-route.js";
 
 const segment = encodeURIComponent;
 
@@ -91,11 +92,26 @@ export function AppLink({
 }
 
 const LAST_WORKSPACE = "issueyard:last-workspace";
+const SCANNED_WORKSPACE = "issueyard:scanned-workspace";
+
+/** Has the sign-in that follows open the workspace a scanned code named. Per tab, because it comes before the account is known. */
+export function openFirst(driveId: string | undefined) {
+  try {
+    if (driveId) sessionStorage.setItem(SCANNED_WORKSPACE, drivePath(driveId));
+    else sessionStorage.removeItem(SCANNED_WORKSPACE);
+  } catch {
+    // Without storage the last workspace opens instead.
+  }
+}
 
 /** The last workspace opened on this device (03 "Account preferences": per device). */
 export function lastWorkspace(): string | undefined {
   try {
-    return localStorage.getItem(userKey(LAST_WORKSPACE)) ?? undefined;
+    return (
+      sessionStorage.getItem(SCANNED_WORKSPACE) ??
+      localStorage.getItem(userKey(LAST_WORKSPACE)) ??
+      undefined
+    );
   } catch {
     return undefined;
   }
@@ -103,6 +119,7 @@ export function lastWorkspace(): string | undefined {
 
 export function rememberWorkspace(slug: string) {
   try {
+    sessionStorage.removeItem(SCANNED_WORKSPACE);
     localStorage.setItem(userKey(LAST_WORKSPACE), slug);
   } catch {
     // Without storage, `/` goes to onboarding, which finds the workspace again.

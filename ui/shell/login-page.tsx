@@ -17,9 +17,16 @@ import {
   type ReactNode,
 } from "react";
 import { Identicon } from "../components/identicon.js";
+import { ScanConnection } from "../components/scan-connection.js";
+import { setupFailure } from "../embedded/organization-picker.js";
 import { Button } from "../components/ui/button.js";
 import { Input } from "../components/ui/input.js";
 import { Label } from "../components/ui/label.js";
+import {
+  checkConnection,
+  type ConnectionLink,
+} from "../lib/connection-link.js";
+import { openFirst } from "../lib/links.js";
 import { canReach, localSwitchboardOrigin } from "../lib/first-run.js";
 import { chooseHome, isHomeUrl } from "../lib/home-store.js";
 import {
@@ -296,11 +303,20 @@ function OtherAccountForm(props: { onBack: () => void }) {
   const router = useRouter();
   const renownReady = useRenown() !== undefined;
   const [url, setUrl] = useState("");
+  const [link, setLink] = useState<ConnectionLink>();
+  const [failure, setFailure] = useState<string>();
   const invalid = url !== "" && !isHomeUrl(url);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!isHomeUrl(url)) return;
+    try {
+      if (link) await checkConnection(link);
+    } catch (error) {
+      setFailure(setupFailure(error).text);
+      return;
+    }
     chooseHome(new URL(url).origin);
+    openFirst(link?.driveId);
     forgetAccount();
     // The first run takes a new account from here, so Renown returns to it.
     await router.navigate({ href: "/onboarding" });
@@ -324,6 +340,13 @@ function OtherAccountForm(props: { onBack: () => void }) {
           {t("login.other.body")}
         </p>
       </div>
+      <ScanConnection
+        onLink={(scanned) => {
+          setUrl(scanned.origin);
+          setLink(scanned);
+          setFailure(undefined);
+        }}
+      />
       <div className="flex flex-col gap-1">
         <Label htmlFor="login-home" className="text-xs">
           {t("login.other.url")}
@@ -335,11 +358,15 @@ function OtherAccountForm(props: { onBack: () => void }) {
           spellCheck={false}
           placeholder={t("login.other.url.placeholder")}
           aria-invalid={invalid || undefined}
-          onChange={(event) => setUrl(event.target.value)}
+          onChange={(event) => {
+            setUrl(event.target.value);
+            setLink(undefined);
+            setFailure(undefined);
+          }}
         />
-        {invalid && (
+        {(invalid || failure) && (
           <p role="alert" className="text-xs text-destructive-text">
-            {t("onboarding.home.invalid")}
+            {invalid ? t("onboarding.home.invalid") : failure}
           </p>
         )}
       </div>

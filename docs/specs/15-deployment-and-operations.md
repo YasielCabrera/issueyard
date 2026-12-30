@@ -15,6 +15,7 @@ This spec says how each shape is installed, configured, backed up, upgraded and 
 | Artifact | Built by | Contains | Runs | From |
 |---|---|---|---|---|
 | Desktop installer (nsis, dmg, deb and AppImage) | `ph run connect build`, `pnpm run build`, `pnpm bridge:build`, `node scripts/build-desktop.mjs`, in that order, with Rust and the Tauri CLI ([02](02-architecture.md#hosts)) | The built Connect, the Switchboard with our package, the Tauri shell from `hosts/desktop/app.json` | On the user's machine, as the `desktop` host | M7, the desktop release, with signed updates. `.github/workflows/desktop-release.yml` builds the installers on Windows, macOS (Apple silicon) and Linux; run by hand it publishes them as GitHub release `v<version>`, which feeds the updater ([Releasing the desktop app](#releasing-the-desktop-app)). The OS installers are unsigned until publish; each OS signing step switches on when its secrets exist ([13](13-open-questions.md#prerequisites)). A build installed today doesn't start its stack ([13](13-open-questions.md#platform-defects-found-on-630-dev17)) |
+| Phone app (Android, iOS), a prototype | `deploy/phone`: the web client from `ph run connect build` in a Tauri shell ([The phone app](#the-phone-app)) | The built Connect with its own reactor. No Switchboard | On the user's phone, synced with a hosted owner, or with a desktop through Tailscale | Not released |
 | Hosted Switchboard image | `deploy/Dockerfile`, target `switchboard` | Node, this repository's source and its build, our host files and plugins | As an account's home or a team's owner | M8; hardened in M9 |
 | Hosted Connect image | `deploy/Dockerfile`, target `connect` | The static site from `ph run connect build` and a web server | Behind the same TLS terminator as the Switchboard, on its own origin | M8; hardened in M9 |
 
@@ -123,6 +124,15 @@ A link to the desktop Connect, such as `http://127.0.0.1:6879/powerhouse/issue/P
 3. The operating system hands the link to the app, the shell brings the window forward and passes it to the page, and the page opens the path. The shell and the page accept only a path on the app's own origin: it starts with `/`, and not with `//` or `/\`.
 
 The browser asks before it opens the app; Chrome offers to remember the answer. The tab stays open, since a page can't close a tab it didn't open. The first-run page (`/onboarding`) never hands over.
+
+## The phone app
+
+`deploy/phone` packages the site `ph run connect build` makes, unchanged, in a Tauri 2 shell. It has no screens, no routes and no build of its own: a change to the web client is a change to the phone app. Its build steps are in [`deploy/phone/README.md`](../../deploy/phone/README.md).
+
+- **The reactor runs on the phone,** in the page, with its store in the web view's IndexedDB. The app opens and edits offline, and sends what it kept when the connection returns. `assets.ts` sets `connect.instance.reactorClient` to `in-process` because Android gives a page the app serves itself no shared worker (tauri-apps/wry#1709).
+- **It syncs with a Switchboard,** like every web client: a hosted owner, or a desktop's own Switchboard through Tailscale. How it learns the address is in [04](04-identity-and-access.md#another-device).
+- **The shell adds one command,** `open_external`, the desktop shell's own. Sign-in opens Renown in the phone's browser, and the page waits for the approval there.
+- **Limits of the prototype.** Every open workspace is held in the web view's memory. The app reads a code only through its own scanner: it registers no `issueyard://` scheme with the system. The layout is what [12 §7](12-design-system.md#7-accessibility-and-responsiveness) gives below 768 px.
 
 ## Bot identity
 

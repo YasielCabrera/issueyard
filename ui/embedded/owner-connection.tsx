@@ -4,6 +4,7 @@ import { Button } from "../components/ui/button.js";
 import { Input } from "../components/ui/input.js";
 import { Label } from "../components/ui/label.js";
 import { Textarea } from "../components/ui/textarea.js";
+import { ScanConnection } from "../components/scan-connection.js";
 import type { Owner } from "../lib/organization-owner.js";
 import { shortAddress } from "../lib/short-address.js";
 import { driveText } from "../strings/drive.js";
@@ -43,6 +44,13 @@ export function OwnerConnection({
           discover(key);
         }}
       >
+        <ScanConnection
+          disabled={busy}
+          onLink={(link) => {
+            onUrl(link.address);
+            setKey(link.appKey);
+          }}
+        />
         <div className="flex flex-col gap-2">
           <Label htmlFor={id + "-url"}>
             {driveText("drive.setup.address")}

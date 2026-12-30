@@ -5,7 +5,12 @@ import {
 import { ownerToken } from "../lib/owner-authorization.js";
 import { savedOrganization } from "../lib/organization-owner.js";
 import { useEffect } from "react";
-import { chosenHome, isHomeUrl, sameHome } from "../lib/home-store.js";
+import {
+  chosenHome,
+  isHomeUrl,
+  sameHome,
+  seenFromHere,
+} from "../lib/home-store.js";
 import { reloadAccount, useAccount } from "../lib/account.js";
 import { localSwitchboardOrigin } from "../lib/first-run.js";
 import { graphqlIndexApi } from "../lib/index-api.js";
@@ -59,7 +64,8 @@ export function StartTasks() {
           /* A damaged record cannot redirect other start tasks. */
         }
       }
-    const apiFor = (url: string) => {
+    const apiFor = (stored: string) => {
+      const url = seenFromHere(stored);
       if (!isHomeUrl(url) || !current)
         throw new Error("Unavailable Switchboard");
       const origin =

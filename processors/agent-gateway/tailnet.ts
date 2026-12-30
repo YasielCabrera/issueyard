@@ -10,6 +10,8 @@ export type TailnetStatus = {
   dnsName: string | null;
   serving: string | null;
   missing: string[];
+  /** The https URL another device syncs with, when every sync path is shared. */
+  sync: { url: string | null };
 };
 
 export type Tailnet = {
@@ -18,7 +20,13 @@ export type Tailnet = {
     headers: Record<string, string | string[] | undefined>;
   }): Promise<TailnetCaller | null>;
   status(): Promise<TailnetStatus>;
+  /** Adds the sync paths to Tailscale Serve; says why when it can't. */
+  share(): Promise<
+    TailnetStatus & { enableUrl?: string; conflicts?: string[] }
+  >;
   owner(): string | null;
+  /** This Switchboard's own loopback address. */
+  origin(): string | null;
 };
 
 const TAILNET = Symbol.for("issueyard.tailnet");
