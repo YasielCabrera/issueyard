@@ -22,7 +22,7 @@ export function buildHost(target: string) {
   const read = <T>(name: string) =>
     JSON.parse(readFileSync(join(root, name), "utf8")) as T;
   write(".test-connect", "fixture");
-  for (const name of ["pnpm-lock.yaml", "pnpm-workspace.yaml", ".npmrc"])
+  for (const name of ["pnpm-lock.yaml", "pnpm-workspace.yaml"])
     cpSync(join(root, name), join(dest, name));
   cpSync(
     join(root, "deploy/backup/package.json"),

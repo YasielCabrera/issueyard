@@ -88,7 +88,14 @@ export function IssueMenuItems(props: {
       copyText(kind, kind === "id" ? rows : [props.row], data, drive),
     );
   const project = projectById(data, props.row.projectId);
-  const labels = labelChoices(data, view.scope);
+  // An agent can nest an issue of another project here, so its own project
+  // decides the labels.
+  const labels = labelChoices(
+    data,
+    workspaceScope
+      ? view.scope
+      : { kind: "project", projectId: props.row.projectId },
+  );
   const today = viewerClock().today;
   const sameProject = rows.every((r) => r.projectId === props.row.projectId);
 

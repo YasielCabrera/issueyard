@@ -26,7 +26,7 @@ playwright=$(sed -n "s/^  '@playwright\/test@\([0-9][0-9.]*\)':.*/\1/p" "$root/p
   exit 1
 }
 export TOPOLOGY_IMAGE=${TOPOLOGY_IMAGE:-mcr.microsoft.com/playwright:v${playwright}-noble}
-PNPM_VERSION=$(sed -n 's/^  "packageManager": "pnpm@\(.*\)",/\1/p' "$root/package.json")
+PNPM_VERSION=$(sed -n 's/^  "packageManager": "pnpm@\([^"]*\)",\{0,1\}$/\1/p' "$root/package.json")
 export PNPM_VERSION
 export TOPOLOGY_VITEST_ARGS="$*"
 

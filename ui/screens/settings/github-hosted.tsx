@@ -131,6 +131,7 @@ export function GitHubHosted(props: {
               value={webhook.url}
             />
             <CopyButton
+              key={webhook.url}
               size="sm"
               value={webhook.url}
               label={t("github.webhook.copy")}

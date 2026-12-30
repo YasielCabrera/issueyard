@@ -63,7 +63,7 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: node_modules
-        key: modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.node }}-${{ steps.versions.outputs.manifest }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc') }}
+        key: modules-${{ runner.os }}-${{ runner.arch }}-${{ steps.versions.outputs.node }}-${{ steps.versions.outputs.manifest }}-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml') }}
     - if: steps.modules.outputs.cache-hit != 'true'
       shell: bash
       run: |

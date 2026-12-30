@@ -142,6 +142,22 @@ afterEach(() => {
   harness.attach = () => Promise.resolve();
 });
 
+function routeData(value: unknown): WorkspaceRouteData | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  if ("attaching" in value) return { attaching: true };
+  if ("failed" in value && "name" in value && typeof value.name === "string")
+    return { failed: true, name: value.name };
+  if ("driveId" in value && typeof value.driveId === "string")
+    return { driveId: value.driveId };
+  return undefined;
+}
+
+function routeSlug(value: unknown) {
+  if (!value || typeof value !== "object" || !("workspace" in value))
+    return undefined;
+  return typeof value.workspace === "string" ? value.workspace : undefined;
+}
+
 function renderApp() {
   harness.accounts = [
     {
@@ -192,9 +208,9 @@ function renderApp() {
     component: WorkspacePage,
   });
   function WorkspacePage(): ReactNode {
-    const { workspace: slug } = space.useParams() as { workspace: string };
-    const data = space.useLoaderData() as WorkspaceRouteData;
-    return <WorkspaceRouteBody slug={slug} data={data} />;
+    const slug = routeSlug(space.useParams());
+    const data = routeData(space.useLoaderData());
+    return data && slug ? <WorkspaceRouteBody slug={slug} data={data} /> : null;
   }
   const router = createRouter({
     routeTree: root.addChildren([app.addChildren([space])]),
