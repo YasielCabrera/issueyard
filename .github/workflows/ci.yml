@@ -5,7 +5,7 @@
 #
 # A public repository's ubuntu-latest runner has 4 vCPUs (2 cores with SMT),
 # and an account on GitHub Free runs at most 20 jobs at once: past that, jobs
-# queue. So a push runs at most 18 jobs at once, including the build consumers.
+# queue. So a push runs at most 19 jobs at once, including the build consumers.
 name: CI
 
 # Every commit of a pull request is a push, so pushes alone run CI once per
@@ -143,6 +143,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The webhook and pull fixtures otherwise land together on the
+          # longest unit shard. Run GitHub sync once on its own runner.
+          - { suite: unit, shard: github-sync }
           - { suite: unit, shard: 1/4 }
           - { suite: unit, shard: 2/4 }
           - { suite: unit, shard: 3/4 }
@@ -165,7 +168,12 @@ jobs:
         run: |
           mkdir -p tests/.data
           sudo mount -t tmpfs -o size=2g,uid=$(id -u),gid=$(id -g) tmpfs tests/.data
-      - run: pnpm test:${{ matrix.suite }} --shard=${{ matrix.shard }}
+      - if: matrix.shard == 'github-sync'
+        run: pnpm test:unit processors/github-sync/
+      - if: matrix.suite == 'unit' && matrix.shard != 'github-sync'
+        run: pnpm test:unit --exclude 'processors/github-sync/**' --shard=${{ matrix.shard }}
+      - if: matrix.suite != 'unit'
+        run: pnpm test:${{ matrix.suite }} --shard=${{ matrix.shard }}
       - run: scripts/ci/budget.sh
 
   # Start one build alongside Vitest. The downstream jobs restore its
