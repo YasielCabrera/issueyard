@@ -1,0 +1,5 @@
+# The web build `assets.ts` copies, Cargo's output, and the Android and iOS
+# projects that `tauri android init` and `tauri ios init` generate.
+/dist/
+/target/
+/gen/

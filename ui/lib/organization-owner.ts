@@ -8,7 +8,8 @@ import {
   sessionAddress,
   browserProfile,
 } from "./browser-profile.js";
-import { isHomeUrl } from "./home-store.js";
+import { isHomeUrl, seenFromHere } from "./home-store.js";
+import { localSwitchboardOrigin } from "./loopback.js";
 import {
   graphqlIndexApi,
   IndexApiError,
@@ -22,12 +23,26 @@ export type Organization = Owner &
   Pick<OwnerMembership, "driveId" | "workspaceId" | "slug" | "name">;
 export type Session = { address: string; current: () => boolean };
 
-/** Releases up to 1.0.17 stored a hosted server behind TLS as http://host. */
+/** The address of a stored owner, as this device reaches it. Releases up to
+ * 1.0.17 stored a hosted server behind TLS as http://host. */
 export function storedAddress(value: string) {
-  const url = new URL(value);
+  const url = new URL(seenFromHere(value));
   if (url.protocol === "http:" && !url.port && !isHomeUrl(value))
     url.protocol = "https:";
   return url.origin;
+}
+
+/** The server a workspace names as its owner. A desktop's workspace names the
+ * desktop's loopback address, so on another device the approved server with
+ * the same key is the owner. */
+export function workspaceOwner(
+  { url, appKey }: { url?: string | null; appKey?: string | null },
+  approved?: Owner,
+) {
+  if (!url) return undefined;
+  if (approved && approved.appKey === appKey && localSwitchboardOrigin(url))
+    return approved.origin;
+  return storedAddress(url);
 }
 
 export function originOf(value: string) {

@@ -35,6 +35,9 @@ import {
   type HomeSelection,
 } from "../screens/onboarding/home-choice.js";
 import { HomeAccountStep } from "../screens/onboarding/home-account-step.js";
+import { setupFailure } from "../embedded/organization-picker.js";
+import { checkConnection } from "../lib/connection-link.js";
+import { openFirst } from "../lib/links.js";
 import { chooseHome } from "../lib/home-store.js";
 import { useHostedHome } from "../lib/hosted-home.js";
 import { t } from "../strings/index.js";
@@ -149,6 +152,25 @@ function SignInStep(props: {
       ? { kind: "device" }
       : { kind: "home", url: props.initialHome ?? "" },
   );
+  const [failure, setFailure] = useState<string>();
+  const [checking, setChecking] = useState(false);
+  const start = async () => {
+    const link = selection.kind === "home" ? selection.link : undefined;
+    setChecking(true);
+    try {
+      if (link) await checkConnection(link);
+    } catch (error) {
+      setFailure(setupFailure(error).text);
+      return;
+    } finally {
+      setChecking(false);
+    }
+    chooseHome(
+      selection.kind === "home" ? new URL(selection.url).origin : undefined,
+    );
+    openFirst(link?.driveId);
+    props.onSignIn();
+  };
   const renownUrl = useRenownUrl();
   const [reach, setReach] = useState<"checking" | "online" | "offline">(
     "checking",
@@ -183,20 +205,21 @@ function SignInStep(props: {
       <HomeChoice
         hasLocal={props.hasLocal}
         value={selection}
-        onChange={setSelection}
+        onChange={(value) => {
+          setSelection(value);
+          setFailure(undefined);
+        }}
       />
+      {failure && (
+        <p role="alert" className="text-xs text-destructive-text">
+          {failure}
+        </p>
+      )}
       <Button
         size="lg"
         className="w-full"
-        disabled={!homeSelectionReady(selection)}
-        onClick={() => {
-          chooseHome(
-            selection.kind === "home"
-              ? new URL(selection.url).origin
-              : undefined,
-          );
-          props.onSignIn();
-        }}
+        disabled={checking || !homeSelectionReady(selection)}
+        onClick={() => void start()}
       >
         {t("onboarding.signIn")}
       </Button>

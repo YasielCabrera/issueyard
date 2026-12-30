@@ -1284,8 +1284,11 @@ describe("pairings from the owner's Tailscale devices", () => {
           dnsName: null,
           serving: null,
           missing: [],
+          sync: { url: null },
         }),
+      share: () => tailnet.status(),
       owner: () => alice.address,
+      origin: () => null,
     };
     Reflect.set(globalThis, TAILNET, tailnet);
   });

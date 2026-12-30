@@ -8,7 +8,7 @@ import {
   type IssueDocument,
   type ProjectDocument,
 } from "./workspace.js";
-import { storedAddress, type Organization } from "./organization-owner.js";
+import { workspaceOwner, type Organization } from "./organization-owner.js";
 
 export type DriveScope = Omit<WorkspaceData, "slug">;
 export type LocalRow = {
@@ -53,8 +53,7 @@ export function scopeDrive(
     organization.workspaceId !== workspace.header.id ||
     organization.driveId !== data.driveId ||
     state.switchboard.appKey !== organization.appKey ||
-    !state.switchboard.url ||
-    storedAddress(state.switchboard.url) !== organization.origin
+    workspaceOwner(state.switchboard, organization) !== organization.origin
   )
     throw new Error(driveText("drive.scope.mismatch"));
   const registered = primaryProjects(data);

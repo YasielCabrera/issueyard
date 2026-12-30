@@ -10,7 +10,7 @@ import { browserProfile } from "./browser-profile.js";
 import { localSwitchboardOrigin } from "./first-run.js";
 import { chosenHome, isHomeUrl } from "./home-store.js";
 import { graphqlIndexApi, type IndexApi } from "./index-api.js";
-import { savedOrganization, storedAddress } from "./organization-owner.js";
+import { savedOrganization, workspaceOwner } from "./organization-owner.js";
 import { useOptionalWorkspace } from "./workspace-context.js";
 
 const IndexApiContext = createContext<IndexApi | null>(null);
@@ -62,13 +62,11 @@ export function useServiceOrigin(service: Service = "index") {
   if (workspace) {
     const ref = workspace.workspace.state.global.switchboard;
     try {
-      const url =
-        ref.url && isHomeUrl(storedAddress(ref.url))
-          ? storedAddress(ref.url)
-          : undefined;
       const pin = workspace.me
         ? savedOrganization(workspace.me, workspace.driveId)
         : undefined;
+      const named = workspaceOwner(ref, local ? undefined : pin);
+      const url = named && isHomeUrl(named) ? named : undefined;
       if (pin) {
         if (
           pin.workspaceId === workspace.workspace.header.id &&

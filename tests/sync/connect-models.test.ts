@@ -2,10 +2,12 @@
 // bundle beside its own built-in ones, which lack powerhouse/reactor-group
 // on 6.3.0-dev.17. A workspace's rosters are group documents, so the bundle
 // must carry the group model; codegen rewrites the barrel and can drop it.
+import { readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
 import { AttachmentSchemaCompiler } from "@powerhousedao/reactor-attachments";
 import type { DocumentModelModule } from "document-model";
 import * as bundle from "../../document-models/index.js";
+import { documentModels } from "../../document-models/versions.js";
 
 it("ships the group model in the project's document-models bundle", () => {
   const types = Object.values(bundle).flatMap((model) =>
@@ -13,6 +15,19 @@ it("ships the group model in the project's document-models bundle", () => {
   );
   expect(types).toContain("powerhouse/reactor-group");
   expect(types).toContain("issueyard/workspace");
+});
+
+it("exports every version from the package, the latest first", async () => {
+  const entry = await readFile(new URL("../../index.ts", import.meta.url));
+  expect(entry.toString()).toContain("./document-models/versions.js");
+  const named = documentModels.map(
+    (model) => `${model.documentModel.global.id} ${model.version}`,
+  );
+  expect(new Set(named).size).toBe(named.length);
+  const accounts = named.filter((name) => name.startsWith("issueyard/account"));
+  expect(accounts).toEqual([3, 1, 2].map((v) => `issueyard/account ${v}`));
+  expect(named).toContain("issueyard/issue 1");
+  expect(named).toContain("powerhouse/reactor-group 1");
 });
 
 it("compiles the attachment index for every shipped model that can hold an attachment", () => {

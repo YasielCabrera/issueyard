@@ -104,6 +104,18 @@ Signing out a device (a lost laptop, for example):
 
 Whether Renown can delegate a Switchboard's key from Connect, and whether owners admit it as the member, is Q26. If either fails there is no device list ([13](13-open-questions.md#spike-outcomes-and-what-ships)).
 
+### Another device
+
+A phone or another computer joins with an address, and a QR code carries it so nobody types it. **Settings → Workspace → General → Sync on another device** shows the code and the address of the workspace.
+
+- **The code** holds `issueyard://connect?url=<origin>/d/<driveId>&key=<appKey>`: the workspace's address, and the server's app key. It holds no credential. Whoever scans it still signs in with Renown, and the server still answers members only.
+- **Scanning.** A device with a touch screen and a camera offers **Scan QR code** wherever the app asks for an address: the first run, the login page's **Use another account**, and a drive's connection form. The scanner also reads a plain `https` address of a workspace or a Switchboard. It refuses `http`, a loopback address and any other text.
+- **First run.** A scan fills the home in and goes on to sign-in. When the code names an app key, Connect compares it with the one the server publishes before it signs in, and stops on a difference. After the sign-in it opens the scanned workspace.
+- **A workspace a desktop owns** has a loopback address, which no other device can call. The settings page offers **Share through Tailscale** instead: the desktop adds its paths to Tailscale Serve ([14](14-security.md#2-network-exposure)) and shows the code of its `https://<machine>.<tailnet>.ts.net` address. The two devices sync only while the desktop is on. A drive app has no server of its own, so it shows the code of the Switchboard it syncs with.
+- **Addresses seen from elsewhere.** The desktop stores itself as `http://127.0.0.1:<port>` in the workspace, the membership and the account. A device that reached it by another address reads a stored loopback address as the address it used. It never writes that address back, so the documents keep naming the desktop.
+
+A phone has no Switchboard, so it isn't in the device list above. Its reactor syncs as the signed-in user ([15](15-deployment-and-operations.md#the-phone-app)).
+
 ## Who did what
 
 Every Powerhouse operation stores its signer: `{ user: { address, chainId }, app: { name, key } }` plus signatures. Issueyard derives all attribution from it (whether reducers, processors and the history each see a verified signer is Q18):

@@ -21,7 +21,7 @@ Switchboard binds every network interface by default. The specs set:
 
 | Host | Bind | Why |
 |---|---|---|
-| `desktop` Switchboard | `config.switchboard.server.host: "127.0.0.1"`, on a pinned port ([15](15-deployment-and-operations.md#the-pinned-port)) | Nothing on the LAN may reach the replica, the attachment service or the routes. Tailscale Serve, which the user sets up, proxies three paths to it from the tailnet ([10](10-agent-api.md#the-bridge)). |
+| `desktop` Switchboard | `config.switchboard.server.host: "127.0.0.1"`, on a pinned port ([15](15-deployment-and-operations.md#the-pinned-port)) | Nothing on the LAN may reach the replica, the attachment service or the routes. Tailscale Serve proxies to it from the tailnet, and only what the user turns on: three paths for a remote bridge ([10](10-agent-api.md#the-bridge)), and with **Share through Tailscale** also `/d`, `/graphql/r`, `/graphql/issueyard` and `/graphql/subscriptions`, so the user's other devices can sync ([04](04-identity-and-access.md#another-device)). Only the install owner can turn it on. It never replaces a path Serve gives to another app, it isn't Funnel, so nothing outside the tailnet gets in, and each path still asks for a token as it does on loopback. |
 | Hosted `switchboard` | Behind a TLS terminator; `PUBLIC_URL` and `PH_SWITCHBOARD_PUBLIC_URL` set | Webhook and attachment URLs carry the public origin. |
 | `vetra` and `dev` | Loopback, development only | Never shipped. |
 
@@ -52,8 +52,10 @@ The routes and the index subgraph check the `Origin` header on every request tha
 
 | Switchboard | Origins accepted |
 |---|---|
-| Desktop | The origin its own host serves Connect on: `http://127.0.0.1:<Connect port>`, with the Connect member's port pinned like the Switchboard's, and the window's own origin if the Tauri shell loads the page from another one (Q33 records it). Nothing else. Every desktop URL uses `127.0.0.1`, never `localhost`. |
-| Hosted owner or home | The origins in `ISSUEYARD_ALLOWED_ORIGINS`: its hosted Connect, and the desktop app's origin. |
+| Desktop | The origin its own host serves Connect on: `http://127.0.0.1:<Connect port>`, with the Connect member's port pinned like the Switchboard's, and the window's own origin if the Tauri shell loads the page from another one (Q33 records it). The phone app's origins. Nothing else. Every desktop URL uses `127.0.0.1`, never `localhost`. |
+| Hosted owner or home | The origins in `ISSUEYARD_ALLOWED_ORIGINS`: its hosted Connect, and the desktop app's origin. The phone app's origins, which need no entry. |
+
+The phone app ([15](15-deployment-and-operations.md#the-phone-app)) loads its page from `tauri://localhost` on iOS and `https://tauri.localhost` on Android. Both name the app on the device itself: no website can have either origin, so every Switchboard accepts them.
 
 A hosted owner needs the allowlist because desktop Connects call owners they learned at runtime, from the account registry or an invite link, so the owner can't recognize them by any origin it serves itself. A request from an origin outside the list is refused with `403`. The `origin-check` plugin applies it on the HTTP server to `/graphql/issueyard` (with its `/stream`), `/api/issueyard/*`, and the WebSocket upgrade of `/graphql/subscriptions`, which carries `indexChanges`. On a Switchboard that names no list (`vetra`, `dev`) it checks nothing. A request with no `Origin` header comes from a program, not a page (the bridge, a replica Switchboard), and only its token is checked. The `Origin` check stops a page in the user's browser from driving a Switchboard with the user's session; it authenticates nobody.
 

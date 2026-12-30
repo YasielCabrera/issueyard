@@ -2,7 +2,10 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { createTailnet } from "../../hosts/desktop/plugins/tailnet.js";
+import {
+  createTailnet,
+  SYNC_PATHS,
+} from "../../hosts/desktop/plugins/tailnet.js";
 
 const dir = mkdtempSync(path.join(tmpdir(), "tailnet-test-"));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -31,7 +34,7 @@ let count = 0;
  * @param {{ whois?: Record<string, unknown>, serve?: unknown, raw?: string }} answers
  */
 function fakeCli(answers) {
-  const file = path.join(dir, `tailscale-${count++}`);
+  const file = path.join(dir, `tailscale-${count++}.mjs`);
   const body =
     answers.raw ??
     `const a = process.argv.slice(2);
@@ -156,6 +159,92 @@ describe("the tailnet resolver", () => {
       dnsName: "alice-mac.tail1234.ts.net",
       serving: "http://alice-mac.tail1234.ts.net:7879",
       missing: ["/graphql/issueyard-public"],
+      sync: { url: null },
     });
   });
+
+  const NAME = "alice-mac.tail1234.ts.net";
+  /** @param {string} p */
+  const here = (p) => `http://127.0.0.1:7879${p}`;
+  /** @param {readonly string[]} paths */
+  const https = (paths) => ({
+    TCP: { 443: { HTTPS: true } },
+    Web: {
+      [`${NAME}:443`]: {
+        Handlers: Object.fromEntries(paths.map((p) => [p, { Proxy: here(p) }])),
+      },
+    },
+  });
+  /** A CLI whose Serve config changes as `serve --set-path` adds to it. @param {object} serve */
+  const servingCli = (serve) => {
+    const state = path.join(dir, `serve-${count}.json`);
+    writeFileSync(state, JSON.stringify(serve));
+    return fakeCli({
+      raw: `import { readFileSync, writeFileSync } from "node:fs";
+const a = process.argv.slice(2);
+const file = ${JSON.stringify(state)};
+const serve = JSON.parse(readFileSync(file, "utf8"));
+if (a[0] === "status") console.log(${JSON.stringify(JSON.stringify(STATUS))});
+else if (a[1] === "status") console.log(JSON.stringify(serve));
+else {
+  const path = a.find((x) => x.startsWith("--set-path=")).slice(11);
+  if (!a.includes("--bg") || !a.includes("--https=443")) process.exit(1);
+  serve.TCP = { 443: { HTTPS: true } };
+  serve.Web ??= {};
+  serve.Web["${NAME}:443"] ??= { Handlers: {} };
+  serve.Web["${NAME}:443"].Handlers[path] = { Proxy: a.at(-1) };
+  writeFileSync(file, JSON.stringify(serve));
+}`,
+    });
+  };
+
+  it("shares every sync path over https, and does nothing the second time", async () => {
+    const tailnet = resolver(servingCli({}));
+    expect((await tailnet.status()).sync).toEqual({ url: null });
+    expect((await tailnet.share()).sync).toEqual({ url: `https://${NAME}` });
+    expect((await tailnet.share()).sync).toEqual({ url: `https://${NAME}` });
+  }, 30_000);
+
+  it("offers no address a phone can't sync with: plain http, or a path missing", async () => {
+    const all = https(SYNC_PATHS);
+    const http = resolver(
+      fakeCli({ serve: { ...all, TCP: { 443: { HTTP: true } } } }),
+    );
+    expect((await http.status()).sync).toEqual({ url: null });
+    const partial = resolver(fakeCli({ serve: https(SYNC_PATHS.slice(1)) }));
+    expect((await partial.status()).sync).toEqual({ url: null });
+  });
+
+  it("leaves another app's path alone", async () => {
+    const serve = https([]);
+    serve.Web[`${NAME}:443`].Handlers = {
+      "/d": { Proxy: "http://127.0.0.1:9000" },
+    };
+    const tailnet = resolver(servingCli(serve));
+    expect(await tailnet.share()).toMatchObject({
+      conflicts: ["/d"],
+      sync: { url: null },
+    });
+    expect((await tailnet.status()).sync).toEqual({ url: null });
+  });
+
+  it("names the page that turns HTTPS on when the tailnet has it off", async () => {
+    const tailnet = createTailnet({
+      bin: fakeCli({
+        raw: `const a = process.argv.slice(2);
+if (a[0] === "status") console.log(${JSON.stringify(JSON.stringify(STATUS))});
+else if (a[1] === "status") console.log("{}");
+else {
+  console.log("Serve is not enabled on your tailnet.\\nTo enable, visit:\\n\\n  https://login.tailscale.com/f/serve?node=n1\\n");
+  setTimeout(() => {}, 60000);
+}`,
+      }),
+      port: 7879,
+      owner: () => "0xowner",
+      shareTimeoutMs: 3000,
+    });
+    expect((await tailnet.share()).enableUrl).toBe(
+      "https://login.tailscale.com/f/serve?node=n1",
+    );
+  }, 30_000);
 });

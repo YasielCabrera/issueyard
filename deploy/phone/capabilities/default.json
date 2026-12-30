@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The page calls open_external only, which needs no grant.",
+  "windows": ["main"],
+  "permissions": []
+}

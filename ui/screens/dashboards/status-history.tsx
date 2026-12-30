@@ -154,18 +154,21 @@ export function StatusHistorySection(props: {
         )}
       </div>
       {isOpen && (
-        <StateView state={state} retry={retry} shape="chart">
-          {(stretches) => (
-            <HistoryBody
-              stretches={stretches}
-              view={shownView}
-              createdAt={
-                issue?.state.global.createdAt ?? stretches[0].enteredAt
-              }
-              statuses={project?.state.global.statuses ?? []}
-            />
-          )}
-        </StateView>
+        // A failure is laid out for a widget, which has a height of its own.
+        <div className={state.kind === "error" ? "h-48" : undefined}>
+          <StateView state={state} retry={retry} shape="chart">
+            {(stretches) => (
+              <HistoryBody
+                stretches={stretches}
+                view={shownView}
+                createdAt={
+                  issue?.state.global.createdAt ?? stretches[0].enteredAt
+                }
+                statuses={project?.state.global.statuses ?? []}
+              />
+            )}
+          </StateView>
+        </div>
       )}
     </section>
   );

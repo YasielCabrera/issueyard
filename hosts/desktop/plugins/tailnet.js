@@ -12,6 +12,15 @@ export const SERVED_PATHS = [
   "/graphql/issueyard-public",
 ];
 
+/** The paths another device's reactor syncs through: the bridge's, the drives and the API. */
+export const SYNC_PATHS = [
+  ...SERVED_PATHS,
+  "/d",
+  "/graphql/r",
+  "/graphql/issueyard",
+  "/graphql/subscriptions",
+];
+
 const CANDIDATES = [
   "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
   "C:\\Program Files\\Tailscale\\tailscale.exe",
@@ -32,13 +41,18 @@ const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
  * @property {string | null} dnsName
  * @property {string | null} serving The URL a remote bridge pairs with, when Serve proxies the API to this Switchboard.
  * @property {string[]} missing Paths of SERVED_PATHS that Serve doesn't proxy to this Switchboard.
+ * @property {{ url: string | null }} sync The https URL another device syncs with, when Serve proxies every path of SYNC_PATHS.
  */
+
+/** @typedef {TailnetStatus & { enableUrl?: string, conflicts?: string[] }} ShareResult */
 
 /**
  * @typedef {object} Tailnet
  * @property {(req: { socket?: { remoteAddress?: string | undefined }, headers: Record<string, string | string[] | undefined> }) => Promise<TailnetCaller | null>} callerOf
  * @property {() => Promise<TailnetStatus>} status
+ * @property {() => Promise<ShareResult>} share Adds the paths of SYNC_PATHS to Serve, over https.
  * @property {() => string | null} owner
+ * @property {() => string | null} origin This Switchboard's own loopback address.
  */
 
 /**
@@ -52,38 +66,53 @@ export function tailscaleBinary(env = process.env, exists = existsSync) {
 
 /**
  * On macOS the CLI needs `SHLVL=1`: without it, it prints a GUI error and
- * still exits 0.
+ * still exits 0. A `.mjs` CLI, such as a test's, runs in Node.
  * @param {string} bin
  * @param {string[]} args
  * @param {number} timeoutMs
- * @returns {Promise<any>}
+ * @returns {Promise<{ ok: boolean, output: string, printed: string }>} `printed` has stderr too.
  */
-function runJson(bin, args, timeoutMs) {
+function run(bin, args, timeoutMs) {
+  const script = bin.endsWith(".mjs");
   return new Promise((resolve) => {
     try {
       execFile(
-        bin,
-        args,
+        script ? process.execPath : bin,
+        script ? [bin, ...args] : args,
         {
           timeout: timeoutMs,
           env: { ...process.env, SHLVL: "1" },
           maxBuffer: 8 * 1024 * 1024,
           windowsHide: true,
         },
-        (error, stdout) => {
-          if (error) return resolve(null);
-          try {
-            const value = JSON.parse(stdout);
-            resolve(typeof value === "object" && value !== null ? value : null);
-          } catch {
-            resolve(null);
-          }
-        },
+        (error, stdout, stderr) =>
+          resolve({
+            ok: !error,
+            output: stdout,
+            printed: `${stdout}\n${stderr}`,
+          }),
       );
     } catch {
-      resolve(null);
+      resolve({ ok: false, output: "", printed: "" });
     }
   });
+}
+
+/**
+ * @param {string} bin
+ * @param {string[]} args
+ * @param {number} timeoutMs
+ * @returns {Promise<any>}
+ */
+async function runJson(bin, args, timeoutMs) {
+  const { ok, output } = await run(bin, args, timeoutMs);
+  if (!ok) return null;
+  try {
+    const value = JSON.parse(output);
+    return typeof value === "object" && value !== null ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 100.64.0.0/10 or fd7a:115c:a1e0::/48. @param {string} ip */
@@ -106,19 +135,20 @@ function lastForwarded(header) {
 const bare = (name) =>
   typeof name === "string" && name ? name.replace(/\.$/, "") : null;
 
+/** @param {number | undefined} port @param {string} path */
+const target = (port, path) => `http://127.0.0.1:${port}${path}`;
+
 /**
  * @param {any} config
  * @param {number | undefined} port
  */
 function servedUrl(config, port) {
-  const target = (/** @type {string} */ path) =>
-    `http://127.0.0.1:${port}${path}`;
   for (const [hostPort, web] of Object.entries(config?.Web ?? {})) {
     const handlers = /** @type {Record<string, { Proxy?: string }>} */ (
       /** @type {any} */ (web)?.Handlers ?? {}
     );
     const proxies = (/** @type {string} */ path) =>
-      (handlers[path]?.Proxy ?? "").replace(/\/$/, "") === target(path);
+      (handlers[path]?.Proxy ?? "").replace(/\/$/, "") === target(port, path);
     if (!port || !proxies(SERVED_PATHS[0])) continue;
     const servePort = hostPort.split(":").at(-1) ?? "";
     const https = config?.TCP?.[servePort]?.HTTPS === true;
@@ -133,7 +163,27 @@ function servedUrl(config, port) {
 }
 
 /**
- * @param {{ bin: string, port?: number | undefined, owner: () => string | null, timeoutMs?: number, now?: () => number }} options
+ * The https address that proxies every path of SYNC_PATHS here. An app on a
+ * phone can't call plain http.
+ * @param {any} config
+ * @param {number | undefined} port
+ */
+function syncUrl(config, port) {
+  for (const [hostPort, web] of Object.entries(config?.Web ?? {})) {
+    const servePort = hostPort.split(":").at(-1) ?? "";
+    if (!port || config?.TCP?.[servePort]?.HTTPS !== true) continue;
+    const handlers = /** @type {any} */ (web)?.Handlers ?? {};
+    const all = SYNC_PATHS.every(
+      (path) =>
+        (handlers[path]?.Proxy ?? "").replace(/\/$/, "") === target(port, path),
+    );
+    if (all) return `https://${hostPort.replace(/:443$/, "")}`;
+  }
+  return null;
+}
+
+/**
+ * @param {{ bin: string, port?: number | undefined, owner: () => string | null, timeoutMs?: number, shareTimeoutMs?: number, now?: () => number }} options
  * @returns {Tailnet}
  */
 export function createTailnet({
@@ -141,6 +191,7 @@ export function createTailnet({
   port,
   owner,
   timeoutMs = 3000,
+  shareTimeoutMs = 10_000,
   now = Date.now,
 }) {
   /** @type {Map<string, { at: number, value: Promise<any> }>} */
@@ -161,6 +212,31 @@ export function createTailnet({
     return value;
   };
   const statusJson = () => cached("status", 10_000, ["status", "--json"]);
+  const serveJson = () =>
+    cached("serve", 10_000, ["serve", "status", "--json"]);
+
+  /** @returns {Promise<TailnetStatus>} */
+  async function status() {
+    const self = await statusJson();
+    const dnsName = bare(self?.Self?.DNSName);
+    if (self?.BackendState !== "Running")
+      return {
+        state: self ? "stopped" : "unavailable",
+        dnsName,
+        serving: null,
+        missing: SERVED_PATHS,
+        sync: { url: null },
+      };
+    const serve = await serveJson();
+    const served = servedUrl(serve, port);
+    return {
+      state: "running",
+      dnsName,
+      serving: served.url,
+      missing: served.missing,
+      sync: { url: syncUrl(serve, port) },
+    };
+  }
 
   return {
     async callerOf(req) {
@@ -185,34 +261,39 @@ export function createTailnet({
       const os = node.Hostinfo?.OS;
       return { device, os: typeof os === "string" ? os : "", dnsName };
     },
-    async status() {
-      const status = await statusJson();
-      if (!status)
-        return {
-          state: "unavailable",
-          dnsName: null,
-          serving: null,
-          missing: SERVED_PATHS,
-        };
-      const dnsName = bare(status.Self?.DNSName);
-      if (status.BackendState !== "Running")
-        return {
-          state: "stopped",
-          dnsName,
-          serving: null,
-          missing: SERVED_PATHS,
-        };
-      const served = servedUrl(
-        await cached("serve", 10_000, ["serve", "status", "--json"]),
-        port,
+    status,
+    async share() {
+      const before = await status();
+      if (!port || before.state !== "running" || before.sync.url) return before;
+      const host = `${before.dnsName}:443`;
+      const handlers = (await serveJson())?.Web?.[host]?.Handlers ?? {};
+      const wanted = SYNC_PATHS.filter(
+        (path) => handlers[path]?.Proxy !== target(port, path),
       );
-      return {
-        state: "running",
-        dnsName,
-        serving: served.url,
-        missing: served.missing,
-      };
+      // Never replace what the person shares from another app.
+      const conflicts = wanted.filter((path) => handlers[path]);
+      if (conflicts.length > 0) return { ...before, conflicts };
+      for (const path of wanted) {
+        const { ok, printed } = await run(
+          bin,
+          [
+            "serve",
+            "--bg",
+            "--https=443",
+            `--set-path=${path}`,
+            target(port, path),
+          ],
+          shareTimeoutMs,
+        );
+        if (ok) continue;
+        // A tailnet without HTTPS makes the CLI print where to turn it on, and wait.
+        const enableUrl = /https:\/\/login\.tailscale\.com\/\S+/.exec(printed);
+        return { ...before, ...(enableUrl && { enableUrl: enableUrl[0] }) };
+      }
+      cache.delete("serve");
+      return status();
     },
+    origin: () => (port ? target(port, "") : null),
     owner,
   };
 }

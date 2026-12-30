@@ -1,10 +1,19 @@
 import { Check, Laptop, Server } from "lucide-react";
 import { Input } from "../../components/ui/input.js";
+import { ScanConnection } from "../../components/scan-connection.js";
+import type { ConnectionLink } from "../../lib/connection-link.js";
 import { isHomeUrl } from "../../lib/home-store.js";
 import { t } from "../../strings/index.js";
 
 /** Where the account lives: this desktop's own Switchboard, or a home the user types. */
-export type HomeSelection = { kind: "device" } | { kind: "home"; url: string };
+export type HomeSelection =
+  | { kind: "device" }
+  | {
+      kind: "home";
+      url: string;
+      /** The scanned code the address came from. */
+      link?: ConnectionLink;
+    };
 
 export const homeSelectionReady = (selection: HomeSelection) =>
   selection.kind === "device" || isHomeUrl(selection.url);
@@ -48,6 +57,11 @@ export function HomeChoice(props: {
       >
         {(home || !props.hasLocal) && (
           <>
+            <ScanConnection
+              onLink={(link) =>
+                props.onChange({ kind: "home", url: link.origin, link })
+              }
+            />
             <Input
               aria-label={t("onboarding.home.url")}
               value={home ? value.url : ""}

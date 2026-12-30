@@ -16,6 +16,12 @@ export const GUARDED = [
 ];
 
 /**
+ * The phone app's own pages, on iOS and Android. A website can't have either
+ * origin, and every request still needs its token.
+ */
+export const PHONE_ORIGINS = ["tauri://localhost", "https://tauri.localhost"];
+
+/**
  * The origins a page may call this Switchboard from, or null when the
  * shape names none (vetra and dev, which are never shipped).
  * @param {Record<string, string | undefined>} env
@@ -24,13 +30,13 @@ export const GUARDED = [
 export function acceptedOrigins(env) {
   if (env.ISSUEYARD_DESKTOP === "1")
     return env.ISSUEYARD_CONNECT_PORT
-      ? [`http://127.0.0.1:${env.ISSUEYARD_CONNECT_PORT}`]
+      ? [`http://127.0.0.1:${env.ISSUEYARD_CONNECT_PORT}`, ...PHONE_ORIGINS]
       : [];
   const list = (env.ISSUEYARD_ALLOWED_ORIGINS ?? "")
     .split(",")
     .map((origin) => origin.trim().replace(/\/$/, ""))
     .filter(Boolean);
-  return list.length > 0 ? list : null;
+  return list.length > 0 ? [...list, ...PHONE_ORIGINS] : null;
 }
 
 /**

@@ -299,6 +299,10 @@ it("rejects malformed production settings and an unsupported owner scope", async
       readHostedSettings(() => Promise.resolve(Response.json(value))),
     ).rejects.toThrow();
   }
+  // The phone app has no home of its own (deploy/phone/assets.ts).
+  await expect(
+    readHostedSettings(() => Promise.resolve(Response.json(null))),
+  ).resolves.toBeUndefined();
   const read = () => Promise.resolve(response({ primaryDriveScope: false }));
   await expect(
     pairOwner({ origin, appKey: home.appKey }, session, token, read, "drive"),

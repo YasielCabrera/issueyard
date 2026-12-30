@@ -20,7 +20,8 @@ export async function readHostedSettings(
   if (!response.ok) throw new Error(driveText("drive.home.load"));
   if (!response.headers.get("content-type")?.includes("application/json"))
     return undefined;
-  const body = (await response.json()) as Partial<HostSettings>;
+  const body = (await response.json()) as Partial<HostSettings> | null;
+  if (body === null) return undefined;
   if (
     typeof body.homeUrl !== "string" ||
     (body.appKey !== undefined &&

@@ -6,7 +6,9 @@ import {
   CLIENT_VERSION_HEADER,
 } from "../../packages/agent-client/src/version.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import originCheck from "../../hosts/switchboard/plugins/origin-check.js";
+import originCheck, {
+  PHONE_ORIGINS,
+} from "../../hosts/switchboard/plugins/origin-check.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   openSubscriptions,
@@ -52,6 +54,13 @@ async function post(path: string, origin?: string) {
 }
 
 describe("Origin check", () => {
+  it("serves the phone app's pages, and no other local page", async () => {
+    for (const origin of PHONE_ORIGINS)
+      expect((await post("/graphql/issueyard", origin)).status).toBe(200);
+    for (const origin of ["http://tauri.localhost", "https://localhost"])
+      expect((await post("/graphql/issueyard", origin)).status).toBe(403);
+  });
+
   // AC 14-4
   it("refuses a signed request from an origin outside the list with 403, and serves it without Origin", async () => {
     const refused = await post("/graphql/issueyard", EVIL);

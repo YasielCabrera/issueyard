@@ -65,6 +65,21 @@ export function thisDeviceId(): string {
 
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
+const isLoopback = (url: string) => LOOPBACK.has(new URL(url).hostname);
+
+/**
+ * A desktop's Switchboard names itself by its loopback address. On another
+ * device, such as a phone that reached it through Tailscale, that address
+ * means the home the device chose.
+ */
+export function seenFromHere(url: string): string {
+  if (!browserProfile() || !isHomeUrl(url) || !isLoopback(url)) return url;
+  const home = chosenHome();
+  return home && isHomeUrl(home) && !isLoopback(home)
+    ? new URL(home).origin
+    : url;
+}
+
 /** `https` or loopback, the only URLs a home may have (04 "First run", step 5). */
 export function isHomeUrl(value: string): boolean {
   try {

@@ -4,6 +4,7 @@ import {
   isHomeUrl,
   rememberAccount,
   sameHome,
+  seenFromHere,
 } from "../home-store.js";
 import type { StartTask } from "./context.js";
 
@@ -18,7 +19,8 @@ export const followHome: StartTask = async (context) => {
   const pointed = chosenHome() ?? context.localOrigin;
   if (!pointed) return;
   const old = await context.apiFor(pointed).account();
-  const next = old?.homeUrl ?? context.homeUrl;
+  const named = old?.homeUrl ?? context.homeUrl;
+  const next = named && seenFromHere(named);
   if (
     !old ||
     !next ||
@@ -33,7 +35,7 @@ export const followHome: StartTask = async (context) => {
     !fresh ||
     fresh.address.toLowerCase() !== old.address.toLowerCase() ||
     !fresh.homeUrl ||
-    !sameHome(fresh.homeUrl, next) ||
+    !sameHome(seenFromHere(fresh.homeUrl), next) ||
     (context.current && !context.current())
   )
     return;
