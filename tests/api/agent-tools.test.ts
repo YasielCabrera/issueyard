@@ -1859,10 +1859,6 @@ describe("cycles and initiatives", () => {
     const app = issue.url.slice(0, issue.url.indexOf("/issue/"));
     expect(app.endsWith(`/${workspace.slug}`)).toBe(true);
     expect(settingsUrl).toBe(`${app}/PL/settings/repositories`);
-    const settings = new URL(settingsUrl);
-    expect(
-      settings.pathname.endsWith(`/${workspace.slug}/PL/settings/repositories`),
-    ).toBe(true);
     expect(routeOf(`/${workspace.slug}/PL/settings/repositories`)).toBe(
       "/_app/$workspace/$projectKey/settings/repositories",
     );

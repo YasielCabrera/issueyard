@@ -20,14 +20,19 @@ test(
   async ({ page, desktop }) => {
     test.setTimeout(240_000);
     const backups = freshDataDir("restore-backups");
-    let restarting: Promise<void> = Promise.resolve();
+    let requested = Promise.withResolvers<string>();
     await page.exposeBinding("__pick", () => backups);
     await page.exposeBinding("__restart", (_source, returnTo: string) => {
-      restarting = (async () => {
-        await desktop.restart();
-        await page.goto(returnTo);
-      })();
+      requested.resolve(returnTo);
     });
+    // Wait for the shell request, then for the server to finish copying
+    // and restart. A directory can appear while the copy is still running.
+    const restart = async () => {
+      const returnTo = await requested.promise;
+      requested = Promise.withResolvers<string>();
+      await desktop.restart();
+      await page.goto(returnTo);
+    };
     await onboard(page, "owner", "Acme");
     await firstProject(page, "Tracker", "IY");
     await openNewIssue(page);
@@ -56,8 +61,8 @@ test(
         name: t("settings.backup.confirm.choose"),
       })
       .click();
-    await expect.poll(() => readdirSync(backups).length).toBe(1);
-    await restarting;
+    await restart();
+    expect(readdirSync(backups)).toHaveLength(1);
 
     await page.goto("/acme/IY");
     await openNewIssue(page);
@@ -80,10 +85,10 @@ test(
         name: t("settings.restore.confirm.submit"),
       })
       .click();
+    await restart();
     await expect(page.getByText(t("settings.restore.last"))).toBeVisible({
       timeout: 120_000,
     });
-    await restarting;
 
     // The window is back on the restored Switchboard. Without the reset it
     // sends the later issue back within seconds.

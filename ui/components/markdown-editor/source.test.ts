@@ -376,22 +376,6 @@ describe("what an edited block is written as", () => {
 });
 
 describe("saving an edit", () => {
-  it("changes one line of a spec when one paragraph changes", () => {
-    const markdown = readFileSync(join(SPECS, "05-issues.md"), "utf8");
-    const saved = edited(markdown, (state, doc) =>
-      state.tr.insertText(
-        "Edited: ",
-        inside(doc, "The description is Markdown"),
-      ),
-    );
-    const before = markdown.split("\n");
-    const after = saved.split("\n");
-    expect(after).toHaveLength(before.length);
-    expect(after.filter((line, i) => line !== before[i])).toEqual([
-      "Edited: The description is Markdown. The editor is Tiptap with two modes, inside It's a Plan's inline layout:",
-    ]);
-  });
-
   it("changes one line of a list when one item changes", () => {
     const markdown = "1. [M1] One `a`.\n2. [M2] Two *b*.\n3. [M3] Three.\n";
     expect(

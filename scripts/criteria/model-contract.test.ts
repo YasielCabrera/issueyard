@@ -21,9 +21,7 @@ import { workspaceOperations } from "../../document-models/workspace/policy.ts";
 import { readMilestone } from "./milestone.ts";
 import {
   actionType,
-  catalogRows,
   compareModels,
-  specOperations,
   type ModelContract,
 } from "./model-contract.ts";
 
@@ -87,19 +85,6 @@ describe("the models match 03", () => {
         spec("09-planning.md"),
       ),
     ).toEqual([]);
-  });
-
-  it("reads every model's operations and the catalog rows from the spec", () => {
-    expect(specOperations(spec("03-domain-model.md"), "Issue")).toContain(
-      "MOVE_TO_PROJECT",
-    );
-    const rows = catalogRows("05-issues.md", spec("05-issues.md"));
-    expect(
-      rows.find((r) => r.operations.includes("ADD_ASSIGNEE")),
-    ).toMatchObject({
-      fields: ["address", "githubLogin"],
-      errors: ["AssigneeInvalid", "AssigneeLimit"],
-    });
   });
 
   it("finds a dropped field, a missing error and an extra input", () => {

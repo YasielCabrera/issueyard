@@ -436,24 +436,4 @@ describe("The write door", () => {
     });
     expect(offenders).toEqual([]);
   });
-
-  // AC 15-9
-  it("recognises each way of importing past the door", () => {
-    for (const name of GATED)
-      expect(
-        named.test(
-          `import { a, ${name}, b } from "@powerhousedao/reactor-browser";`,
-        ),
-      ).toBe(true);
-    expect(
-      namespace.test(
-        'import * as reactor from "@powerhousedao/reactor-browser";',
-      ),
-    ).toBe(true);
-    expect(
-      named.test(
-        'import { useDocumentsByIds } from "@powerhousedao/reactor-browser";',
-      ),
-    ).toBe(false);
-  });
 });

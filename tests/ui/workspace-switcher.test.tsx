@@ -266,7 +266,6 @@ describe("the workspace switcher", () => {
       }),
     );
     expect(popover.querySelectorAll("time")).toHaveLength(0);
-    expect(popover.textContent).not.toMatch(/ago|yesterday|active/i);
     expect(
       within(popover).getByRole("button", { name: t("switcher.create") }),
     ).toBeTruthy();

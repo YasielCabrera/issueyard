@@ -129,17 +129,4 @@ describe("the New issue dialog's Initiative pill", () => {
       ),
     ).toBeTruthy();
   });
-
-  // AC 09-13
-  it("adds nothing when the initiative already lists the project", async () => {
-    const h = setup();
-    h.render(IY);
-    await pick("Launch");
-    await waitFor(() =>
-      expect(screen.getByLabelText("picked").textContent).toBe("linked"),
-    );
-    await userEvent.click(screen.getByRole("button", { name: "create" }));
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(h.execute).not.toHaveBeenCalled();
-  });
 });

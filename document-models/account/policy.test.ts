@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ALICE, BOT } from "../../../shared/testing.js";
-import { accountPolicy } from "../../policy.js";
+import { ALICE, BOT } from "../shared/testing.js";
+import { accountPolicy } from "./policy.js";
 
 describe("the account policy (04 The account document)", () => {
   it("lets the account set preferences and the home's bot run everything", () => {

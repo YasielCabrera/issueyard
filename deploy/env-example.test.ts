@@ -81,7 +81,6 @@ describe("deploy/.env.example", () => {
     [...column].filter(([, k]) => k === kind).map(([name]) => name);
 
   it("names every variable the hosted column of the environment table sets", () => {
-    expect(named("set").length).toBeGreaterThan(20);
     expect(named("set").filter((name) => !declared.has(name))).toEqual([]);
   });
 

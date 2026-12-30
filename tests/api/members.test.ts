@@ -4,7 +4,7 @@
 // permission tables follow before each mutation returns.
 import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import { generateId } from "document-model";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   readRosterOperations,
   rosterMembers,
@@ -100,7 +100,7 @@ async function workspaceState(workspaceId: string) {
   ).global;
 }
 
-beforeAll(async () => {
+async function setupMembers() {
   tracker = await startTracker();
   [alice, bob, carol, dave, erin, frank, mallory] = await Promise.all(
     ["alice", "bob", "carol", "dave", "erin", "frank", "mallory"].map((name) =>
@@ -112,23 +112,28 @@ beforeAll(async () => {
       api: { documentPermissionService: DocumentPermissionService };
     }
   ).api.documentPermissionService;
-  team = await tracker.createWorkspace(alice, "team");
-  const created = expectOk(
-    await tracker.call<{
-      createProject: { projectId: string; driveId: string };
-    }>(CREATE_RESTRICTED, { workspaceId: team.workspaceId, key: "SEC" }, alice),
-  ).createProject;
-  const entry = (await workspaceState(team.workspaceId)).projects.find(
-    (project) => project.projectId === created.projectId,
-  )!;
-  restricted = { ...created, rosterId: entry.rosterId };
-}, 120_000);
+  return () => tracker.stop();
+}
 
-afterAll(async () => {
-  await tracker?.stop();
-});
+describe("roles", () => {
+  beforeAll(setupMembers, 120_000);
+  beforeAll(async () => {
+    team = await tracker.createWorkspace(alice, "team");
+    const created = expectOk(
+      await tracker.call<{
+        createProject: { projectId: string; driveId: string };
+      }>(
+        CREATE_RESTRICTED,
+        { workspaceId: team.workspaceId, key: "SEC" },
+        alice,
+      ),
+    ).createProject;
+    const entry = (await workspaceState(team.workspaceId)).projects.find(
+      (project) => project.projectId === created.projectId,
+    )!;
+    restricted = { ...created, rosterId: entry.rosterId };
+  }, 120_000);
 
-describe("restricted projects", () => {
   it("gives a restricted project its own drive and roster, with its creator and the owners in it, and no key in the workspace entry", async () => {
     const entry = (await workspaceState(team.workspaceId)).projects.find(
       (project) => project.projectId === restricted.projectId,
@@ -139,9 +144,7 @@ describe("restricted projects", () => {
     expect(await permission(restricted.driveId, alice)).toBe("WRITE");
     expect(await permission(restricted.driveId, mallory)).toBeNull();
   });
-});
 
-describe("roles", () => {
   // AC 04-5
   it("follows a role change in the rosters and the permission tables, restricted drives included, and an admin demoted to member loses the drives they weren't invited to", async () => {
     expectOk(await setRole(alice, team, bob, "ADMIN"));
@@ -371,16 +374,13 @@ describe("roles", () => {
 });
 
 describe("membership lifecycle", () => {
-  let life: TrackerWorkspace;
-
-  beforeAll(async () => {
-    life = await tracker.createWorkspace(alice, "life");
-    expectOk(await setRole(alice, life, bob, "MEMBER"));
-    expectOk(await setRole(alice, life, carol, "ADMIN"));
-  }, 60_000);
+  beforeAll(setupMembers, 120_000);
 
   // AC 18-15
   it("answers MEMBER, REMOVED, DELETED and UNKNOWN to members and non-members alike", async () => {
+    const life = await tracker.createWorkspace(alice, "life");
+    expectOk(await setRole(alice, life, bob, "MEMBER"));
+    expectOk(await setRole(alice, life, carol, "ADMIN"));
     const status = async (caller: TestIdentity, workspaceId: string) =>
       expectOk(
         await tracker.call<{
@@ -564,6 +564,10 @@ describe("membership lifecycle", () => {
 });
 
 describe("membership changes that overlap, repeat or leave invitations behind", () => {
+  // Start fresh here. Sharing the other suites’ workspaces makes permission
+  // sweeps visit every earlier workspace on each membership change.
+  beforeAll(setupMembers, 120_000);
+
   const invite = async (
     workspace: TrackerWorkspace,
     caller: TestIdentity,
@@ -666,16 +670,25 @@ describe("membership changes that overlap, repeat or leave invitations behind", 
     const mill = await tracker.createWorkspace(alice, "mill");
     expectOk(await setRole(alice, mill, bob, "MEMBER"));
     const read = tracker.switchboard.client.read;
+    // Background sweeps also read edges. Fail this drive throughout the
+    // first removal so an unrelated read cannot consume the fault.
+    const outgoing = read.getOutgoingRelationshipEdges.bind(read);
     const failing = vi
       .spyOn(read, "getOutgoingRelationshipEdges")
-      .mockRejectedValueOnce(new Error("injected failure"));
-    const first = await tracker.call(
-      REMOVE,
-      { workspaceId: mill.workspaceId, address: bob.address },
-      alice,
-    );
-    failing.mockRestore();
-    expect(first.errors).not.toEqual([]);
+      .mockImplementation((...args) => {
+        if (args[0] === mill.driveId) throw new Error("injected failure");
+        return outgoing(...args);
+      });
+    try {
+      const first = await tracker.call(
+        REMOVE,
+        { workspaceId: mill.workspaceId, address: bob.address },
+        alice,
+      );
+      expect(first.errors).not.toEqual([]);
+    } finally {
+      failing.mockRestore();
+    }
     expect(await rosterOf(mill.rosters.members)).not.toContain(lower(bob));
     expect(
       (await workspaceState(mill.workspaceId)).members.map((m) => m.address),

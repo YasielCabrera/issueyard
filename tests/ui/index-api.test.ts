@@ -284,26 +284,23 @@ type Exact<A, B> = [keyof A] extends [keyof B]
 type Fits<A, B> = [A] extends [B] ? true : false;
 
 // The result types hold exactly the fields of the subgraph's descriptors.
-const checks: [
-  Exact<Client.IssueRow, SourceOf<typeof Contract.IssueRow>>,
-  Fits<SourceOf<typeof Contract.IssueRow>, Client.IssueRow>,
-  Exact<Client.IssueGroup, SourceOf<typeof Contract.IssueGroup>>,
-  Exact<Client.IssuePage, SourceOf<typeof Contract.IssuePage>>,
-  Exact<Client.SearchHit, SourceOf<typeof Contract.SearchHit>>,
-  Fits<SourceOf<typeof Contract.SearchHit>, Client.SearchHit>,
-  Exact<Client.RefResult, SourceOf<typeof Contract.RefResult>>,
-  Fits<SourceOf<typeof Contract.RefResult>, Client.RefResult>,
-  Exact<Client.IndexStatus, SourceOf<typeof Contract.IndexStatus>>,
-  Exact<Client.ChangeBatch, SourceOf<typeof Contract.ChangeBatch>>,
-  Exact<Client.RelationRow, SourceOf<typeof Contract.RelationRow>>,
-  Exact<Client.IssueQuery, InputOf<typeof Contract.IssueQuery>>,
-] = [true, true, true, true, true, true, true, true, true, true, true, true];
-
-describe("the index API's types", () => {
-  it("hold the fields of the schema descriptors", () => {
-    expect(checks.every(Boolean)).toBe(true);
-  });
-});
+type AssertAll<T extends true[]> = T;
+export type IndexContract = AssertAll<
+  [
+    Exact<Client.IssueRow, SourceOf<typeof Contract.IssueRow>>,
+    Fits<SourceOf<typeof Contract.IssueRow>, Client.IssueRow>,
+    Exact<Client.IssueGroup, SourceOf<typeof Contract.IssueGroup>>,
+    Exact<Client.IssuePage, SourceOf<typeof Contract.IssuePage>>,
+    Exact<Client.SearchHit, SourceOf<typeof Contract.SearchHit>>,
+    Fits<SourceOf<typeof Contract.SearchHit>, Client.SearchHit>,
+    Exact<Client.RefResult, SourceOf<typeof Contract.RefResult>>,
+    Fits<SourceOf<typeof Contract.RefResult>, Client.RefResult>,
+    Exact<Client.IndexStatus, SourceOf<typeof Contract.IndexStatus>>,
+    Exact<Client.ChangeBatch, SourceOf<typeof Contract.ChangeBatch>>,
+    Exact<Client.RelationRow, SourceOf<typeof Contract.RelationRow>>,
+    Exact<Client.IssueQuery, InputOf<typeof Contract.IssueQuery>>,
+  ]
+>;
 
 function statusFetch(cursors: string[]) {
   const sent: {

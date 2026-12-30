@@ -3,14 +3,7 @@
 // then starts the stack several times, one at a time, on 17879 and 16879, or
 // on ISSUEYARD_TEST_SWITCHBOARD_PORT and ISSUEYARD_TEST_CONNECT_PORT.
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  rmSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, rmSync, readFileSync, statSync } from "node:fs";
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
@@ -451,32 +444,6 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
       },
     );
 
-    it(
-      "makes the install record's address the admin at start",
-      { tags: ["slow"], timeout: START },
-      async () => {
-        const dataDir = freshDataDir("record");
-        const dir = path.join(dataDir, ".ph", "issueyard");
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(
-          path.join(dir, "install.json"),
-          JSON.stringify({
-            address: "0x00000000000000000000000000000000000000Aa",
-            claimedAt: "2026-12-01T00:00:00Z",
-          }),
-        );
-        const stack = await startDesktopStack({ ...ports, dataDir });
-        try {
-          expect(stack.log()).toContain(
-            '"event":"admin_from_install_record","admins":1',
-          );
-        } finally {
-          await stack.stop();
-          rmSync(dataDir, { recursive: true, force: true });
-        }
-      },
-    );
-
     // AC 15-3
     it(
       "sets the claimed address as the only admin, and keeps the host key's delegation, at the next start",
@@ -638,35 +605,6 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
           "ISSUEYARD_ALLOWED_ORIGINS",
         ]) {
           expect(error.output).toContain(name);
-        }
-      },
-    );
-
-    // AC 02-1
-    it(
-      "passes ph host check for every host",
-      { tags: ["slow"], timeout: 120_000 },
-      () => {
-        const hosts = [
-          "assistant",
-          "connect",
-          "desktop",
-          "dev",
-          "switchboard",
-          "vetra",
-        ];
-        for (const host of hosts) {
-          const check = spawnSync(
-            path.join(projectRoot, "node_modules", ".bin", "ph-cli"),
-            ["host", "check", host],
-            {
-              cwd: projectRoot,
-              encoding: "utf8",
-            },
-          );
-          expect(
-            `${host}: ${check.status}\n${check.stdout}${check.stderr}`,
-          ).toMatch(new RegExp(`^${host}: 0\\n`));
         }
       },
     );

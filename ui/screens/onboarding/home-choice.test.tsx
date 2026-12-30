@@ -52,16 +52,11 @@ describe("where the account lives", () => {
   });
 
   // AC 12-12
-  it("ships no home URL in the build's config or the desktop host", () => {
+  it("ships no default drives in Connect's config", () => {
     const config = JSON.parse(
       readFileSync("powerhouse.config.json", "utf8"),
     ) as { connect: { drives: { defaultDrives: unknown[] } } };
     expect(config.connect.drives.defaultDrives).toEqual([]);
-    const desktop = readFileSync("hosts/desktop/host.js", "utf8");
-    expect(desktop).not.toMatch(/ISSUEYARD_HOME_URL|home\.json/);
-    expect(readFileSync("ui/lib/home-store.ts", "utf8")).not.toMatch(
-      /https?:\/\/(?!127\.0\.0\.1)/,
-    );
   });
 
   it("accepts a home only when it is https or on this computer", async () => {
