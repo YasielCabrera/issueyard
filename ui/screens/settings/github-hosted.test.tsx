@@ -6,8 +6,6 @@ import type { GitHubApi, HostedGitHubApi } from "../../lib/github-api.js";
 import { t } from "../../strings/index.js";
 import { GitHubHosted } from "./github-hosted.js";
 
-afterEach(cleanup);
-
 const never = () => new Promise<never>(() => undefined);
 
 function apis(overrides: Partial<HostedGitHubApi> = {}) {

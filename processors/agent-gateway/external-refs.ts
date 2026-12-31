@@ -7,7 +7,7 @@
 import type { ExpressionBuilder, Kysely } from "kysely";
 import { invalid, type ToolError } from "./errors.js";
 import type { DB } from "./schema.js";
-import { dropBatch, RESULT_TTL_MS } from "./writes.js";
+import { dropBatch, parsed, RESULT_TTL_MS } from "./writes.js";
 
 /**
  * The refs a workspace move carries (02 "Moving a workspace to a cloud home",
@@ -241,20 +241,12 @@ export function parseOrigin(
     origin.author = value.author.trim();
   }
   if (typeof value.url === "string") {
-    let parsed: URL | undefined;
-    try {
-      parsed = new URL(value.url);
-    } catch {
-      parsed = undefined;
-    }
-    if (
-      !parsed ||
-      (parsed.protocol !== "https:" && parsed.protocol !== "http:")
-    )
+    const url = URL.parse(value.url);
+    if (!url || (url.protocol !== "https:" && url.protocol !== "http:"))
       return badOrigin(
         "origin.url: give an http or https URL of at most 2,000 characters.",
       );
-    origin.url = parsed.href;
+    origin.url = url.href;
   }
   return origin;
 }
@@ -270,10 +262,7 @@ export async function originOfIssue(
     .where("issue_id", "=", issueId)
     .where("state", "=", "final")
     .executeTakeFirst();
-  const stored =
-    typeof row?.origin_json === "string"
-      ? (JSON.parse(row.origin_json) as unknown)
-      : row?.origin_json;
+  const stored = parsed<unknown>(row?.origin_json);
   return stored && typeof stored === "object" && !Array.isArray(stored)
     ? stored
     : undefined;

@@ -2,7 +2,6 @@
 // put in it from the board's bulk bar, Finish with Transfer, and the Progress
 // tab kept across a reload.
 import type { Page } from "@playwright/test";
-import type { Action } from "document-model";
 import { Project } from "../../../document-models/project/index.js";
 import { t } from "../../../ui/strings/index.js";
 import {
@@ -12,33 +11,7 @@ import {
   test,
   type ViewsWorld,
 } from "./views-world.js";
-import type { Desktop } from "./fixture.js";
-
-async function execute(desktop: Desktop, id: string, actions: Action[]) {
-  const owner = await desktop.renown.identity("owner");
-  const response = await fetch(`${desktop.stack.switchboardUrl}/graphql/r`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${await owner.bearerToken()}`,
-    },
-    body: JSON.stringify({
-      query: `mutation ($id: String!, $actions: [ActionInput!]!) { execute(documentIdOrSlug: $id, actions: $actions) { id } }`,
-      variables: {
-        id,
-        actions: actions.map((a) => ({
-          id: a.id,
-          type: a.type,
-          timestampUtcMs: a.timestampUtcMs,
-          input: a.input,
-          scope: a.scope,
-        })),
-      },
-    }),
-  });
-  const body = (await response.json()) as { errors?: unknown[] };
-  if (body.errors?.length) throw new Error(JSON.stringify(body.errors));
-}
+import { ownerReactor } from "./world.js";
 
 const today = () => new Date().toISOString().slice(0, 10);
 const rowOf = (page: Page, name: string) =>
@@ -75,7 +48,8 @@ test(
   "creates a cycle from the defaults, finishes it with a transfer and keeps the Progress tab on reload",
   { tag: "@slow" },
   async ({ page, world, desktop }) => {
-    await execute(desktop, world.projects.IY.id, [
+    const { execute } = await ownerReactor(desktop);
+    await execute(world.projects.IY.id, [
       Project.actions.setFeatures({
         features: {
           cycles: true,

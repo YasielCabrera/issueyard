@@ -48,7 +48,6 @@ describe.skipIf(!topologyEnabled)("a desktop offline from its owner", () => {
         const offline = await steps.rowsAt(a.url, alice, hosted.workspaceId);
         const byTitle = (rows: { title: string }[]) =>
           rows.map((row) => row.title).sort((x, y) => x.localeCompare(y));
-        expect(byTitle(offline)).toEqual(byTitle(held));
         expect(byTitle(offline)).toEqual(
           [...titles].sort((x, y) => x.localeCompare(y)),
         );

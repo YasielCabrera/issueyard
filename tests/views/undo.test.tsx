@@ -162,3 +162,53 @@ describe("undoing a gesture", () => {
     expect(reactor.writes.at(-1)!.documentId).toBe(issue.id);
   });
 });
+
+/** Holds the reactor's writes until `release`, as a slow local write would. */
+function holdWrites() {
+  const execute = reactor.write.execute;
+  const held: (() => void)[] = [];
+  reactor.write.execute = (...args) =>
+    new Promise((resolve, reject) =>
+      held.push(() => execute(...args).then(resolve, reject)),
+    );
+  return () => {
+    reactor.write.execute = execute;
+    for (const go of held.splice(0)) go();
+  };
+}
+
+describe("⌘Z right after a change in a view", () => {
+  it("undoes the change once its write lands", async () => {
+    const { issue, hook } = setup();
+    const release = holdWrites();
+    let change!: Promise<void>;
+    act(() => {
+      change = hook.result.current.bulk([issue], {
+        kind: "priority",
+        value: "LOW",
+      });
+    });
+    act(() => hook.result.current.undoLast());
+    expect(screen.queryByText(t("views.undo.nothing"))).toBeNull();
+    await act(async () => {
+      release();
+      await change;
+    });
+    await vi.waitFor(() => expect(reactor.writes).toHaveLength(2));
+    expect([
+      reactor.writes[1].actions[0].type,
+      reactor.writes[1].actions[0].input,
+    ]).toMatchObject(["SET_PRIORITY", { priority: "HIGH" }]);
+  });
+
+  it("says there is nothing to undo when the write failed", async () => {
+    const { issue, hook } = setup();
+    reactor.failWith = "offline";
+    await act(() =>
+      hook.result.current.bulk([issue], { kind: "priority", value: "LOW" }),
+    );
+    act(() => hook.result.current.undoLast());
+    expect(await screen.findByText(t("views.undo.nothing"))).toBeTruthy();
+    expect(reactor.writes).toHaveLength(0);
+  });
+});

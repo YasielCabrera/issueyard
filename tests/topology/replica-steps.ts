@@ -17,11 +17,10 @@ import {
 import { Issue } from "../../document-models/issue/index.ts";
 import { issuePolicy } from "../../document-models/issue/policy.ts";
 import type { RosterIds } from "../../document-models/shared/policy.ts";
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.ts";
+import { ATTACH, callIndex as callIndexOf } from "../api/replica-support.ts";
+import { LIST_ISSUES } from "../harness/graphql.ts";
 import type { TestIdentity } from "../harness/renown/index.ts";
+import { storeDocument } from "../harness/store-document.ts";
 import {
   readOperations,
   startClientPeer,
@@ -32,7 +31,7 @@ import { eventually, type Desktop, type World } from "./world.ts";
 /** A first sync of a workspace takes about a minute on a loaded machine (spike S1). */
 export const REPLICATION_MS = 240_000;
 
-const MODELS = [
+export const MODELS: object[] = [
   reactorDriveDocumentModelModule,
   ReactorGroupV1,
   AccountV1,
@@ -43,37 +42,15 @@ const MODELS = [
   WorkspaceV1,
 ];
 
-type Body<T> = {
-  data?: T | null;
-  errors?: { message: string; extensions?: { code?: string } }[];
-};
-
 /** A call to the index subgraph at `url` (a desktop's or the hosted one) as `caller`. */
-export async function callIndex<T = Record<string, unknown>>(
+export const callIndex = <T = Record<string, unknown>>(
   url: string,
   caller: TestIdentity,
   query: string,
-  variables: Record<string, unknown> = {},
-): Promise<Body<T>> {
-  const response = await fetch(`${url}/graphql/issueyard`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-      authorization: `Bearer ${await caller.bearerToken()}`,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  return (await response.json()) as Body<T>;
-}
+  variables?: Record<string, unknown>,
+) => callIndexOf<T>({ url }, caller, query, variables);
 
 export type Row = { id: string; key: string | null; title: string };
-
-const LIST = `query ($workspaceId: PHID!) {
-  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
-    rows { id key title }
-  }
-}`;
 
 /** The issue rows the index at `url` lists; none while it doesn't hold the workspace. */
 export async function rowsAt(
@@ -84,7 +61,7 @@ export async function rowsAt(
   const body = await callIndex<{ listIssues: { rows: Row[] } }>(
     url,
     caller,
-    LIST,
+    LIST_ISSUES,
     { workspaceId },
   );
   return body.data?.listIssues.rows ?? [];
@@ -112,41 +89,44 @@ export type Hosted = {
   projectId: string;
 };
 
-/** A workspace and a project on the hosted Switchboard, owned by the desktops' account. */
-export async function hostedWorkspace(
-  world: World,
+/** A workspace and projects on the Switchboard at `url`, owned by `owner`. */
+export async function workspaceAt(
+  url: string,
+  owner: TestIdentity,
   slug: string,
-  keys: string[] = ["RP"],
+  keys: string[],
 ): Promise<Hosted & { projectIds: string[] }> {
-  const alice = world.desktops.a.owner;
-  await world.hosted(alice, "mutation { createAccount { address } }");
-  const created = await world.hosted<{
+  await callIndex(url, owner, "mutation { createAccount { address } }");
+  const created = await callIndex<{
     createWorkspace: { workspaceId: string; driveId: string };
   }>(
-    alice,
+    url,
+    owner,
     `mutation ($slug: String!) { createWorkspace(input: { name: $slug, slug: $slug }) { workspaceId driveId } }`,
     { slug },
   );
-  expect(created.errors).toEqual([]);
+  expect(created.errors).toBeUndefined();
   const { workspaceId, driveId } = created.data!.createWorkspace;
   const projectIds: string[] = [];
   for (const key of keys) {
-    const project = await world.hosted<{
-      createProject: { projectId: string };
-    }>(
-      alice,
+    const project = await callIndex<{ createProject: { projectId: string } }>(
+      url,
+      owner,
       `mutation ($workspaceId: PHID!, $key: String!) { createProject(input: { workspaceId: $workspaceId, key: $key, name: $key }) { projectId } }`,
       { workspaceId, key },
     );
-    expect(project.errors).toEqual([]);
+    expect(project.errors).toBeUndefined();
     projectIds.push(project.data!.createProject.projectId);
   }
   return { workspaceId, driveId, projectId: projectIds[0], projectIds };
 }
 
-const ATTACH = `mutation ($ownerUrl: URL!, $driveId: PHID!) {
-  attachReplica(ownerUrl: $ownerUrl, driveId: $driveId)
-}`;
+/** A workspace and projects on the hosted Switchboard, owned by the desktops' account. */
+export const hostedWorkspace = (
+  world: World,
+  slug: string,
+  keys: string[] = ["RP"],
+) => workspaceAt(world.homeUrl, world.desktops.a.owner, slug, keys);
 
 /** The desktop's Switchboard replicates the drive of `ownerUrl`, through the mutation Connect calls. */
 export async function attach(
@@ -216,16 +196,13 @@ export async function issueWriter(
   );
   const todo = statuses.find((status) => status.category === "UNSTARTED")!;
   const policy = issuePolicy(workspace.rosters, workspace.switchboard.address);
-  return async (title: string) => {
-    const { client } = connected.peer;
-    const draft = await client.read.newDocument("issueyard/issue", {
-      initialState: { auth: policy },
-    });
-    (draft.state as { auth?: unknown }).auth = policy;
-    const added = await client.write.drives.addFile(hosted.driveId, draft);
-    await added.readable;
-    await (
-      await client.write.execute(added.documentId, "main", [
+  return (title: string) =>
+    storeDocument(
+      connected.peer.client,
+      hosted.driveId,
+      "issueyard/issue",
+      policy,
+      [
         Issue.actions.initIssue({
           projectId,
           title,
@@ -237,29 +214,28 @@ export async function issueWriter(
           source: "NATIVE",
           at: new Date().toISOString(),
         } as never),
-      ])
-    ).readable;
-    return added.documentId;
-  };
+      ],
+    );
 }
 
-/** The operations signed with `appKey` on the documents `ids`, as the peer holds them. */
+const timeOf = (raw: string) =>
+  /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw);
+
+/** The operations on `ids` signed with `appKey` at or after `sinceMs`, as the peer holds them. */
 export async function signedBy(
   peer: ClientPeer,
   ids: string[],
   appKey: string,
+  sinceMs = 0,
 ) {
   let count = 0;
-  for (const id of ids) {
-    for (const scope of ["global", "document", "auth"]) {
-      const operations = await readOperations(peer.client, id, scope).catch(
-        () => [],
-      );
-      count += operations.filter(
-        (entry) => entry.signerAppKey === appKey,
+  for (const id of ids)
+    for (const scope of ["global", "document", "auth"])
+      count += (await readOperations(peer.client, id, scope)).filter(
+        (entry) =>
+          entry.signerAppKey === appKey &&
+          timeOf(entry.timestampUtcMs) >= sinceMs,
       ).length;
-    }
-  }
   return count;
 }
 

@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import path from "node:path";
-import { installOwner } from "./bootstrap-claim.js";
+import { errorResponse, requireOwner, type Caller } from "./bootstrap-claim.js";
 
 /**
  * What a backup copies, relative to `${userData}/.ph`. The same list as
@@ -31,7 +31,7 @@ export const BACKUP_ITEMS = [
   "issueyard/kept-credentials.json",
 ];
 
-const SPACE_MARGIN = 1.1;
+export const SPACE_MARGIN = 1.1;
 const REQUEST_FILE = "backup-request.json";
 const OUTCOME_FILE = "last-backup.json";
 /** The folders the route accepted for a backup, which the restore lists. */
@@ -72,8 +72,6 @@ export type BackupRouteDeps = {
   now: () => Date;
   warn: (line: string) => void;
 };
-
-type Caller = { address: string } | undefined;
 
 function sizeOf(target: string): number {
   const stat = lstatSync(target);
@@ -122,7 +120,7 @@ export function destinationProblem(
   return null;
 }
 
-function readJson<T>(file: string): T | null {
+export function readJson<T>(file: string): T | null {
   try {
     return JSON.parse(readFileSync(file, "utf8")) as T;
   } catch {
@@ -142,7 +140,7 @@ export function backupState(dir: string): BackupState {
   };
 }
 
-function writeRecord(dir: string, name: string, value: unknown): void {
+export function writeRecord(dir: string, name: string, value: unknown): void {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const file = path.join(dir, name);
   const temporary = `${file}.${process.pid}.tmp`;
@@ -165,20 +163,6 @@ export function requestBackup(dir: string, request: BackupRequest): void {
   writeRecord(dir, REQUEST_FILE, request);
 }
 
-function errorResponse(status: number, code: string, message: string) {
-  return Response.json({ error: { code, message } }, { status });
-}
-
-function logLine(event: string, fields: Record<string, unknown>) {
-  return JSON.stringify({
-    ts: new Date().toISOString(),
-    level: "warn",
-    component: "backup",
-    event,
-    ...fields,
-  });
-}
-
 /**
  * `GET` and `POST /api/issueyard/bootstrap/backup` (spec 15 "Desktop
  * backup"). Only the install's owner may call them, from the Connect origin.
@@ -193,27 +177,12 @@ export function handleBackup(
   body: unknown,
   deps: BackupRouteDeps,
 ): Response {
-  if (!caller) return errorResponse(401, "UNAUTHENTICATED", "Sign in first.");
-  if (origin !== null && origin !== deps.allowedOrigin) {
-    deps.warn(logLine("backup_refused_origin", { origin }));
-    return errorResponse(
-      403,
-      "ORIGIN_NOT_ALLOWED",
-      "This origin may not call the local Switchboard.",
-    );
-  }
-  const owner = installOwner(deps.dir);
-  if (!owner)
-    return errorResponse(409, "NOT_CLAIMED", "Claim this install first.");
-  const actor = caller.address.toLowerCase();
-  if (owner !== actor) {
-    deps.warn(logLine("backup_refused_caller", {}));
-    return errorResponse(
-      403,
-      "NOT_OWNER",
-      "Only the install's owner may back it up.",
-    );
-  }
+  const owner = requireOwner(origin, caller, deps, {
+    component: "backup",
+    event: "backup",
+    notOwner: "Only the install's owner may back it up.",
+  });
+  if (typeof owner !== "string") return owner;
   if (action === "status") return Response.json(backupState(deps.dir));
 
   const phDir = path.dirname(deps.dir);

@@ -7,11 +7,10 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { codeOf, OTHER, OWNER } from "../../tests/desktop/backup-fixture.ts";
 import { claimInstall } from "./bootstrap-claim.js";
 import { handleBackup, type BackupRouteDeps } from "./desktop-backup.js";
 
-const OWNER = "0x00000000000000000000000000000000000000aa";
-const OTHER = "0x00000000000000000000000000000000000000bb";
 const CONNECT = "http://127.0.0.1:3000";
 
 let root: string;
@@ -27,14 +26,12 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-function deps(): BackupRouteDeps & { warnings: string[] } {
-  const warnings: string[] = [];
+function deps(): BackupRouteDeps {
   return {
     dir,
     allowedOrigin: CONNECT,
     now: () => new Date("2026-12-09T11:00:00Z"),
-    warn: (line) => warnings.push(line),
-    warnings,
+    warn: () => {},
   };
 }
 
@@ -43,10 +40,6 @@ const request = (
   caller = OWNER,
   origin: string | null = CONNECT,
 ) => handleBackup("request", origin, { address: caller }, body, deps());
-
-async function codeOf(response: Response) {
-  return ((await response.json()) as { error?: { code: string } }).error?.code;
-}
 
 const requestFile = () => path.join(dir, "backup-request.json");
 

@@ -2,12 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
-import { sql } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 import { codeSpans, proseLines, tables } from "./markdown.ts";
 import { TABLES } from "../../processors/issue-index/migrations.ts";
 import { IssueIndex } from "../../processors/issue-index/processor.ts";
 import type { DB } from "../../processors/issue-index/schema.ts";
+import { columnsByTable } from "../../tests/harness/columns.ts";
 
 let db: IRelationalDb | undefined;
 
@@ -46,17 +46,7 @@ describe("IssueIndex tables", () => {
     await processor.initAndUpgrade();
     await processor.initAndUpgrade();
 
-    const { rows } = await sql<{ table_name: string; column_name: string }>`
-      select table_name, column_name from information_schema.columns
-      where table_schema not in ('pg_catalog', 'information_schema')`.execute(
-      store,
-    );
-    const created = new Map<string, string[]>();
-    for (const row of rows)
-      created.set(row.table_name, [
-        ...(created.get(row.table_name) ?? []),
-        row.column_name,
-      ]);
+    const created = await columnsByTable(store);
 
     const spec = specColumns();
     expect([...created.keys()].sort()).toEqual([...TABLES].sort());

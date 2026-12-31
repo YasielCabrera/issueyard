@@ -1,15 +1,11 @@
-// Owner: lane L4. Devices for component tests (18 `registerDevice`, `revokeDevice`, `myDevices`).
+// Devices for component tests (18 `registerDevice`, `revokeDevice`, `myDevices`).
 import { IndexApiError, type OwnerDevice } from "../../lib/index-api.js";
-import type { FakeIndexApi } from "./fake-index-api.js";
+import { AT } from "./documents.js";
 import type { FakeMethod } from "./fake-types.js";
-
-const AT = "2026-12-01T10:00:00.000Z";
 
 /** An owner's `devices` table: a registered key refreshes its version, a signed-out one is refused. */
 export class FakeDevices {
   readonly devices = new Map<string, OwnerDevice>();
-
-  constructor(readonly api: FakeIndexApi) {}
 
   registerDevice: FakeMethod<"registerDevice"> = (input) => {
     const known = this.devices.get(input.switchboardKey);

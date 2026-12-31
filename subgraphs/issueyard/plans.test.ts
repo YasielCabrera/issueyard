@@ -1,13 +1,11 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
-import { documents } from "../../tests/harness/operations/documents.js";
 import {
   ALICE,
   BOT_ADDRESS,
   BOT_KEY,
 } from "../../tests/harness/operations/fixtures.js";
+import { openIndex } from "../../tests/harness/operations/open-index.js";
 import * as plans from "./plans.js";
 import * as reads from "./reads.js";
 
@@ -22,17 +20,8 @@ const ALL = () => Promise.resolve({ kind: "all" as const });
 const REF = "attachment://v1:abc123";
 
 async function seeded() {
-  db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
-  const docs = documents();
-  const index = new IssueIndex(
-    IssueIndex.getNamespace("d"),
-    {},
-    store,
-    "d",
-    docs.resolver,
-  );
-  await index.initAndUpgrade();
+  const { db: opened, store, docs, index } = await openIndex();
+  db = opened;
   await index.onOperations([
     docs.initWorkspace(),
     docs.initProject("p1", "IY"),
@@ -45,6 +34,11 @@ async function seeded() {
   const scope = await reads.scopeOf(store, "w1", ALICE, ALL);
   return { store, docs, index, scope };
 }
+
+const attachmentsOf = async (store: reads.IndexReader) =>
+  (await store.selectFrom("plan_attachments").selectAll().execute()).map(
+    (row) => row.attachment_id,
+  );
 
 const at = (minute: number) =>
   new Date(Date.UTC(2026, 0, 2, 0, minute)).toISOString();
@@ -100,17 +94,17 @@ describe("plan index rows and reads", () => {
       ),
     ]);
 
-    const [row] = await plans.issuePlans(store, scope, {
-      issueId: "t1",
-      includeArchived: false,
-    });
+    const row = await store
+      .selectFrom("plans")
+      .selectAll()
+      .executeTakeFirstOrThrow();
     expect(row).toMatchObject({
       number: 1,
-      reviewStatus: "READY",
+      review_status: "READY",
       revision: 4,
-      openCommentCount: 1,
-      attachmentIds: [],
+      open_comment_count: 1,
     });
+    expect(await attachmentsOf(store)).toEqual([]);
     const issue = await store
       .selectFrom("issues")
       .select(["open_plan_comment_count"])
@@ -154,11 +148,7 @@ describe("plan index rows and reads", () => {
     await index.onOperations([
       docs.initPlan("p-1", "t1", { body: `See ![shot](${REF})` }),
     ]);
-    const [row] = await plans.issuePlans(store, scope, {
-      issueId: "t1",
-      includeArchived: true,
-    });
-    expect(row.attachmentIds).toEqual(["a1"]);
+    expect(await attachmentsOf(store)).toEqual(["a1"]);
 
     await index.onOperations([
       docs.deletePlan("p-1"),
@@ -167,17 +157,8 @@ describe("plan index rows and reads", () => {
         signer: { address: BOT_ADDRESS, appKey: BOT_KEY },
       }),
     ]);
-    expect(
-      await plans.issuePlans(store, scope, {
-        issueId: "t1",
-        includeArchived: true,
-      }),
-    ).toEqual([]);
-    const left = await store
-      .selectFrom("plan_attachments")
-      .selectAll()
-      .execute();
-    expect(left).toEqual([]);
+    expect(await store.selectFrom("plans").selectAll().execute()).toEqual([]);
+    expect(await attachmentsOf(store)).toEqual([]);
     const activity = await plans.planActivity(store, scope, {
       issueId: "t1",
       first: 50,

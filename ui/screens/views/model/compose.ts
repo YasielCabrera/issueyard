@@ -2,6 +2,7 @@
 // re-matched and regrouped on the client (06 "Live refresh"), plus the empty
 // groups of `showEmptyGroups` (06 "Grouping").
 import type { IssueGroup, IssueRow } from "../../../lib/index-api.js";
+import { CATEGORIES, PRIORITIES } from "../../../lib/statuses.js";
 import type { GroupBy, Ordering } from "./display.js";
 import {
   matchesFilters,
@@ -9,8 +10,6 @@ import {
   type MatchContext,
 } from "./filters.js";
 import {
-  CATEGORIES,
-  PRIORITIES,
   canonicalKey,
   emptyGroupKeys,
   groupKeysOf,
@@ -44,13 +43,18 @@ export function loadedFrom(group: IssueGroup): LoadedGroup {
   };
 }
 
+const emptyCell = (key: string, subKey: string | null): LoadedGroup => ({
+  key,
+  subKey,
+  count: 0,
+  estimateSum: null,
+  rows: [],
+  endCursor: null,
+  hasMore: false,
+});
+
 /** A row the user changed in this session that the index doesn't reflect yet. */
 export type OverlayRow = { row: IssueRow; expectHead: number };
-
-const PRIORITY_RANK = (p: string) => {
-  const index = PRIORITIES.indexOf(p as never);
-  return index === -1 ? PRIORITIES.length : index === 4 ? 99 : index;
-};
 
 /** The view's row order (06 "Display schema" `ordering.field`), total by key number and id. */
 export function rowComparator(ordering: Ordering, data: ViewsWorkspace) {
@@ -71,7 +75,7 @@ export function rowComparator(ordering: Ordering, data: ViewsWorkspace) {
       case "status":
         return statusRank(row);
       case "priority":
-        return PRIORITY_RANK(row.priority);
+        return PRIORITIES.indexOf(row.priority);
       case "assignee":
         return (
           row.assignees[0]?.address ?? row.assignees[0]?.githubLogin ?? null
@@ -169,15 +173,7 @@ export function composeGroups(options: {
           const id = cellId(key, subKey);
           let cell = byCell.get(id);
           if (!cell) {
-            cell = {
-              key,
-              subKey,
-              count: 0,
-              estimateSum: null,
-              rows: [],
-              endCursor: null,
-              hasMore: false,
-            };
+            cell = emptyCell(key, subKey);
             byCell.set(id, cell);
           }
           if (options.local) {
@@ -207,16 +203,7 @@ export function composeGroups(options: {
 
   if (options.showEmptyGroups && options.subGroup === "none")
     for (const key of emptyGroupKeys(options.group, data, scope))
-      if (!byCell.has(key))
-        byCell.set(key, {
-          key,
-          subKey: null,
-          count: 0,
-          estimateSum: null,
-          rows: [],
-          endCursor: null,
-          hasMore: false,
-        });
+      if (!byCell.has(key)) byCell.set(key, emptyCell(key, null));
 
   const order = groupOrder(options.group, data, scope);
   const subOrder = groupOrder(options.subGroup, data, scope);

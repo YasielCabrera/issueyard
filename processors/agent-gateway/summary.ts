@@ -8,6 +8,7 @@ import {
   latestWorking,
   sessionsAt,
 } from "../../packages/agent-sessions/src/index.js";
+import { openCommentCount } from "../issue-index/index.js";
 import {
   personName,
   planRef,
@@ -72,12 +73,6 @@ export type PlanLine = {
   openCommentCount: number;
 };
 
-export function openCommentCount(plan: PlanRecord): number {
-  return plan.state.comments.filter(
-    (comment) => !comment.parentId && !comment.resolvedAt && !comment.deletedAt,
-  ).length;
-}
-
 export function planLine(
   issue: string,
   plan: PlanRecord,
@@ -89,7 +84,7 @@ export function planLine(
     reviewStatus: plan.state.reviewStatus === "READY" ? "ready" : "draft",
     status: plan.state.status === "ARCHIVED" ? "archived" : "active",
     revision: plan.state.revision,
-    openCommentCount: openCommentCount(plan),
+    openCommentCount: openCommentCount(plan.state.comments),
   };
 }
 

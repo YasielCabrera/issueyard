@@ -5,8 +5,7 @@
 // before any build; version.test.ts holds the two equal in every commit.
 // `node scripts/stamp-version.ts <version>`
 import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import {
   MIN_CLIENT_VERSION,
   compareVersions,
@@ -18,8 +17,6 @@ const LITERAL = /^export const CLIENT_VERSION = "[^"\r\n]*";(?=\r?$)/gm;
 
 /** Writes `version` into `<root>/package.json` and `CLIENT_VERSION`. */
 export function stampVersion(root: string, version: string): void {
-  // Throws a RangeError for a version that isn't strict semver.
-  compareVersions(version, version);
   // The release workflow numbers releases X.Y.Z only.
   if (!/^\d+\.\d+\.\d+$/.test(version))
     throw new RangeError(`Not an X.Y.Z version: ${JSON.stringify(version)}`);
@@ -59,6 +56,6 @@ if (import.meta.main) {
     process.stderr.write("usage: node scripts/stamp-version.ts <version>\n");
     process.exit(2);
   }
-  stampVersion(join(dirname(fileURLToPath(import.meta.url)), ".."), version);
+  stampVersion(join(import.meta.dirname, ".."), version);
   process.stdout.write(`version: ${version}\n`);
 }

@@ -1,9 +1,7 @@
-// Owner: lane L7b. The `workspace_moves` table (02 "Moving a workspace to a cloud home"): a row in state `moving` is the flag that freezes a workspace's authoritative jobs.
-import type { Kysely } from "kysely";
+// The `workspace_moves` table (02 "Moving a workspace to a cloud home"): a row in state `moving` is the flag that freezes a workspace's authoritative jobs.
+import type { Kysely, Selectable } from "kysely";
 import { resetWorkspaceMoving } from "../shared/index.js";
 import type { DB } from "./schema.js";
-
-export type MovesDb = Kysely<DB>;
 
 export type MoveState = "preparing" | "moving" | "finalized";
 
@@ -14,20 +12,18 @@ export type MoveRecord = {
   startedAt: Date;
 };
 
-const toRecord = (row: {
-  workspace_id: string;
-  target_url: string;
-  state: string;
-  started_at: Date | string;
-}): MoveRecord => ({
+const toRecord = (row: Selectable<DB["workspace_moves"]>): MoveRecord => ({
   workspaceId: row.workspace_id,
   targetUrl: row.target_url,
   state: row.state as MoveState,
-  startedAt: new Date(row.started_at),
+  startedAt: row.started_at,
 });
 
 /** Writes or replaces the move of a workspace. */
-export async function saveMove(db: MovesDb, move: MoveRecord): Promise<void> {
+export async function saveMove(
+  db: Kysely<DB>,
+  move: MoveRecord,
+): Promise<void> {
   await db
     .insertInto("workspace_moves")
     .values({
@@ -48,7 +44,7 @@ export async function saveMove(db: MovesDb, move: MoveRecord): Promise<void> {
 
 /** The move of a workspace, if one is recorded. */
 export async function moveOf(
-  db: MovesDb,
+  db: Kysely<DB>,
   workspaceId: string,
 ): Promise<MoveRecord | undefined> {
   const row = await db
@@ -61,7 +57,7 @@ export async function moveOf(
 
 /** Deletes the move of a workspace; false when it held none. */
 export async function clearMove(
-  db: MovesDb,
+  db: Kysely<DB>,
   workspaceId: string,
 ): Promise<boolean> {
   const result = await db
@@ -72,7 +68,7 @@ export async function clearMove(
 }
 
 /** Freezes the workspaces whose move is in state `moving`, as before a restart. */
-export async function loadMoves(db: MovesDb): Promise<void> {
+export async function loadMoves(db: Kysely<DB>): Promise<void> {
   const rows = await db
     .selectFrom("workspace_moves")
     .select("workspace_id")

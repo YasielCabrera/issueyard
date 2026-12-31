@@ -1,13 +1,14 @@
 import {
   addDays,
   cycleState,
+  daysBetween,
   utcDay,
   type CycleState,
+  type Progress,
 } from "../../../packages/planning/src/index.js";
 import type { ProjectDocument } from "../../lib/workspace.js";
-import type { Progress } from "./api.js";
 
-export { addDays, utcDay, type CycleState };
+export { addDays, daysBetween, utcDay, type CycleState };
 
 export type ProjectCycle = ProjectDocument["state"]["global"]["cycles"][number];
 
@@ -43,19 +44,10 @@ export const offeredCycles = (cycles: readonly ProjectCycle[], today: string) =>
   );
 
 /** `completed / (total − canceled)`, rounded, 0 when nothing counts (09 "Cycle detail"). */
-export function percent(progress: Progress, points = false): number {
-  const total = points ? progress.totalPoints : progress.total;
-  const canceled = points ? progress.canceledPoints : progress.canceled;
-  const completed = points ? progress.completedPoints : progress.completed;
+export function percent({ total, canceled, completed }: Progress): number {
   const denominator = total - canceled;
   return denominator > 0 ? Math.round((completed / denominator) * 100) : 0;
 }
-
-export const dayDiff = (from: string, to: string) =>
-  Math.round(
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-      86_400_000,
-  );
 
 /** The errors a cycle operation can answer with, as the dialog words them. */
 export const CYCLE_ERRORS = [
@@ -65,3 +57,4 @@ export const CYCLE_ERRORS = [
   "CycleOverlap",
   "CycleDatesLocked",
 ] as const;
+export type CycleError = (typeof CYCLE_ERRORS)[number] | "generic";

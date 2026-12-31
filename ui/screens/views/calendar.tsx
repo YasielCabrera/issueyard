@@ -5,6 +5,7 @@ import { useState, type CSSProperties } from "react";
 import { Button } from "../../components/ui/button.js";
 import { addDays } from "../../../packages/planning/src/index.js";
 import type { IssueRow } from "../../lib/index-api.js";
+import { PRIORITIES } from "../../lib/statuses.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, t } from "../../strings/index.js";
 import type { CalendarDisplay } from "./model/display.js";
@@ -16,13 +17,6 @@ import {
 } from "./model/dates-drag.js";
 import { issueKey, type ViewsWorkspace } from "./model/workspace.js";
 
-const PRIORITY_RANK: Record<string, number> = {
-  URGENT: 0,
-  HIGH: 1,
-  MEDIUM: 2,
-  LOW: 3,
-  NONE: 4,
-};
 const MONTH_CELL_LIMIT = 3;
 
 const weekday = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();
@@ -106,7 +100,7 @@ export function CalendarLayout(props: {
   const order = (rows: IssueRow[]) =>
     [...rows].sort(
       (a, b) =>
-        (PRIORITY_RANK[a.priority] ?? 4) - (PRIORITY_RANK[b.priority] ?? 4) ||
+        PRIORITIES.indexOf(a.priority) - PRIORITIES.indexOf(b.priority) ||
         issueKey(a, props.data).localeCompare(
           issueKey(b, props.data),
           undefined,
@@ -157,12 +151,11 @@ export function CalendarLayout(props: {
       {row.title}
     </button>
   );
-  const drop = (compute: (row: IssueRow) => Dates | null, row?: IssueRow) => {
-    const target = row ?? dragging;
+  const drop = (compute: (row: IssueRow) => Dates | null) => {
     setDragging(undefined);
-    if (!target) return;
-    const next = compute(target);
-    if (next) props.onDates(target, next);
+    if (!dragging) return;
+    const next = compute(dragging);
+    if (next) props.onDates(dragging, next);
   };
 
   return (

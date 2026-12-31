@@ -7,12 +7,12 @@ import { Workspace } from "document-models/workspace";
 import { projectDefaults } from "../../../document-models/project/defaults.js";
 import type {
   ProjectDocument,
-  IssueAction,
   IssueDocument,
   IssueState,
   WorkspaceData,
   WorkspaceDocument,
 } from "../../lib/workspace.js";
+import type { MarkdownContext } from "../issue/markdown.js";
 
 export const AT = "2026-12-01T10:00:00.000Z";
 export const ALICE = "0xa11ce00000000000000000000000000000000001";
@@ -23,17 +23,18 @@ let counter = 0;
 const nextId = (prefix: string) =>
   `${prefix}${String(++counter).padStart(6, "0")}`;
 
-/** `action` signed by `address` with the Connect app key. */
-export function signed<A>(action: A, address = ALICE): A {
+/** `action` signed by `address`, by default with its Connect app key. */
+export function signed<A>(
+  action: A,
+  address = ALICE,
+  appKey = `did:key:${address.slice(2, 8)}`,
+): A {
   return {
     ...action,
     context: {
       signer: {
         user: { address, networkId: "eip155", chainId: 1 },
-        app: {
-          name: "issueyard-user",
-          key: `did:key:${address.slice(2, 8)}`,
-        },
+        app: { name: "issueyard-user", key: appKey },
         signatures: [],
       },
     },
@@ -119,6 +120,30 @@ export function project(
   );
 }
 
+/** An IY project bound to acme/api, its default repository. */
+export function boundProject(
+  syncMode: "TWO_WAY" | "IMPORT" = "TWO_WAY",
+): ProjectDocument {
+  return apply(Project, project({ key: "IY" }), [
+    Project.actions.addRepository({
+      repository: {
+        id: "repo-1",
+        host: "github.com",
+        owner: "acme",
+        name: "api",
+        githubRepoId: 7,
+        connectionId: "c1",
+        syncMode,
+        intakeStatusId: "iy-backlog",
+        importClosedSince: null,
+        isDefault: true,
+        publishNewIssues: true,
+      },
+      at: AT,
+    }),
+  ]);
+}
+
 /** Applies `actions` to `document`, each signed by `address`. */
 export function apply<D extends { state: unknown }>(
   model: { reducer: (d: never, a: never) => unknown },
@@ -161,22 +186,42 @@ export function issue(
   return document;
 }
 
-/** An issue store whose dispatch applies actions with the issue reducer. */
-export function issueStore(initial: IssueDocument, address = ALICE) {
-  let document = initial;
-  const dispatched: IssueAction[] = [];
-  return {
-    get document() {
-      return document;
-    },
-    dispatched,
-    dispatch(action: IssueAction | IssueAction[]) {
-      for (const a of Array.isArray(action) ? action : [action]) {
-        dispatched.push(a);
-        document = Issue.reducer(document, signed(a, address));
-      }
-    },
-  };
+/** `document` tracking acme/api#12. */
+export function githubLinked(document: IssueDocument): IssueDocument {
+  return apply(
+    Issue,
+    document,
+    [
+      Issue.actions.linkGithubIssue({
+        repositoryId: "repo-1",
+        githubRepoId: 7,
+        owner: "acme",
+        name: "api",
+        number: 12,
+        nodeId: "I_12",
+        url: "https://github.com/acme/api/issues/12",
+        state: "OPEN",
+        remoteUpdatedAt: AT,
+        base: {
+          title: "Fix login redirect",
+          bodyHash: "h",
+          labels: [],
+          assignees: [],
+          state: "OPEN",
+        },
+        keep: "LOCAL",
+        remote: {
+          title: "Fix login redirect",
+          description: "",
+          labelIds: [],
+          assignees: [],
+          statusId: "iy-todo",
+        },
+        at: AT,
+      }),
+    ],
+    BOT,
+  );
 }
 
 /** A store for any model: dispatch applies each action with the model's reducer. */
@@ -231,6 +276,39 @@ export function workspaceData(
     me: ALICE,
     role,
     roleFor: () => role,
-    folders: new Map(),
+  };
+}
+
+/** What Markdown reads from the issue and workspace it is shown in. */
+export function markdownContext(
+  patch: Partial<MarkdownContext> = {},
+): MarkdownContext {
+  return {
+    slug: "acme",
+    issueId: "t",
+    projects: [],
+    issues: [],
+    attachments: [],
+    keyOf: () => "IY-1",
+    ...patch,
+  };
+}
+
+/** A membership entry of an account document. */
+export function membership(
+  slug: string,
+  name: string,
+  driveId: string,
+  workspaceId: string,
+) {
+  return {
+    id: `m-${slug}`,
+    workspaceId,
+    driveId,
+    ownerUrl: "http://127.0.0.1:4001",
+    slug,
+    name,
+    joinedAt: AT,
+    leftAt: null,
   };
 }

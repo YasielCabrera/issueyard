@@ -1,29 +1,17 @@
 // @vitest-environment happy-dom
 // The issue side panel from a view (06 "Opening an issue"): opening sets
 // `?issue=`, ↑/↓ step through the view's order, and Back closes it.
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-} from "@testing-library/react";
-import type { ReactNode } from "react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { IssuePanelHost } from "../../ui/screens/issue/issue-panel.js";
 import { row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { resetReactor } from "./reactor-mock.js";
+import { beside, renderView, setupViews } from "./harness.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
 
 const panel = () =>
   document.querySelector<HTMLElement>("[data-slot=issue-panel]");
@@ -38,13 +26,10 @@ describe("the issue panel in a view", () => {
       row({ title: "Third", sortKey: "a3" }),
     ];
     index.rows = rows;
-    const around = (view: ReactNode) => (
-      <>
-        {view}
-        <IssuePanelHost />
-      </>
-    );
-    const { router } = renderView({ index, around });
+    const { router } = renderView({
+      index,
+      around: beside(<IssuePanelHost />),
+    });
     const search = () =>
       new URLSearchParams(router.state.location.searchStr).get("issue");
     // The preference is unset, so the default mode, the panel, applies.

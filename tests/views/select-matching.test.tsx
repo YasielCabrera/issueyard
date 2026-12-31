@@ -1,27 +1,17 @@
 // @vitest-environment happy-dom
 // "Select all N matching" (06 "Selection and bulk edit").
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { t } from "../../ui/strings/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { reactor, resetReactor } from "./reactor-mock.js";
+import { renderView, setupViews } from "./harness.js";
+import { reactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
 
 describe("selecting every matching issue", () => {
   it("selects the issues the list hasn't loaded through listIssueIds and edits them all", async () => {

@@ -31,6 +31,14 @@ export const projectRoot = path.resolve(
 );
 const phCli = path.join(projectRoot, "node_modules", ".bin", "ph-cli");
 
+/** The ports the test suites start the stack on. */
+export const switchboardPort = Number(
+  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
+);
+export const connectPort = Number(
+  process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879,
+);
+
 export type StackOptions = {
   switchboardPort: number;
   connectPort: number;
@@ -200,18 +208,12 @@ export type RunningHost = {
  * once every URL in `readyUrls` answers 2xx. Rejects with a
  * `StackStartError`, carrying the output, when the process ends first.
  */
-export async function startPhRun(spec: {
-  args: string[];
-  readyUrls: string[];
-  dataDir?: string;
-  /** Path to an independently built release under test. */
-  projectDirectory?: string;
-  keepDataDir?: boolean;
-  secretStore?: "file" | "system";
-  env?: Record<string, string | undefined>;
-  readyTimeoutMs?: number;
-  onOutput?: (chunk: string) => void;
-}): Promise<RunningHost> {
+export async function startPhRun(
+  spec: Omit<StackOptions, "switchboardPort" | "connectPort" | "renownUrl"> & {
+    args: string[];
+    readyUrls: string[];
+  },
+): Promise<RunningHost> {
   const dataDir = spec.dataDir ?? freshDataDir();
   const cleanUp = () => {
     if (spec.dataDir === undefined && !spec.keepDataDir) {

@@ -17,7 +17,6 @@ import {
   WorkspaceV1,
 } from "../../document-models/index.js";
 import { Plan } from "../../document-models/plan/index.js";
-import { planPolicy } from "../../document-models/plan/policy.js";
 import { Issue } from "../../document-models/issue/index.js";
 import {
   errorOf,
@@ -28,6 +27,7 @@ import {
 } from "../harness/agents/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
+  createPlan,
   startTracker,
   until,
   type Tracker,
@@ -238,6 +238,8 @@ describe("a guest's own client", () => {
 
 type PlanState = {
   body: string;
+  revision: number;
+  revisionId: string;
   reviewStatus: string;
   comments: {
     id: string;
@@ -250,24 +252,13 @@ describe("a guest's own client on a plan", () => {
   // AC 07-19
   it("comments, replies and deletes its own comment, and is denied the edit, the review status, a resolve and a reopen", async () => {
     const bot = tracker.switchboard.client;
-    const policy = planPolicy(workspace.rosters, workspace.botAddress);
-    const draft = await bot.read.newDocument("issueyard/plan", {
-      initialState: { auth: policy },
-    });
-    (draft.state as { auth?: unknown }).auth = policy;
-    const added = await bot.write.drives.addFile(workspace.driveId, draft);
-    await added.readable;
-    const planId = added.documentId;
-    const init = await bot.write.execute(planId, "main", [
-      Plan.actions.initPlan({
-        issueId,
-        title: "Rollout",
-        body: "Rollout body",
-        revisionId: generateId(),
-        at: at(),
-      }),
-    ]);
-    await init.readable;
+    const planId = await createPlan(
+      bot,
+      workspace,
+      issueId,
+      "Rollout",
+      "Rollout body",
+    );
     await run(
       { client: bot } as ClientPeer,
       [
@@ -326,16 +317,8 @@ describe("a guest's own client on a plan", () => {
 
     const before = await readPlan();
     const expected = {
-      expectedRevision: (
-        (await bot.read.get(planId)).state as unknown as {
-          global: { revision: number; revisionId: string };
-        }
-      ).global.revision,
-      expectedRevisionId: (
-        (await bot.read.get(planId)).state as unknown as {
-          global: { revisionId: string };
-        }
-      ).global.revisionId,
+      expectedRevision: before.revision,
+      expectedRevisionId: before.revisionId,
     };
     const denied = {
       "the edit": Plan.actions.updatePlan({

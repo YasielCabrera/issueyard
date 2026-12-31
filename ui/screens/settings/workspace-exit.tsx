@@ -123,11 +123,7 @@ function ExitDialog(props: {
       props.onClose();
       props.onGone?.();
     } catch (error) {
-      setFailed(
-        errorCodeOf(
-          error as { message?: string; code?: string; kind?: string },
-        ),
-      );
+      setFailed(errorCodeOf(error as Error));
       setBusy(false);
     }
   }

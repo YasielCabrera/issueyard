@@ -1,28 +1,12 @@
-import {
-  cellId,
-  type LoadedGroup,
-} from "../../ui/screens/views/model/compose.js";
+import { cellId } from "../../ui/screens/views/model/compose.js";
 import { planBoardDrop } from "../../ui/screens/views/model/drop.js";
 import {
   describeGroup,
   groupKeysOf,
   statusesInScope,
 } from "../../ui/screens/views/model/groups.js";
-import { OPS, row, workspace } from "./fixture.js";
+import { group, OPS, row, workspace } from "./fixture.js";
 
-const group = (
-  key: string,
-  rows: LoadedGroup["rows"],
-  subKey: string | null = null,
-): LoadedGroup => ({
-  key,
-  subKey,
-  count: rows.length,
-  estimateSum: null,
-  rows: [...rows],
-  endCursor: null,
-  hasMore: false,
-});
 const manual = {
   group: "status",
   subGroup: "none",

@@ -2,9 +2,9 @@
 // The issue's timeline words the bot's rules (05 "Sub-issues", "Activity
 // timeline"): a parent cleared for a loop or for depth, and the automatic
 // archive. A `reason` on anyone else's operation is ignored.
-import { cleanup, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { Issue } from "document-models/issue";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { IssueAction, IssueDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import {
@@ -15,27 +15,12 @@ import {
   signed,
   issue,
   workspace,
+  AT,
 } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
-afterEach(cleanup);
-
-const AT = "2026-12-01T10:00:00.000Z";
-
 /** `action` signed by the workspace's bot, whose app key workspace() names. */
-function byBot<A>(action: A): A {
-  const withSigner = signed(action, BOT) as A & {
-    context: { signer: { app: { key: string } } };
-  };
-  withSigner.context.signer.app.key = "did:key:bot";
-  return withSigner;
-}
+const byBot = <A,>(action: A) => signed(action, BOT, "did:key:bot");
 
 function run(document: IssueDocument, steps: [IssueAction, string][]) {
   return steps.reduce(

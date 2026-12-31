@@ -1,12 +1,9 @@
 /**
- * The search text of 06 "Search", as both the degraded server search and
- * the client read it: words and `"quoted phrases"` must all appear, and a
- * leading `-` excludes one. In degraded mode the server returns no marks,
- * and the client marks the hits with `markHits`.
+ * The search text of 06 "Search", as the degraded server search reads it:
+ * words and `"quoted phrases"` must all appear, and a leading `-` excludes
+ * one. In degraded mode the server returns no marks, and the client marks
+ * the hits with `markTerms`.
  */
-
-export const MARK_START = "";
-export const MARK_END = "";
 
 export type SearchTerms = {
   /** Lowercased words and phrases that must each appear. */
@@ -24,28 +21,6 @@ export function parseSearch(text: string): SearchTerms {
     (negated ? terms.excluded : terms.required).push(term);
   }
   return terms;
-}
-
-/** The text with every case-insensitive occurrence of a required term marked. */
-export function markHits(text: string, query: string): string {
-  const terms = parseSearch(query).required.filter(Boolean);
-  if (terms.length === 0) return text;
-  const lower = text.toLowerCase();
-  const marked = new Array<boolean>(text.length).fill(false);
-  for (const term of terms)
-    for (
-      let at = lower.indexOf(term);
-      at !== -1;
-      at = lower.indexOf(term, at + 1)
-    )
-      marked.fill(true, at, at + term.length);
-  let out = "";
-  for (let i = 0; i < text.length; i += 1) {
-    if (marked[i] && !marked[i - 1]) out += MARK_START;
-    out += text[i];
-    if (marked[i] && !marked[i + 1]) out += MARK_END;
-  }
-  return out;
 }
 
 /** A plain excerpt of about `width` characters around the first required term. */

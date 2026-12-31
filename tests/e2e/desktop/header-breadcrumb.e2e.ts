@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { expect, test } from "./fixture.js";
-import { firstProject, newIssue, onboard } from "./product.js";
+import { createIssue, firstProject, newIssue, onboard } from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "header-breadcrumb" } });
 
@@ -28,21 +28,6 @@ const header = (page: Page) =>
 
 async function shoot(page: Page, name: string) {
   await header(page).screenshot({ path: `${SHOTS}${name}.png` });
-}
-
-/** Creates an issue from the header and returns its key once numbered. */
-async function createIssue(page: Page, title: string) {
-  await page
-    .getByRole("button", { name: t("header.newIssue"), exact: true })
-    .click();
-  await newIssue(page, title);
-  const key = page
-    .locator("[data-created-toast]")
-    .last()
-    .locator("[data-issue-key^=IY-]")
-    .first();
-  await expect(key).toHaveAttribute("data-issue-key", /^IY-\d+$/);
-  return (await key.getAttribute("data-issue-key"))!;
 }
 
 test(

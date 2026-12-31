@@ -23,7 +23,6 @@ import { AT } from "../../testing/documents.js";
 import type {
   AgentsApi,
   GrantableWorkspace,
-  GrantState,
   MyAgent,
   MyAgents,
   PairingState,
@@ -32,6 +31,7 @@ import type {
 import { announceAgentRequest } from "./agent-request-events.js";
 import { MyAgentsSettings } from "./my-agents.js";
 import { setupCommand } from "./pair-command.js";
+import { grant } from "./testing/grant.js";
 
 afterEach(() => {
   cleanup();
@@ -73,26 +73,7 @@ function agent(overrides: Partial<MyAgent> = {}): MyAgent {
     appKey: DID,
     client: "issueyard-mcp",
     expiresAt: null,
-    grants: [
-      {
-        workspaceId: ACME.id,
-        access: "issues",
-        mayPostToGitHub: false,
-        defaultProjectId: null,
-        projectIds: null,
-        revokedAt: null,
-        lastUsedAt: null,
-      },
-      {
-        workspaceId: BETA.id,
-        access: "read-only",
-        mayPostToGitHub: false,
-        defaultProjectId: null,
-        projectIds: null,
-        revokedAt: null,
-        lastUsedAt: null,
-      },
-    ],
+    grants: [grant(ACME.id), grant(BETA.id, { access: "read-only" })],
     ...overrides,
   };
 }
@@ -360,20 +341,6 @@ async function shownCommand() {
   await userEvent.click(show);
   return screen.getByTestId("pair-command");
 }
-
-const grant = (
-  workspaceId: string,
-  overrides: Partial<GrantState> = {},
-): GrantState => ({
-  workspaceId,
-  access: "issues",
-  mayPostToGitHub: false,
-  defaultProjectId: null,
-  projectIds: null,
-  revokedAt: null,
-  lastUsedAt: null,
-  ...overrides,
-});
 
 describe("the list of agents", () => {
   it("shows one Pair agent button and no heading when there are none", async () => {
@@ -1144,11 +1111,9 @@ describe("pairing with a code", () => {
 
   // AC 10-32
   it("shows the whole pair command with the code, copies it, and says where issueyard-mcp comes from", async () => {
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue(undefined);
     const { api } = fakeApi({ workspaces: [ACME], agents: [] }, [
       { status: "waiting" },
     ]);

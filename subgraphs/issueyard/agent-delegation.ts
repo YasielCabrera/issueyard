@@ -12,9 +12,8 @@ export function renownUrl(): string {
 export async function delegationHeld(
   address: string,
   appKey: string,
-  url = renownUrl(),
 ): Promise<{ held: boolean; expiresAt: string | null }> {
-  const endpoint = new URL("/api/auth/credential", url);
+  const endpoint = new URL("/api/auth/credential", renownUrl());
   endpoint.searchParams.set("address", address);
   endpoint.searchParams.set("chainId", "1");
   endpoint.searchParams.set("appId", appKey);
@@ -25,7 +24,6 @@ export async function delegationHeld(
   const body = (await response.json().catch(() => ({}))) as {
     credential?: {
       expirationDate?: string;
-      credentialSubject?: { app?: string; id?: string };
     } | null;
   };
   const credential = body.credential;

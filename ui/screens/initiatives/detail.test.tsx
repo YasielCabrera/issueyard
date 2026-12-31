@@ -15,7 +15,7 @@ import { workspace } from "../../../tests/views/fixture.js";
 import { reactor, resetReactor } from "../../../tests/views/reactor-mock.js";
 import type { Dispatch } from "../../lib/dispatch.js";
 import { t } from "../../strings/index.js";
-import { ALICE, BOB, signed, issue } from "../testing/documents.js";
+import { ALICE, BOB, signed, issue, AT } from "../testing/documents.js";
 import { FakeDashboardsApi } from "../dashboards/testing/fake-dashboards-api.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { InitiativeDetail } from "./detail.js";
@@ -33,18 +33,11 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   ),
 );
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 afterEach(() => {
   cleanup();
   resetReactor();
 });
 
-const AT = "2026-12-01T10:00:00.000Z";
 const { actions, reducer, utils } = InitiativeV1;
 
 function initiative(input: Record<string, unknown> = {}): InitiativeDocument {
@@ -496,6 +489,21 @@ describe("the initiative detail", () => {
       return doc;
     };
 
+    const openProjects = async () =>
+      userEvent.click(
+        await screen.findByRole("button", {
+          name: t("initiatives.detail.projects"),
+        }),
+      );
+    const removeOperations = async () => {
+      await openProjects();
+      await userEvent.click(
+        await screen.findByRole("button", {
+          name: t("initiatives.detail.removeProject", { name: "Operations" }),
+        }),
+      );
+    };
+
     it("says how many issues stay linked and unlinks the project only", async () => {
       const h = setup({
         issues: [
@@ -505,16 +513,7 @@ describe("the initiative detail", () => {
           linked("t4", "project-iy", "i1"),
         ],
       });
-      await userEvent.click(
-        await screen.findByRole("button", {
-          name: t("initiatives.detail.projects"),
-        }),
-      );
-      await userEvent.click(
-        await screen.findByRole("button", {
-          name: t("initiatives.detail.removeProject", { name: "Operations" }),
-        }),
-      );
+      await removeOperations();
       expect(
         await screen.findByText(
           t("initiatives.removeProject.body", { count: 2 }),
@@ -539,16 +538,7 @@ describe("the initiative detail", () => {
           linked("t4", "project-iy", "i1"),
         ],
       });
-      await userEvent.click(
-        await screen.findByRole("button", {
-          name: t("initiatives.detail.projects"),
-        }),
-      );
-      await userEvent.click(
-        await screen.findByRole("button", {
-          name: t("initiatives.detail.removeProject", { name: "Operations" }),
-        }),
-      );
+      await removeOperations();
       await userEvent.click(
         await screen.findByRole("button", {
           name: t("initiatives.removeProject.alsoIssues", { count: 2 }),
@@ -569,11 +559,7 @@ describe("the initiative detail", () => {
     it("links another project from the pill", async () => {
       const document = initiative({ projectIds: ["project-iy"] });
       const h = setup({ document });
-      await userEvent.click(
-        await screen.findByRole("button", {
-          name: t("initiatives.detail.projects"),
-        }),
-      );
+      await openProjects();
       fireEvent.change(
         await screen.findByLabelText(t("initiatives.detail.addProject")),
         { target: { value: "project-ops" } },

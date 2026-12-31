@@ -10,26 +10,13 @@ import {
 import { useIndexGraphql, type IndexGraphql } from "../../lib/index-graphql.js";
 import { useServiceOrigin } from "../../lib/use-index-api.js";
 import { INBOX_OPERATIONS } from "./operations.js";
+import type { NOTIFICATION_TYPE_KEYS } from "./types.js";
 
-export type NotificationType =
-  | "ASSIGNED"
-  | "MENTIONED"
-  | "COMMENTED"
-  | "STATUS_CHANGED"
-  | "REACTED"
-  | "PLAN_READY"
-  | "PLAN_COMMENTED"
-  | "AGENT_STARTED"
-  | "GITHUB_CONFLICT"
-  | "SYNC_ERROR"
-  | "EDIT_NOT_APPLIED"
-  | "FORGED_OPERATION"
-  | "SYNC_STUCK";
+export type NotificationType = (typeof NOTIFICATION_TYPE_KEYS)[number];
 
 export type InboxActor = {
   kind: "HUMAN" | "AGENT" | "BOT" | "GITHUB";
   address: string | null;
-  agentId: string | null;
   label: string | null;
 };
 
@@ -44,7 +31,6 @@ export type InboxItem = {
   issueId: string | null;
   issueKey: string | null;
   issueTitle: string | null;
-  issueStatusId: string | null;
   issueArchived: boolean;
   planId: string | null;
   planNumber: number | null;
@@ -56,7 +42,6 @@ export type InboxItem = {
 
 export type InboxFilter = {
   types?: NotificationType[];
-  projectIds?: string[];
   includeRead: boolean;
   includeSnoozed: boolean;
 };
@@ -215,56 +200,28 @@ export function graphqlInboxApi(send: IndexGraphql, socket: Socket): InboxApi {
   const run = async <T>(
     name: keyof typeof INBOX_OPERATIONS,
     variables: Record<string, unknown>,
-    field: string,
-  ) =>
-    (await send<Record<string, T>>(INBOX_OPERATIONS[name], variables))[field];
+  ) => (await send<Record<string, T>>(INBOX_OPERATIONS[name], variables))[name];
   return {
     inbox: ({ workspaceId, filter, first = 50, after }) =>
-      run<InboxPage>("inbox", { workspaceId, filter, first, after }, "inbox"),
+      run<InboxPage>("inbox", { workspaceId, filter, first, after }),
     item: (workspaceId, id) =>
-      run<InboxItem | null>("inboxItem", { workspaceId, id }, "inboxItem"),
-    count: (workspaceId) =>
-      run<InboxTotals>("inboxCount", { workspaceId }, "inboxCount"),
+      run<InboxItem | null>("inboxItem", { workspaceId, id }),
+    count: (workspaceId) => run<InboxTotals>("inboxCount", { workspaceId }),
     status: (workspaceId) =>
-      run<NotifierStatus | null>(
-        "notifierStatus",
-        { workspaceId },
-        "notifierStatus",
-      ),
-    retry: (workspaceId) =>
-      run<number>("retryNotifier", { workspaceId }, "retryNotifier"),
+      run<NotifierStatus | null>("notifierStatus", { workspaceId }),
+    retry: (workspaceId) => run<number>("retryNotifier", { workspaceId }),
     setRead: (workspaceId, ids, read) =>
-      run<number>(
-        "setNotificationsRead",
-        { workspaceId, ids, read },
-        "setNotificationsRead",
-      ),
+      run<number>("setNotificationsRead", { workspaceId, ids, read }),
     markAllRead: (workspaceId, filter) =>
-      run<number>(
-        "markAllNotificationsRead",
-        { workspaceId, filter },
-        "markAllNotificationsRead",
-      ),
+      run<number>("markAllNotificationsRead", { workspaceId, filter }),
     snooze: (workspaceId, ids, until) =>
-      run<number>(
-        "snoozeNotifications",
-        { workspaceId, ids, until },
-        "snoozeNotifications",
-      ),
+      run<number>("snoozeNotifications", { workspaceId, ids, until }),
     remove: (workspaceId, ids) =>
-      run<number>(
-        "deleteNotifications",
-        { workspaceId, ids },
-        "deleteNotifications",
-      ),
+      run<number>("deleteNotifications", { workspaceId, ids }),
     removeWhere: (workspaceId, kind) =>
-      run<number>(
-        "deleteNotificationsWhere",
-        { workspaceId, kind },
-        "deleteNotificationsWhere",
-      ),
+      run<number>("deleteNotificationsWhere", { workspaceId, kind }),
     setAutoWatch: async (workspaceId, autoWatch) => {
-      await run("setAutoWatch", { workspaceId, autoWatch }, "setAutoWatch");
+      await run("setAutoWatch", { workspaceId, autoWatch });
     },
     watch: (workspaceId, onCount) =>
       watchCount(socket, send, workspaceId, onCount),

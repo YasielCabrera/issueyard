@@ -1,23 +1,19 @@
 // @vitest-environment happy-dom
 // A new issue lands at the top of its column though most of the column
 // isn't loaded (06 "Top of a column").
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
 import { t } from "../../ui/strings/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { reactor, resetReactor } from "./reactor-mock.js";
+import { allTab, renderView, setupViews } from "./harness.js";
+import { reactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout(4000));
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews(4000);
 
 describe("a new issue in a long column", () => {
   // AC 06-35
@@ -26,10 +22,9 @@ describe("a new issue in a long column", () => {
     index.rows = Array.from({ length: 1500 }, (_, i) =>
       row({ sortKey: `a${String(i).padStart(4, "0")}` }),
     );
-    const table = { ...fixedBase("board"), layout: "table" as const };
     renderView({
       index,
-      fixed: [{ id: "all", label: "All", fixedFilters: [], base: table }],
+      fixed: allTab({ ...fixedBase("board"), layout: "table" }),
     });
     await waitFor(() =>
       expect(screen.getAllByTestId("issue-row")).toHaveLength(50),

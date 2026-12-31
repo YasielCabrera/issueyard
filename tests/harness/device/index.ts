@@ -7,13 +7,12 @@
 import type { HostPlugin } from "@powerhousedao/host-core";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../../packages/agent-client/src/version.js";
+import { postGraphql, type GraphQLBody } from "../graphql.js";
 import type { TestIdentity } from "../renown/index.js";
 import {
   freshDataDir,
+  HOSTED_AUTH,
+  PROJECT_PACKAGE,
   REPO_ROOT,
   startTestSwitchboard,
   type TestSwitchboard,
@@ -22,11 +21,10 @@ import { startTracker, type Tracker } from "../tracker/index.js";
 
 export const REVOCATION_PLUGIN =
   "./hosts/switchboard/plugins/agent-revocation.js";
-const REPLICA_PLUGIN = "./hosts/desktop/plugins/replica-reactor.js";
+export const REPLICA_PLUGIN = "./hosts/desktop/plugins/replica-reactor.js";
 
 const PACKAGE = {
-  documentModels: `${REPO_ROOT}/document-models/index.ts`,
-  processors: `${REPO_ROOT}/processors/index.ts`,
+  ...PROJECT_PACKAGE,
   subgraphs: `${REPO_ROOT}/tests/harness/device/subgraphs.ts`,
 };
 
@@ -37,16 +35,16 @@ async function plugin<T>(file: string): Promise<T> {
   return module.default;
 }
 
+export const replicaPlugin = async () =>
+  (await plugin<() => HostPlugin>(REPLICA_PLUGIN))();
+
 /** A hosted Switchboard with the project's package, the harness's subgraphs and the revocation plugin. */
-export async function startOwner(
-  options: { extraAdmins?: string[] } = {},
-): Promise<Tracker> {
+export async function startOwner(): Promise<Tracker> {
   return startTracker({
     package: { subgraphs: PACKAGE.subgraphs },
     plugins: {
       [REVOCATION_PLUGIN]: await plugin<HostPlugin>(REVOCATION_PLUGIN),
     },
-    ...(options.extraAdmins ? { admins: [...options.extraAdmins] } : {}),
   });
 }
 
@@ -69,34 +67,17 @@ export async function startDevice(
     dataDir: options.dataDir ?? freshDataDir("device"),
     package: PACKAGE,
     auth: {
-      enabled: true,
-      resolveIdentity: true,
-      requireAuthenticatedCaller: true,
-      requireAuthenticatedCallerExemptPaths: [
-        "/health",
-        "/ready",
-        "/graphql/issueyard-public",
-      ],
-      documentPermissions: { enabled: true },
-      defaultProtection: false,
+      ...HOSTED_AUTH,
       admins: [owner.address],
     },
     plugins: {
       [REPLICA_PLUGIN]: (options.wrap ?? ((plugin) => plugin))(
-        (await plugin<() => HostPlugin>(REPLICA_PLUGIN))(),
+        await replicaPlugin(),
       ),
     },
   });
   return Object.assign(switchboard, { owner });
 }
-
-type Posted = {
-  status: number;
-  body: {
-    data?: Record<string, unknown> | null;
-    errors?: { message: string; extensions?: Record<string, unknown> }[];
-  };
-};
 
 /** One GraphQL request to `url`, signed in as `who`, or without a token. */
 export async function post(
@@ -104,27 +85,32 @@ export async function post(
   who: TestIdentity | null,
   query: string,
   variables: Record<string, unknown> = {},
-): Promise<Posted> {
-  const headers: Record<string, string> = {
-    "content-type": "application/json",
-    [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-  };
-  if (who) headers.authorization = `Bearer ${await who.bearerToken()}`;
-  const response = await fetch(url, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ query, variables }),
+): Promise<{ status: number; body: GraphQLBody }> {
+  return postGraphql(url, query, variables, {
+    token: await who?.bearerToken(),
   });
-  const text = await response.text();
-  try {
-    return {
-      status: response.status,
-      body: JSON.parse(text) as Posted["body"],
-    };
-  } catch {
-    return { status: response.status, body: { errors: [{ message: text }] } };
-  }
 }
+
+export const REGISTER_DEVICE = `mutation ($input: DeviceInput!) { registerDevice(input: $input) }`;
+export const REVOKE_DEVICE = `mutation ($key: String!) { revokeDevice(switchboardKey: $key) }`;
+
+export const registerDevice = (
+  tracker: Tracker,
+  who: TestIdentity,
+  device: { id: string; label: string; key: string; version: string },
+) =>
+  tracker.call(
+    REGISTER_DEVICE,
+    {
+      input: {
+        id: device.id,
+        label: device.label,
+        switchboardKey: device.key,
+        clientVersion: device.version,
+      },
+    },
+    who,
+  );
 
 /** Makes `device` replicate the owner's drive, as `attachReplica` will. */
 export async function attachDrive(
@@ -151,15 +137,13 @@ export async function ownerStatusForToken(
   owner: Tracker,
   token: string | Promise<string>,
 ): Promise<number> {
-  const response = await fetch(owner.switchboard.graphqlUrl, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${await token}`,
-    },
-    body: JSON.stringify({ query: "{ __typename }" }),
-  });
-  return response.status;
+  const { status } = await postGraphql(
+    owner.switchboard.graphqlUrl,
+    "{ __typename }",
+    {},
+    { token: await token },
+  );
+  return status;
 }
 
 /** The HTTP status the owner gives the device's own bearer token. */
@@ -172,15 +156,7 @@ export async function ownerStatusFor(
       getBearerToken(options: object): Promise<string>;
     }
   ).getBearerToken({});
-  const response = await fetch(owner.switchboard.graphqlUrl, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({ query: "{ __typename }" }),
-  });
-  return response.status;
+  return ownerStatusForToken(owner, token);
 }
 
 /**

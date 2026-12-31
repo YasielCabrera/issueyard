@@ -15,8 +15,7 @@ import {
   signedBy,
 } from "../../../document-models/shared/testing.js";
 import { TestClock } from "../clock/index.js";
-import { BOT_ADDRESS, BOT_KEY } from "../operations/fixtures.js";
-import { fixture } from "../operations/fixtures.js";
+import { BOT_ADDRESS, BOT_KEY, fixture } from "../operations/fixtures.js";
 import { NotifierEngine } from "../../../processors/notifier/engine.js";
 import { up } from "../../../processors/notifier/migrations.js";
 import {
@@ -25,13 +24,13 @@ import {
 } from "../../../processors/notifier/api.js";
 import type { DB } from "../../../processors/notifier/schema.js";
 
-export { ALICE, AT, BOB, BOT_ADDRESS, BOT_KEY, signedBy };
+export { ALICE, AT, BOB, BOT_ADDRESS, BOT_KEY };
 export const CAROL = "0xca40100000000000000000000000000000000003";
 export const DAVE = "0xda7e000000000000000000000000000000000004";
 export const AGENT_KEY = "did:key:claude";
-export const WORKSPACE = "ws-1";
+const WORKSPACE = "ws-1";
 export const PROJECT = "project-iy";
-export const DRIVE = "drive-ws-1";
+const DRIVE = "drive-ws-1";
 
 const ROSTERS = {
   owners: "r-owners",
@@ -59,7 +58,6 @@ export type World = Awaited<ReturnType<typeof world>>;
 export async function world(
   options: {
     autoWatch?: boolean;
-    hostKey?: string;
     /** The issue's model version; Issue v1 holds one `agent`. */
     issueVersion?: 1 | 2;
   } = {},
@@ -139,7 +137,7 @@ export async function world(
       driveOf: () => Promise.resolve(DRIVE),
     },
     clock,
-    () => options.hostKey ?? BOT_KEY,
+    () => BOT_KEY,
   );
   startNotifierStore(store, engine, clock);
 
@@ -182,7 +180,6 @@ export async function world(
     engine,
     workspace,
     project,
-    rosters: ROSTERS,
     actions: { issue: issueActions, plan: planActions },
     /** Sets a roster's members. */
     setRoster(name: keyof typeof ROSTERS, members: string[]) {
@@ -296,6 +293,30 @@ export async function world(
           ...input,
         }),
         signer,
+      );
+    },
+    createPlan(signer = ALICE, input: { title?: string } = {}) {
+      return this.plan(
+        planActions.initPlan({
+          issueId: this.issueId,
+          title: "P",
+          body: "b",
+          revisionId: "r1",
+          at: AT,
+          ...input,
+        }),
+        signer,
+      );
+    },
+    deleteIssue() {
+      return this.redeliver(
+        fixture({
+          documentId: this.issueId,
+          documentType: "issueyard/issue",
+          type: "DELETE_DOCUMENT",
+          scope: "document",
+          input: { documentId: this.issueId },
+        }),
       );
     },
     rows: async () =>

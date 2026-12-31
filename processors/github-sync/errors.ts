@@ -8,7 +8,3 @@ export class GitHubError extends Error {
     this.code = code;
   }
 }
-
-export function isGitHubError(error: unknown): error is GitHubError {
-  return error instanceof GitHubError;
-}

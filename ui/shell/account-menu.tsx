@@ -23,7 +23,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu.js";
-import { shortAddress } from "../lib/short-address.js";
+import { shortAddress } from "../../document-models/shared/handles.js";
 import { cn } from "../lib/utils.js";
 import { formatRelativeDay, formatTime } from "../strings/dates.js";
 import { t } from "../strings/index.js";

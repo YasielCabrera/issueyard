@@ -1,10 +1,6 @@
 // The preview card of an issue reference (05 "Issue references"): hovering
 // a reference shows it with Copy key and Open issue, and clicking the read
 // view's chip pins it.
-import {
-  memberLabel,
-  shortAddress,
-} from "../../../document-models/shared/handles.js";
 import { Copy, Pin, SquareArrowOutUpRight } from "lucide-react";
 import {
   useEffect,
@@ -29,20 +25,13 @@ import type { Priority } from "../../lib/index-api.js";
 import { AppLink, useGo, withIssue } from "../../lib/links.js";
 import { shownStatus } from "../../lib/statuses.js";
 import type { IssueDocument, Status } from "../../lib/workspace.js";
-import { t, type MessageKey } from "../../strings/index.js";
+import { t } from "../../strings/index.js";
+import { memberNameOf } from "../views/model/workspace.js";
 import type { MarkdownContext } from "./markdown.js";
 
 const OPEN_DELAY = 350;
 const CLOSE_DELAY = 200;
 const SHOWN_LABELS = 3;
-
-const PRIORITY: Record<Priority, MessageKey> = {
-  URGENT: "priority.urgent",
-  HIGH: "priority.high",
-  MEDIUM: "priority.medium",
-  LOW: "priority.low",
-  NONE: "priority.none",
-};
 
 type IssuePreview = {
   key: string;
@@ -75,12 +64,9 @@ function issuePreview(
     assignees: state.assignees.map((a) => {
       if (!a.address)
         return { seed: `gh:${a.githubLogin}`, name: `@${a.githubLogin}` };
-      const member = context.members?.find(
-        (m) => m.address.toLowerCase() === a.address?.toLowerCase(),
-      );
       return {
         seed: a.address,
-        name: member ? memberLabel(member) : shortAddress(a.address),
+        name: memberNameOf(context.members ?? [], a.address),
       };
     }),
     labels: state.labelIds.flatMap((id) => {
@@ -361,7 +347,7 @@ function PreviewContent(props: {
         )}
         <span className="inline-flex items-center gap-1">
           <PriorityIcon priority={preview.priority} className="size-3" />
-          {t(PRIORITY[preview.priority])}
+          {t(`priority.${preview.priority}`)}
         </span>
         {preview.assignees.length > 0 ? (
           <span

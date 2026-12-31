@@ -25,6 +25,7 @@ import { useState } from "react";
 import { MarkdownField } from "../../components/markdown-editor/markdown-field.js";
 import { ATTACHMENT_DRAG } from "../../lib/attachment-drag.js";
 import { t } from "../../strings/index.js";
+import { markdownContext } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
 import { PlanBodyEditor } from "../plan/editor.js";
 import { PlanMarkdown } from "../plan/markdown.js";
@@ -37,7 +38,7 @@ import {
 } from "./attachments.js";
 import { clearAttachmentTextCache } from "./attachment-text.js";
 import { HTML_PREVIEW_MAX } from "./html-preview.js";
-import { Markdown, type MarkdownContext } from "./markdown.js";
+import { Markdown } from "./markdown.js";
 import { attachmentCandidates } from "./mention-picker.js";
 
 const PAGE = `<h1 id="t">Load report</h1><p title="a&amp;b">"quoted"</p>`;
@@ -165,14 +166,7 @@ const attachments = [
   HUGE,
 ] as unknown as Attachment[];
 
-const context: MarkdownContext = {
-  slug: "acme",
-  issueId: "issue-1",
-  projects: [],
-  issues: [],
-  attachments,
-  keyOf: () => "IY-1",
-};
+const context = markdownContext({ issueId: "issue-1", attachments });
 
 /** The frame's attributes: sandboxed scripts only, srcdoc, no src, no referrer. */
 function expectSandboxed(frame: HTMLIFrameElement) {

@@ -39,30 +39,14 @@ export function useGitHubApi(): GitHubApi | undefined {
   );
 }
 
-const HostedContext = createContext<HostedGitHubApi | null>(null);
-
-/** Puts `api` in place of the hosted Switchboard's routes, for tests. */
-export function HostedGitHubApiProvider(props: {
-  api: HostedGitHubApi;
-  children: ReactNode;
-}) {
-  return (
-    <HostedContext.Provider value={props.api}>
-      {props.children}
-    </HostedContext.Provider>
-  );
-}
-
 /** The hosted routes' client, or undefined while Connect has no Switchboard. */
 export function useHostedGitHubApi(): HostedGitHubApi | undefined {
-  const provided = useContext(HostedContext);
   const origin = useServiceOrigin("owner");
   return useMemo(
     () =>
-      provided ??
-      (origin
+      origin
         ? httpHostedGitHubApi({ origin, token: ownerToken(origin) })
-        : undefined),
-    [provided, origin],
+        : undefined,
+    [origin],
   );
 }

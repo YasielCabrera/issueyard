@@ -14,7 +14,7 @@
 
 This spike's scripts were removed from the repository on 2026-12-09. The commands below run from a checkout of commit [`04c0048`](https://github.com/YasielCabrera/issueyard/tree/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/s1-replica-plugin), where they still live.
 
-Criteria 1 and 2 (about four minutes; prints JSON, writes [`last-run.json`](last-run.json), exits non-zero on failure):
+Criteria 1 and 2 (about four minutes; prints JSON, writes [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/s1-replica-plugin/last-run.json), exits non-zero on failure):
 
 ```sh
 node --import ./tests/harness/register-native-ts.mjs spikes/s1-replica-plugin/run.ts

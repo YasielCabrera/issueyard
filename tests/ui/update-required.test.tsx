@@ -14,28 +14,19 @@ import {
   within,
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
-import type { WorkspaceData } from "../../ui/lib/workspace.js";
 import {
-  ALICE,
   project,
   issue,
   workspace,
+  workspaceData,
 } from "../../ui/screens/testing/documents.js";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
 import { IssuePanelHost } from "../../ui/screens/issue/issue-panel.js";
-import { OPS, row } from "../views/fixture.js";
-import { renderView, stubLayout } from "../views/harness.js";
+import { row } from "../views/fixture.js";
+import { allTab, renderView, stubLayout } from "../views/harness.js";
 import { reactor, resetReactor } from "../views/reactor-mock.js";
 import { setMinimumClientVersion } from "../../ui/lib/client-gate.js";
 import {
@@ -46,6 +37,7 @@ import { dispatchAsync, type Dispatch } from "../../ui/lib/dispatch.js";
 import { graphqlIndexApi } from "../../ui/lib/index-api.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
+import { renderInRouter } from "../../ui/screens/testing/render.js";
 import { UpdateRequired } from "../../ui/shell/update-required.js";
 import { t } from "../../ui/strings/index.js";
 
@@ -164,22 +156,11 @@ const banner = (view: ReactNode) => (
   </>
 );
 
-function renderOutdatedView(
-  index: FakeIndexApi,
-  folders?: WorkspaceData["folders"],
-) {
+function renderOutdatedView(index: FakeIndexApi) {
   index.minimumClientVersion = "99.0.0";
   return renderView({
     index,
-    folders,
-    fixed: [
-      {
-        id: "all",
-        label: "All",
-        fixedFilters: [],
-        base: { ...fixedBase("board"), layout: "table" as const },
-      },
-    ],
+    fixed: allTab({ ...fixedBase("board"), layout: "table" }),
     around: banner,
   });
 }
@@ -262,48 +243,23 @@ describe("Update required through the screens", () => {
   // AC 15-9
   it("sends nothing to the reactor when an issue's title is edited in the side panel", async () => {
     const iy = project({ key: "IY" });
-    const data: WorkspaceData = {
-      driveId: "drive",
-      slug: "acme",
-      workspace: workspace(),
+    const data = {
+      ...workspaceData(workspace()),
       projects: [iy],
       issues: [
         issue({ projectId: iy.header.id, number: 1, title: "Fix login" }),
       ],
-      plans: [],
-      me: ALICE,
-      role: "owner",
-      roleFor: () => "owner",
-      folders: new Map(),
     };
     const api = new FakeIndexApi();
     api.minimumClientVersion = "99.0.0";
-    const page = () => (
+    renderInRouter(
       <WorkspaceProvider data={data}>
         <IndexApiProvider api={api}>
-          <TooltipProvider>
-            <UpdateRequired />
-            <IssuePanelHost />
-          </TooltipProvider>
+          <UpdateRequired />
+          <IssuePanelHost />
         </IndexApiProvider>
-      </WorkspaceProvider>
-    );
-    const root = createRootRoute();
-    render(
-      <RouterProvider
-        router={createRouter({
-          routeTree: root.addChildren([
-            createRoute({
-              getParentRoute: () => root,
-              path: "$",
-              component: page,
-            }),
-          ]),
-          history: createMemoryHistory({
-            initialEntries: ["/acme/IY?issue=IY-1"],
-          }),
-        })}
-      />,
+      </WorkspaceProvider>,
+      "/acme/IY?issue=IY-1",
     );
     await screen.findByText(t("update.required"));
     const title = await screen.findByLabelText(t("issue.title"));
@@ -331,10 +287,7 @@ describe("Update required through the screens", () => {
   it("sends nothing to the reactor when issues are moved to another project", async () => {
     const index = new FakeIndexApi();
     index.rows = [row({ title: "Alpha" })];
-    renderOutdatedView(
-      index,
-      new Map([[OPS.id, { root: "f-ops", issues: "f-ops-t" }]]),
-    );
+    renderOutdatedView(index);
     await screen.findByText(t("update.required"));
     fireEvent.click(await screen.findByText("Alpha"), { ctrlKey: true });
     const bar = await screen.findByTestId("bulk-bar");

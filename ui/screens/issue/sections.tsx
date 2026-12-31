@@ -361,14 +361,14 @@ export function relationsOf(scope: IssueScope): ShownRelation[] {
   return out;
 }
 
+const isOpenBlocker = (scope: IssueScope, r: ShownRelation) =>
+  r.choice === "blockedBy" &&
+  !isClosed(statusOf(scope, r.other)?.category ?? "UNSTARTED");
+
 /** The open issues blocking this one (05: blocked while a blocker is outside COMPLETED and CANCELED). */
 export function blockersOf(scope: IssueScope) {
   return relationsOf(scope)
-    .filter(
-      (r) =>
-        r.choice === "blockedBy" &&
-        !isClosed(statusOf(scope, r.other)?.category ?? "UNSTARTED"),
-    )
+    .filter((r) => isOpenBlocker(scope, r))
     .map((r) => r.other);
 }
 
@@ -405,9 +405,6 @@ export function RelationsSection(props: {
     if (r.storedOn === scope.issue.header.id) void edit.edit(action);
     else void scope.writer?.execute(r.storedOn, [action]);
   };
-  const open = (r: ShownRelation) =>
-    r.choice === "blockedBy" &&
-    !isClosed(statusOf(scope, r.other)?.category ?? "UNSTARTED");
   return (
     <section
       className="flex flex-col gap-1"
@@ -451,7 +448,7 @@ export function RelationsSection(props: {
         if (group.length === 0) return null;
         const folds = choice === "relates" && group.length > FOLD_AFTER;
         const shown = folds && !unfolded ? group.slice(0, FOLDED_SHOWN) : group;
-        const blocking = group.some(open);
+        const blocking = group.some((r) => isOpenBlocker(scope, r));
         return (
           <div key={choice} data-relation-group={choice}>
             <h3
@@ -470,7 +467,7 @@ export function RelationsSection(props: {
                   key={`${r.storedOn}-${r.id}`}
                   scope={scope}
                   issue={r.other}
-                  blocked={open(r)}
+                  blocked={isOpenBlocker(scope, r)}
                   onRemove={canEdit ? () => remove(r) : undefined}
                 />
               ))}

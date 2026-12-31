@@ -1,4 +1,4 @@
-export { notifierFactoryBuilder, setNotifierClock } from "./factory.js";
+export { notifierFactoryBuilder } from "./factory.js";
 export { Notifier } from "./processor.js";
 export {
   deleteByIds,
@@ -19,11 +19,6 @@ export {
   snooze,
   stuckDocuments,
   type InboxFilterArgs,
-  type InboxPageArgs,
-  type InboxRows,
   type InboxScope,
-  type InboxTotals,
-  type NotifierStatus,
-  type StuckDocument,
 } from "./api.js";
-export type { DB, NotificationsTable } from "./schema.js";
+export type { NotificationsTable } from "./schema.js";

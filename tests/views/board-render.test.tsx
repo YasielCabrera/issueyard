@@ -1,48 +1,30 @@
 // @vitest-environment happy-dom
 // The board as rendered on the fake index: paging a column on scroll, cells
 // of 20 with swimlanes, and the "Too many groups" message.
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { t } from "../../ui/strings/index.js";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { resetReactor } from "./reactor-mock.js";
+import { allTab, renderView, setupViews } from "./harness.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
 
 const keyAt = (n: number) => `a${String(n).padStart(4, "0")}`;
 
 function lanes() {
   const base = fixedBase("board");
-  return [
-    {
-      id: "all",
-      label: "All",
-      fixedFilters: [],
-      base: {
-        ...base,
-        display: {
-          ...base.display,
-          board: { ...base.display.board, subGroup: "priority" as const },
-        },
-      },
+  return allTab({
+    ...base,
+    display: {
+      ...base.display,
+      board: { ...base.display.board, subGroup: "priority" },
     },
-  ];
+  });
 }
 
 describe("the board", () => {

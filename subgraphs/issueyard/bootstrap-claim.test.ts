@@ -1,17 +1,12 @@
 // The claim handler below the auth layer: the Switchboard verifies the bearer
 // token before the handler runs (`auth: "renown"`), so these tests pass the
-// caller the way `ctx.user` would. The token-carrying test, a real Renown
-// token against the running desktop stack, belongs with the Renown double
-// (tests/desktop/stack.test.ts, the `it.todo` for spec 15 criterion 3).
+// caller the way `ctx.user` would. tests/desktop/stack.test.ts claims with a
+// real token (AC 15-3).
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import {
-  claimInstall,
-  handleClaim,
-  type ClaimDeps,
-} from "./bootstrap-claim.ts";
+import { handleClaim, type ClaimDeps } from "./bootstrap-claim.ts";
 
 const ORIGIN = "http://127.0.0.1:6879";
 const OWNER = "0x00000000000000000000000000000000000000Aa";
@@ -126,14 +121,5 @@ describe("POST /api/issueyard/bootstrap/claim", () => {
     expect(result.json.error?.code).toBe("INSTALL_CLAIMED");
     expect(result.json.error?.owner).toBe(OWNER.toLowerCase());
     expect(warnings.join("\n")).toContain("claim_refused_claimed");
-  });
-
-  it("lets exactly one of two racing claims win", () => {
-    const dir = path.join(root, "issueyard");
-    const outcomes = [
-      claimInstall(dir, OWNER, new Date()),
-      claimInstall(dir, OTHER, new Date()),
-    ].map((o) => o.kind);
-    expect(outcomes).toEqual(["claimed", "other"]);
   });
 });

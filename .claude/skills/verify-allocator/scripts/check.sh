@@ -176,7 +176,6 @@ while IFS='|' read -r name group expected checks overrides; do
   case $name in ''|'#'*) continue ;; esac
   case " $picked " in *" $name "*) ;; *) continue ;; esac
   expected=$(trim "$expected")
-  checks=$(trim "$(echo "$checks" | sed "s/SAFE/$SAFE/")")
   dir=$out/$name
   result="TLC error"; states="?"; seconds="?"
   [ -f "$dir/result" ] && IFS='|' read -r result states seconds < "$dir/result"

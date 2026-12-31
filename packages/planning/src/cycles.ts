@@ -12,7 +12,10 @@ export type CycleDates = {
 
 export type CycleState = "UPCOMING" | "ACTIVE" | "COMPLETED";
 
-const DAY_MS = 86_400_000;
+export const DAY_MS = 86_400_000;
+
+/** Midnight UTC of `day`. */
+export const dayMs = (day: string) => Date.parse(`${day}T00:00:00.000Z`);
 
 /** The UTC calendar day of a moment. */
 export function utcDay(at: string | Date): string {
@@ -32,8 +35,7 @@ export function cycleState(cycle: CycleDates, today: string): CycleState {
  */
 export function occupiedEnd(cycle: CycleDates): string {
   if (cycle.completedAt == null) return cycle.endDate;
-  const finished = Date.parse(`${utcDay(cycle.completedAt)}T00:00:00.000Z`);
-  return utcDay(new Date(finished - DAY_MS));
+  return utcDay(new Date(dayMs(utcDay(cycle.completedAt)) - DAY_MS));
 }
 
 /**
@@ -42,7 +44,7 @@ export function occupiedEnd(cycle: CycleDates): string {
  */
 export function cycleEndMoment(cycle: CycleDates): Date {
   if (cycle.completedAt != null) return new Date(cycle.completedAt);
-  return new Date(Date.parse(`${cycle.endDate}T00:00:00.000Z`) + DAY_MS);
+  return new Date(dayMs(cycle.endDate) + DAY_MS);
 }
 
 /** Two cycles of one project may not occupy the same day. */

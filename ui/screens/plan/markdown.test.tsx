@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { cleanup, screen } from "@testing-library/react";
-import { locatePlanAnchor, planThreads } from "@issueyard/plan-anchors";
+import {
+  locatePlanAnchor,
+  orderPlanCommentThreads,
+} from "@issueyard/plan-anchors";
 import { afterEach, describe, expect, it } from "vitest";
 import { issueKey } from "../../lib/workspace.js";
 import { project, issue } from "../testing/documents.js";
@@ -8,8 +11,6 @@ import { renderInRouter } from "../testing/render.js";
 import type { MarkdownContext } from "../issue/markdown.js";
 import { draftAnchor, passageRange, selectionDraft } from "./anchors.js";
 import { PlanMarkdown, type MarginBlock } from "./markdown.js";
-
-afterEach(cleanup);
 
 const REF = "attachment://v1:abc";
 
@@ -165,22 +166,14 @@ describe("the plan renderer", () => {
     const moved = "The passage to keep, now longer.\n\nFirst block.";
     const { root } = await rendered(`Intro paragraph\n\n${moved}`);
     const body = `Intro paragraph\n\n${moved}`;
-    const [thread] = planThreads({
-      body,
-      revision: 2,
-      comments: [comment],
-    }).threads;
+    const [thread] = orderPlanCommentThreads(body, [comment]);
     expect(thread.location?.status).toBe("moved");
     expect(passageRange(root, thread)?.toString()).toBe("passage to keep");
 
     cleanup();
     const gone = "Intro paragraph\n\nFirst block only.";
     const view = await rendered(gone);
-    const [outdated] = planThreads({
-      body: gone,
-      revision: 3,
-      comments: [comment],
-    }).threads;
+    const [outdated] = orderPlanCommentThreads(gone, [comment]);
     expect(outdated.location?.status).toBe("outdated");
     expect(passageRange(view.root, outdated)).toBeNull();
   });

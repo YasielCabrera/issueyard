@@ -4,8 +4,6 @@ import { SearchX } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
 import { EmptyState } from "./empty-state.js";
 
-afterEach(cleanup);
-
 describe("EmptyState", () => {
   it("shows a decorative spot instead of the icon when given art", () => {
     const { container } = render(

@@ -26,7 +26,7 @@ import {
   waitForApproval,
 } from "./flow.js";
 import { CLIENTS, install, isClient } from "./install.js";
-import { PairingTools } from "./pairing-tools.js";
+import { describe, PairingTools, summaries } from "./pairing-tools.js";
 import { conversationOf, keptStore } from "./kept-store.js";
 import {
   clientTools,
@@ -101,16 +101,6 @@ function reporter(json: boolean) {
     },
   };
 }
-
-const describe = (
-  workspaces: { name: string; slug: string; access: string }[],
-) =>
-  workspaces
-    .map(
-      (workspace) =>
-        `${workspace.name} (${workspace.slug}, ${workspace.access})`,
-    )
-    .join(", ");
 
 async function pair(
   url: string | undefined,
@@ -193,11 +183,7 @@ async function pair(
   out.emit({
     event: "paired",
     agentId: poll.agentId,
-    workspaces: granted.map(({ slug, name, access }) => ({
-      slug,
-      name,
-      access,
-    })),
+    workspaces: summaries(granted),
     keychain: stored.keychain,
     path: stored.path,
     config,

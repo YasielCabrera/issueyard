@@ -2,14 +2,13 @@
 import "fake-indexeddb/auto";
 import {
   act,
-  cleanup,
   fireEvent,
   renderHook,
   screen,
   waitFor,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   IndexApiError,
   type IssueGroup,
@@ -24,7 +23,12 @@ import { IndexApiProvider } from "../../lib/use-index-api.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import { findIssue, type WorkspaceData } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { ALICE, project, issue, workspace } from "../testing/documents.js";
+import {
+  project,
+  issue,
+  workspace,
+  workspaceData,
+} from "../testing/documents.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { renderInRouter } from "../testing/render.js";
 import { useIssueList } from "./data/use-issue-list.js";
@@ -35,8 +39,6 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => ({
   useDefaultDrivesUrl: () => "https://home.example.test/d/abc",
 }));
 
-afterEach(cleanup);
-
 const iy = project({ key: "IY" });
 const first = issue({
   id: "tk-first",
@@ -45,21 +47,13 @@ const first = issue({
   title: "Fix login redirect",
 });
 
-const shared: WorkspaceData = {
-  driveId: "drive",
-  slug: "acme",
-  workspace: workspace({ members: [] }),
+const data: WorkspaceData = {
+  ...workspaceData(workspace()),
   projects: [iy],
   issues: [first],
-  plans: [],
-  me: ALICE,
-  role: "owner",
-  roleFor: () => "member",
-  folders: new Map(),
 };
-const data = () => shared;
 
-const workspaceId = data().workspace.header.id;
+const workspaceId = data.workspace.header.id;
 
 const query: IssueQuery = {
   workspaceId,
@@ -74,7 +68,7 @@ const query: IssueQuery = {
 };
 
 const offlineList = (children: ReactNode = null) => (
-  <WorkspaceProvider data={data()}>
+  <WorkspaceProvider data={data}>
     <ListState
       status={{ kind: "offline" }}
       empty={false}
@@ -87,6 +81,16 @@ const offlineList = (children: ReactNode = null) => (
     </ListState>
   </WorkspaceProvider>
 );
+
+function openList(index: FakeIndexApi) {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <IndexApiProvider api={index}>{children}</IndexApiProvider>
+  );
+  return renderHook((q: IssueQuery) => useIssueList(q), {
+    wrapper,
+    initialProps: query,
+  });
+}
 
 describe("lists of a browser-only Connect whose owner is unreachable", () => {
   // AC 06-25
@@ -107,7 +111,7 @@ describe("lists of a browser-only Connect whose owner is unreachable", () => {
     await waitFor(() =>
       expect(view.router.state.location.pathname).toBe("/acme/issue/IY-1"),
     );
-    expect(findIssue("IY-1", data().issues, data().projects)).toBe(first);
+    expect(findIssue("IY-1", data.issues, data.projects)).toBe(first);
   });
 
   // AC 06-25
@@ -118,7 +122,7 @@ describe("lists of a browser-only Connect whose owner is unreachable", () => {
       number: 2,
       title: "Second",
     });
-    const withBoth = { ...data(), issues: [first, other] };
+    const withBoth = { ...data, issues: [first, other] };
     function Recorder() {
       useRecordRecentIssue();
       return null;
@@ -156,10 +160,7 @@ describe("lists of a browser-only Connect whose owner is unreachable", () => {
   it("loads again by itself once the owner can be reached", async () => {
     const index = new FakeIndexApi();
     index.failNext("issueGroups", "NETWORK");
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <IndexApiProvider api={index}>{children}</IndexApiProvider>
-    );
-    const { result } = renderHook(() => useIssueList(query), { wrapper });
+    const { result } = openList(index);
     await waitFor(() => expect(result.current.status.kind).toBe("offline"));
     window.dispatchEvent(new Event("online"));
     await waitFor(() => expect(result.current.status.kind).toBe("ready"));
@@ -167,15 +168,6 @@ describe("lists of a browser-only Connect whose owner is unreachable", () => {
 });
 
 describe("list responses while a replica is starting", () => {
-  function openList(index: FakeIndexApi) {
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <IndexApiProvider api={index}>{children}</IndexApiProvider>
-    );
-    return renderHook((q: IssueQuery) => useIssueList(q), {
-      wrapper,
-      initialProps: query,
-    });
-  }
   it("recovers a quiet workspace after its initial projection, without a change event", async () => {
     vi.useFakeTimers();
     try {

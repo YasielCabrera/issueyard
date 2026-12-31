@@ -1,6 +1,6 @@
 # Renown double
 
-`RenownDouble` replaces the remote Renown service and nothing else. It serves the two REST calls the installed `@renown/sdk` makes, over HTTP on `127.0.0.1` with an OS-picked port:
+`RenownDouble` replaces the remote Renown service and nothing else. It serves the REST calls the installed `@renown/sdk` makes, over HTTP on `127.0.0.1` with an OS-picked port:
 
 - `GET /api/switchboard` answers 404, so callers fall back to the REST lookup.
 - `GET /api/auth/credential?address&chainId&connectId&appId` answers the credential that binds that app key to that address, or 404.
@@ -27,7 +27,7 @@ await client.write.execute(id, "main", actions); // a client built with alice.si
 | `consoleApprovals`                                 | Every key the console page delegated: account, address, app key, session.                                                                                                                                                              |
 | `approveConsole(approveUrl, account)`              | What a person does on the console page `approveUrl` names: approves its key as `account`, through the page's form.                                                                                                                     |
 | `goOffline()`, `goOnline()`                        | Stops and resumes listening on the same URL, keeping the credentials: an unreachable Renown.                                                                                                                                           |
-| `identity(name, kind, { issue })`                  | A wallet, a fresh app key (`did:key`), a `RenownCryptoSigner` for both, and `bearerToken(audience)`. Issues the credential unless `issue: false`.                                                                                      |
+| `identity(name, kind, { issue })`                  | A wallet, a fresh app key (`did:key`), a `RenownCryptoSigner` for both, and `bearerToken()`. Issues the credential unless `issue: false`.                                                                                              |
 | `issue(wallet, appKey, appName, { lifetimeDays })` | Binds another key to a wallet, such as a Switchboard's own key. A second issue for the same key replaces the first, as a renewal does.                                                                                                 |
 | `revoke(address, appKey)`                          | Forgets a credential, as a user who revokes the app. Trust policies cache verdicts, so a revoke shows on a new reactor.                                                                                                                |
 | `lookups`                                          | Every credential lookup: address, app key, found, and `client` (`browser` for Connect, `node` otherwise).                                                                                                                              |

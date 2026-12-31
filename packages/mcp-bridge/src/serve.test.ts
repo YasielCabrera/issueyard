@@ -597,7 +597,13 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
       note: "Wave 2",
       session: { id: "s-1" },
     };
-    const settle = () => new Promise((done) => setImmediate(done));
+    /** A bridge that has initialized and resumed its kept sessions. */
+    const restarted = async (...args: Parameters<typeof start>) => {
+      const bridge = start(...args);
+      await bridge.client.next((message) => message.id === 0);
+      await new Promise((done) => setImmediate(done));
+      return bridge;
+    };
 
     // AC 10-77
     it("goes on with the conversation's sessions at once, though the bridge before was killed", async () => {
@@ -608,9 +614,7 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
       const killed = start(() => null, { time, keptStore });
       await killed.call("iy_issue_set_agent", working);
       await time.advance(7);
-      const next = start(() => null, { time, keptStore });
-      await next.client.next((message) => message.id === 0);
-      await settle();
+      const next = await restarted(() => null, { time, keptStore });
       const { note: _, ...args } = working;
       expect(next.keepalives().map((entry) => entry.args)).toEqual([args]);
       // Hours later and restarted again, it still goes on.
@@ -618,9 +622,7 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
       expect(next.keepalives()).toHaveLength(81);
       // The agent's finish ends it for every bridge to come.
       await next.call("iy_issue_set_agent", { ...working, working: false });
-      const last = start(() => null, { time, keptStore });
-      await last.client.next((message) => message.id === 0);
-      await settle();
+      const last = await restarted(() => null, { time, keptStore });
       expect(last.keepalives()).toEqual([]);
       expect(readdirSync(join(configDir, "sessions"))).toEqual([]);
     });
@@ -642,12 +644,10 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
         conversation(THREAD, "claude-code", "powerhouse"),
         conversation({}),
       ]) {
-        const next = start(() => null, {
+        const next = await restarted(() => null, {
           time,
           keptStore: storeIn(configDir, other),
         });
-        await next.client.next((message) => message.id === 0);
-        await settle();
         expect(next.keepalives()).toEqual([]);
       }
       expect(conversation({})).toBeNull();
@@ -663,15 +663,11 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
       await first.call("iy_issue_set_agent", working);
       writeFileSync(join(configDir, "sessions", "broken.json"), "{");
       await time.advance(7 * 60);
-      const second = start(() => null, { time, keptStore });
-      await second.client.next((message) => message.id === 0);
-      await settle();
+      const second = await restarted(() => null, { time, keptStore });
       expect(second.keepalives()).toHaveLength(1);
       expect(readdirSync(join(configDir, "sessions"))).toHaveLength(1);
       await time.advance(61);
-      const third = start(() => null, { time, keptStore });
-      await third.client.next((message) => message.id === 0);
-      await settle();
+      const third = await restarted(() => null, { time, keptStore });
       expect(third.keepalives()).toEqual([]);
       expect(readdirSync(join(configDir, "sessions"))).toEqual([]);
     });
@@ -690,9 +686,7 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
       await time.advance(4 * 60);
       await idleTime.advance(9 * 60);
       expect(idle.keepalives()).toEqual([]);
-      const next = start(() => null, { time, keptStore });
-      await next.client.next((message) => message.id === 0);
-      await settle();
+      const next = await restarted(() => null, { time, keptStore });
       expect(next.keepalives()).toHaveLength(1);
     });
 
@@ -702,9 +696,7 @@ describe("serveStdio and the sessions its agent works in (10 Agent sessions)", (
       const keptStore = storeIn(configDir, conversation(THREAD));
       const first = start(() => null, { time, keptStore });
       await first.call("iy_issue_set_agent", working);
-      const second = start(() => "not_found", { time, keptStore });
-      await second.client.next((message) => message.id === 0);
-      await settle();
+      const second = await restarted(() => "not_found", { time, keptStore });
       expect(second.keepalives()).toHaveLength(1);
       expect(readdirSync(join(configDir, "sessions"))).toEqual([]);
 

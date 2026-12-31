@@ -22,7 +22,7 @@ WORKDIR /app
 # Both read the same frozen versions. A source change never copies all of
 # the frontend tools into the PostgreSQL maintenance container.
 FROM tooling AS backup-deps
-COPY pnpm-lock.yaml pnpm-workspace.yaml .npmrc package.json ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY patches ./patches
 COPY deploy/backup/package.json deploy/backup/package.json
 RUN --mount=type=cache,id=issueyard-pnpm,target=/root/.local/share/pnpm/store \
@@ -31,7 +31,7 @@ RUN --mount=type=cache,id=issueyard-pnpm,target=/root/.local/share/pnpm/store \
 FROM tooling AS dependencies
 # The lockfile alone fills the store, so a source change doesn't redo the
 # download; the cache mount keeps the store between builds.
-COPY pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY patches ./patches
 RUN --mount=type=cache,id=issueyard-pnpm,target=/root/.local/share/pnpm/store \
     pnpm fetch

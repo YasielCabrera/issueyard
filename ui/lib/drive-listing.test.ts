@@ -6,16 +6,21 @@ type Subscriber = Parameters<Options["client"]["subscribe"]>[1];
 
 function graph(incremental = true, unread: string[] = []) {
   vi.useFakeTimers();
-  const edge = (id: string, parent = "one") => ({
+  const edge = (id: string, parent = "one", documentType?: string) => ({
     sourceId: parent,
     targetId: id,
-    relationshipType: "child",
+    relationshipType: documentType ? "drive/child" : "child",
+    metadata: documentType ? { documentType } : undefined,
   });
   const types = new Map<string, string>([
     ["org", "issueyard/workspace"],
     ["a", "issueyard/issue"],
   ]);
-  const links = ["org", "a", ...unread].map((id) => edge(id));
+  const links = [
+    { ...edge("watched"), relationshipType: "watches" },
+    edge("org", "one", "issueyard/workspace"),
+    ...["a", ...unread].map((id) => edge(id)),
+  ];
   let notify!: Subscriber;
   const outgoing = vi.fn(() => {
     const selected = links.filter((e) => e.sourceId === "one");
@@ -79,7 +84,10 @@ afterEach(() => {
 it("batches repeated hints, verifies each new child and reconciles all pages after a burst", async () => {
   const drive = graph();
   await vi.advanceTimersByTimeAsync(0);
-  expect(drive.ids()).toEqual(["a", "org"]);
+  expect(drive.publish.mock.lastCall?.[0]).toMatchObject([
+    { id: "a", documentType: "issueyard/issue" },
+    { id: "org", documentType: "issueyard/workspace" },
+  ]);
   drive.links.push(drive.edge("b"), drive.edge("private", "two"));
   drive.types.set("b", "issueyard/issue");
   drive.types.set("private", "issueyard/issue");

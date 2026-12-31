@@ -102,10 +102,3 @@ export function resolveMentions(
   }
   return [...resolved];
 }
-
-/** The agent ids a text mentions: recorded for the agent API, never notified. */
-export function agentMentions(markdown: string): string[] {
-  return parseMentions(markdown).flatMap((m) =>
-    m.kind === "agent" ? [m.agentId] : [],
-  );
-}

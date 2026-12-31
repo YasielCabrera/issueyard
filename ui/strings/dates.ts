@@ -100,14 +100,10 @@ export function formatRelative(
 }
 
 /** "today", "tomorrow", "in 3 days": the calendar day of `value` from `now`. */
-export function formatRelativeDay(
-  value: DateInput,
-  now = new Date(),
-  locale?: string,
-): string {
+export function formatRelativeDay(value: DateInput, now = new Date()): string {
   const day = (date: Date) =>
     Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
-  return new Intl.RelativeTimeFormat(locale ?? viewerLocale(), {
+  return new Intl.RelativeTimeFormat(viewerLocale(), {
     numeric: "auto",
   }).format((day(toDate(value)) - day(now)) / (24 * 3600 * 1000), "day");
 }

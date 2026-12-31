@@ -1,4 +1,3 @@
-import { memberLabel } from "../../../document-models/shared/handles.js";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -24,10 +23,11 @@ import {
   type WorkspaceDocument,
 } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
-import { shortAddress } from "../../lib/short-address.js";
 import { formatDate, t, type MessageKey } from "../../strings/index.js";
+import { memberName } from "../inbox/format.js";
 import { SettingsGroup, SettingsPage } from "./layout.js";
 import { useOwnerIndexApi } from "./owner-index-api.js";
+import { useTrustedTeam } from "./use-trusted-team.js";
 import { desktopOwned } from "./workspace-members.js";
 import { CompactEmpty } from "../../shell/empty-state.js";
 
@@ -54,7 +54,7 @@ const STATE_LABEL: Record<Invite["state"], MessageKey> = {
 /** Settings → Invites against the workspace's owner. */
 export function WorkspaceInvitesRoute() {
   const { workspace, projects, role } = useWorkspace();
-  const { api } = useOwnerIndexApi(workspace);
+  const { api } = useOwnerIndexApi();
   return (
     <WorkspaceInvites
       workspace={workspace}
@@ -77,7 +77,6 @@ export function WorkspaceInvites(props: {
   const canManage = atLeast(role, "admin");
   const workspaceId = workspace.header.id;
   const [invites, setInvites] = useState<Invite[] | null | undefined>();
-  const [trusted, setTrusted] = useState(false);
   const [error, setError] = useState<string>();
   const [creating, setCreating] = useState(false);
   const manageable = canManage && !desktopOwned(workspace) && api;
@@ -99,13 +98,7 @@ export function WorkspaceInvites(props: {
     );
   }, [manageable, api, workspaceId, version]);
 
-  useEffect(() => {
-    if (!manageable) return;
-    api.serverInfo().then(
-      (info) => setTrusted(info.trustedTeamMode),
-      () => undefined,
-    );
-  }, [manageable, api]);
+  const trusted = useTrustedTeam(manageable || undefined);
 
   const revoke = async (invite: Invite) => {
     if (!api) return;
@@ -118,12 +111,8 @@ export function WorkspaceInvites(props: {
   };
 
   const members = workspace.state.global.members;
-  const who = (address: string) => {
-    const member = members.find(
-      (m) => m.address.toLowerCase() === address.toLowerCase(),
-    );
-    return member ? memberLabel(member) : shortAddress(address);
-  };
+  const who = (address: string) =>
+    memberName(address, { members, projects: [] });
   const projectName = (projectId: string) =>
     props.projects.find((p) => p.header.id === projectId)?.state.global.name ??
     projectId;

@@ -4,6 +4,12 @@
  * query, the approve, grant and revoke mutations, and the Renown approval
  * that delegates the agent's key to the member.
  */
+import type {
+  AgentGrant,
+  IncomingPairing,
+  MyAgents,
+  TailnetStatus,
+} from "../../../../packages/agent-client/src/agent-routes.js";
 import { clientVersionHeaders } from "../../../lib/client-gate.js";
 import {
   approveHostKey,
@@ -13,6 +19,8 @@ import {
 } from "../../../lib/host-key.js";
 import { IndexApiError, refuseWhenOutdated } from "../../../lib/index-api.js";
 import { t } from "../../../strings/index.js";
+
+export type * from "../../../../packages/agent-client/src/agent-routes.js";
 
 export type PairingStatus =
   | "waiting"
@@ -29,67 +37,6 @@ export type PairingState = {
 };
 
 export type AgentUse = { id: string; lastUsedAt: string | null };
-
-export type AgentAccess = "read-only" | "issues";
-
-/** What an agent may do in one workspace. */
-export type AgentGrant = {
-  workspaceId: string;
-  access: AgentAccess;
-  mayPostToGitHub: boolean;
-  defaultProjectId: string | null;
-  /** The projects the agent may work in; null for every project. */
-  projectIds: string[] | null;
-};
-
-export type GrantState = AgentGrant & {
-  revokedAt: string | null;
-  lastUsedAt: string | null;
-};
-
-export type MyAgent = {
-  id: string;
-  label: string;
-  appKey: string;
-  client: string | null;
-  expiresAt: string | null;
-  grants: GrantState[];
-};
-
-/** A workspace the Switchboard owns where the member may grant an agent. */
-export type GrantableWorkspace = {
-  id: string;
-  name: string;
-  slug: string;
-  role: "owner" | "admin" | "member";
-  projects: { id: string; key: string; name: string }[];
-};
-
-export type MyAgents = {
-  workspaces: GrantableWorkspace[];
-  agents: MyAgent[];
-};
-
-/** A pairing one of the owner's Tailscale devices started, which this app prompts for. */
-export type IncomingPairing = {
-  pairingId: string;
-  code: string;
-  label: string;
-  fingerprint: string;
-  client: string | null;
-  device: { name: string; os: string; dnsName: string };
-  expiresAt: string;
-};
-
-/** Whether other machines of the tailnet reach this Switchboard through Tailscale Serve. */
-export type TailnetStatus = {
-  state: "unavailable" | "stopped" | "running";
-  dnsName: string | null;
-  /** The URL Serve shares the API at, or null. */
-  serving: string | null;
-  /** Paths Serve still has to share for a remote bridge to work. */
-  missing: string[];
-};
 
 export interface AgentsApi {
   /** The member's agents and the workspaces they may grant them. */
@@ -149,13 +96,8 @@ export function httpAgentsApi(options: {
   origin: string;
   renownUrl: string | undefined;
   token: () => Promise<string | undefined>;
-  fetch?: typeof fetch;
-  openWindow?: (url: string) => void;
+  openWindow: (url: string) => void;
 }): AgentsApi {
-  const fetchFn = options.fetch ?? ((...args) => fetch(...args));
-  const openWindow =
-    options.openWindow ??
-    ((url: string) => void window.open(url, "_blank", "noopener"));
   const routes = `${options.origin}/api/issueyard`;
   const headers = async () => {
     const token = await options.token();
@@ -172,7 +114,7 @@ export function httpAgentsApi(options: {
   ): Promise<T> {
     let response: Response;
     try {
-      response = await fetchFn(`${routes}/${path}`, {
+      response = await fetch(`${routes}/${path}`, {
         method: body === undefined ? "GET" : "POST",
         headers: await headers(),
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -203,7 +145,7 @@ export function httpAgentsApi(options: {
     refuseWhenOutdated(query);
     let response: Response;
     try {
-      response = await fetchFn(`${options.origin}/graphql/issueyard`, {
+      response = await fetch(`${options.origin}/graphql/issueyard`, {
         method: "POST",
         headers: await headers(),
         body: JSON.stringify({ query, variables }),
@@ -245,11 +187,7 @@ export function httpAgentsApi(options: {
         {},
       );
     },
-    approveServer: (watch) =>
-      approveHostKey(
-        { origin: options.origin, token: options.token, openWindow, fetchFn },
-        watch,
-      ),
+    approveServer: (watch) => approveHostKey(options, watch),
     async delegate(did, days, watch) {
       // Renown's console flow delegates any did:key; Connect's own redirect
       // flow only its own (docs/spikes/q08). Nothing on Connect's side reads the
@@ -263,11 +201,11 @@ export function httpAgentsApi(options: {
       page.searchParams.set("connect", did);
       page.searchParams.set("app", did);
       page.searchParams.set("expiresInDays", String(days));
-      showRenownPage("agent", page.toString(), openWindow, watch);
+      showRenownPage("agent", page.toString(), options.openWindow, watch);
       const deadline = Date.now() + RENOWN_WAIT_MS;
       while (Date.now() < deadline) {
         watch?.signal?.throwIfAborted();
-        const answer = await fetchFn(
+        const answer = await fetch(
           new URL(`/api/console/session/${session}`, renown),
         )
           .then((response) => response.json() as Promise<{ status?: string }>)

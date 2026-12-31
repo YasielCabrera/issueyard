@@ -6,6 +6,7 @@
 // never verified online is still refused offline.
 import { t } from "../../../ui/strings/index.js";
 import { switchboardGraphql } from "../../desktop/switchboard-client.js";
+import { postGraphql } from "../../harness/graphql.js";
 import {
   addFolderInConnect,
   connectKey,
@@ -23,28 +24,22 @@ async function readModelRows(
   address: string,
   appKey: string,
 ) {
-  const response = await fetch(`${switchboardUrl}/graphql/renown-read-model`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify({
-      query: `query ($input: RenownCredentialsInput!) {
-        renownCredentials(input: $input) { credentialSubjectId }
-      }`,
-      variables: {
-        input: {
-          driveId: `renown-${address}`,
-          ethAddress: address,
-          did: appKey,
-        },
+  const { body } = await postGraphql<{
+    renownCredentials: { credentialSubjectId: string }[];
+  }>(
+    `${switchboardUrl}/graphql/renown-read-model`,
+    `query ($input: RenownCredentialsInput!) {
+      renownCredentials(input: $input) { credentialSubjectId }
+    }`,
+    {
+      input: {
+        driveId: `renown-${address}`,
+        ethAddress: address,
+        did: appKey,
       },
-    }),
-  });
-  const body = (await response.json()) as {
-    data?: { renownCredentials: { credentialSubjectId: string }[] };
-  };
+    },
+    { token },
+  );
   return body.data?.renownCredentials;
 }
 

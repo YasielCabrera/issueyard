@@ -5,15 +5,17 @@
 import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import { generateId } from "document-model";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import {
-  readRosterOperations,
-  rosterMembers,
-} from "../../subgraphs/issueyard/roster-sync.js";
+import { globalOperations } from "../../processors/shared/index.js";
+import { rosterMembers } from "../../subgraphs/issueyard/roster-sync.js";
+import type { WorkspaceDocument } from "../../ui/lib/workspace.js";
 import type { TestIdentity } from "../harness/renown/index.js";
+import { permissionTables } from "../harness/restricted/index.js";
 import {
+  codeOf as code,
+  expectOk,
+  setRole,
   startTracker,
   until,
-  type GraphQLResult,
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
@@ -30,7 +32,6 @@ let mallory: TestIdentity;
 let team: TrackerWorkspace;
 let restricted: { projectId: string; driveId: string; rosterId: string };
 
-const SET_ROLE = `mutation ($input: SetRoleInput!) { setRole(input: $input) }`;
 const REMOVE = `mutation ($workspaceId: PHID!, $address: EthereumAddress!) { removeMember(workspaceId: $workspaceId, address: $address) }`;
 const LEAVE = `mutation ($workspaceId: PHID!) { leaveWorkspace(workspaceId: $workspaceId) }`;
 const DELETE = `mutation ($workspaceId: PHID!, $confirmSlug: String!) { deleteWorkspace(workspaceId: $workspaceId, confirmSlug: $confirmSlug) }`;
@@ -47,34 +48,6 @@ const CREATE_RESTRICTED = `mutation ($workspaceId: PHID!, $key: String!) {
   createProject(input: { workspaceId: $workspaceId, key: $key, name: $key, restricted: true }) { projectId driveId }
 }`;
 
-const code = (result: GraphQLResult) =>
-  result.errors[0]?.extensions?.code as string | undefined;
-
-function expectOk<T>(result: GraphQLResult<T>): T {
-  expect(result.errors).toEqual([]);
-  return result.data!;
-}
-
-const setRole = (
-  caller: TestIdentity,
-  workspace: TrackerWorkspace,
-  member: TestIdentity,
-  role: string,
-  projectIds?: string[],
-) =>
-  tracker.call(
-    SET_ROLE,
-    {
-      input: {
-        workspaceId: workspace.workspaceId,
-        address: member.address,
-        role,
-        ...(projectIds ? { projectIds } : {}),
-      },
-    },
-    caller,
-  );
-
 const lower = (identity: TestIdentity) => identity.address.toLowerCase();
 
 async function rosterOf(rosterId: string) {
@@ -87,17 +60,9 @@ const permission = (driveId: string, identity: TestIdentity) =>
   tables.getUserPermission(driveId, lower(identity));
 
 async function workspaceState(workspaceId: string) {
-  const document = await tracker.switchboard.client.read.get(workspaceId);
-  return (
-    document.state as unknown as {
-      global: {
-        slug: string;
-        members: { address: string; handle: string }[];
-        projects: { projectId: string; key: string | null; rosterId: string }[];
-        switchboard: { appKey: string };
-      };
-    }
-  ).global;
+  const document =
+    await tracker.switchboard.client.read.get<WorkspaceDocument>(workspaceId);
+  return document.state.global;
 }
 
 async function setupMembers() {
@@ -107,11 +72,7 @@ async function setupMembers() {
       tracker.identity(name),
     ),
   );
-  tables = (
-    tracker.switchboard.handle as unknown as {
-      api: { documentPermissionService: DocumentPermissionService };
-    }
-  ).api.documentPermissionService;
+  tables = permissionTables(tracker);
   return () => tracker.stop();
 }
 
@@ -131,7 +92,7 @@ describe("roles", () => {
     const entry = (await workspaceState(team.workspaceId)).projects.find(
       (project) => project.projectId === created.projectId,
     )!;
-    restricted = { ...created, rosterId: entry.rosterId };
+    restricted = { ...created, rosterId: entry.rosterId! };
   }, 120_000);
 
   it("gives a restricted project its own drive and roster, with its creator and the owners in it, and no key in the workspace entry", async () => {
@@ -147,23 +108,25 @@ describe("roles", () => {
 
   // AC 04-5
   it("follows a role change in the rosters and the permission tables, restricted drives included, and an admin demoted to member loses the drives they weren't invited to", async () => {
-    expectOk(await setRole(alice, team, bob, "ADMIN"));
+    expectOk(await setRole(tracker, alice, team, bob, "ADMIN"));
     expect(await rosterOf(team.rosters.admins)).toContain(lower(bob));
     expect(await rosterOf(restricted.rosterId)).toContain(lower(bob));
     expect(await permission(team.driveId, bob)).toBe("WRITE");
     expect(await permission(restricted.driveId, bob)).toBe("WRITE");
 
     expectOk(
-      await setRole(alice, team, carol, "MEMBER", [restricted.projectId]),
+      await setRole(tracker, alice, team, carol, "MEMBER", [
+        restricted.projectId,
+      ]),
     );
-    expectOk(await setRole(alice, team, dave, "MEMBER"));
+    expectOk(await setRole(tracker, alice, team, dave, "MEMBER"));
     expect(await rosterOf(restricted.rosterId)).toContain(lower(carol));
     expect(await rosterOf(restricted.rosterId)).not.toContain(lower(dave));
     expect(await permission(restricted.driveId, carol)).toBe("WRITE");
     expect(await permission(team.driveId, dave)).toBe("WRITE");
     expect(await permission(restricted.driveId, dave)).toBeNull();
 
-    expectOk(await setRole(alice, team, bob, "MEMBER"));
+    expectOk(await setRole(tracker, alice, team, bob, "MEMBER"));
     expect(await rosterOf(team.rosters.admins)).not.toContain(lower(bob));
     expect(await rosterOf(team.rosters.members)).toContain(lower(bob));
     expect(await rosterOf(restricted.rosterId)).not.toContain(lower(bob));
@@ -171,7 +134,7 @@ describe("roles", () => {
     expect(await permission(team.driveId, bob)).toBe("WRITE");
 
     // Both roster changes are operations the bot signed and the sync folds.
-    const operations = await readRosterOperations(
+    const operations = await globalOperations(
       tracker.switchboard.client.read,
       team.rosters.admins,
     );
@@ -192,7 +155,9 @@ describe("roles", () => {
 
   // AC 04-6, AC 18-13
   it("refuses a change that leaves no owner, and an admin who changes or removes an owner", async () => {
-    expect(code(await setRole(alice, team, alice, "ADMIN"))).toBe("LAST_OWNER");
+    expect(code(await setRole(tracker, alice, team, alice, "ADMIN"))).toBe(
+      "LAST_OWNER",
+    );
     expect(
       code(
         await tracker.call(
@@ -206,9 +171,13 @@ describe("roles", () => {
       code(await tracker.call(LEAVE, { workspaceId: team.workspaceId }, alice)),
     ).toBe("LAST_OWNER");
 
-    expectOk(await setRole(alice, team, bob, "ADMIN"));
-    expect(code(await setRole(bob, team, carol, "OWNER"))).toBe("FORBIDDEN");
-    expect(code(await setRole(bob, team, alice, "MEMBER"))).toBe("FORBIDDEN");
+    expectOk(await setRole(tracker, alice, team, bob, "ADMIN"));
+    expect(code(await setRole(tracker, bob, team, carol, "OWNER"))).toBe(
+      "FORBIDDEN",
+    );
+    expect(code(await setRole(tracker, bob, team, alice, "MEMBER"))).toBe(
+      "FORBIDDEN",
+    );
     expect(
       code(
         await tracker.call(
@@ -221,15 +190,15 @@ describe("roles", () => {
     expect(await rosterOf(team.rosters.owners)).toEqual([lower(alice)]);
 
     // Only an owner creates an owner; with two, the first may step down.
-    expectOk(await setRole(alice, team, erin, "OWNER"));
+    expectOk(await setRole(tracker, alice, team, erin, "OWNER"));
     expect(await rosterOf(team.rosters.owners)).toEqual([
       lower(alice),
       lower(erin),
     ]);
-    expectOk(await setRole(alice, team, alice, "ADMIN"));
+    expectOk(await setRole(tracker, alice, team, alice, "ADMIN"));
     expect(await rosterOf(team.rosters.owners)).toEqual([lower(erin)]);
     expect(await rosterOf(team.rosters.admins)).toContain(lower(alice));
-    expectOk(await setRole(erin, team, alice, "OWNER"));
+    expectOk(await setRole(tracker, erin, team, alice, "OWNER"));
   }, 60_000);
 
   // AC 18-13
@@ -242,7 +211,7 @@ describe("roles", () => {
         bob,
       ),
     );
-    expectOk(await setRole(alice, team, frank, "MEMBER"));
+    expectOk(await setRole(tracker, alice, team, frank, "MEMBER"));
     const members = (await workspaceState(team.workspaceId)).members;
     expect(members.find((m) => m.address === lower(frank))?.handle).toBe(
       `${base}-2`,
@@ -252,11 +221,13 @@ describe("roles", () => {
 
   it("refuses a project the workspace has no restricted project for, and puts a guest in a restricted project's roster", async () => {
     expect(
-      code(await setRole(alice, team, dave, "MEMBER", [generateId()])),
+      code(await setRole(tracker, alice, team, dave, "MEMBER", [generateId()])),
     ).toBe("PROJECT_NOT_FOUND");
     const guest = await tracker.identity("gina");
     expectOk(
-      await setRole(alice, team, guest, "GUEST", [restricted.projectId]),
+      await setRole(tracker, alice, team, guest, "GUEST", [
+        restricted.projectId,
+      ]),
     );
     expect(await rosterOf(team.rosters.guests)).toContain(lower(guest));
     expect(await permission(restricted.driveId, guest)).toBe("WRITE");
@@ -265,7 +236,7 @@ describe("roles", () => {
   it("refuses a caller below the role each mutation needs, and a caller outside the workspace", async () => {
     const mutations = (caller: TestIdentity) =>
       Promise.all([
-        setRole(caller, team, dave, "ADMIN"),
+        setRole(tracker, caller, team, dave, "ADMIN"),
         tracker.call(
           REMOVE,
           { workspaceId: team.workspaceId, address: dave.address },
@@ -309,13 +280,7 @@ describe("roles", () => {
         await tracker.call(LEAVE, { workspaceId: team.workspaceId }, mallory),
       ),
     ).toBe("NOT_FOUND");
-    const anonymous = await tracker.call(SET_ROLE, {
-      input: {
-        workspaceId: team.workspaceId,
-        address: dave.address,
-        role: "ADMIN",
-      },
-    });
+    const anonymous = await setRole(tracker, undefined, team, dave, "ADMIN");
     expect(anonymous.data).toBeNull();
     expect(await rosterOf(team.rosters.admins)).not.toContain(lower(dave));
   }, 30_000);
@@ -349,15 +314,13 @@ describe("roles", () => {
         ),
       ),
     ).toBe("SLUG_INVALID");
-    expect(
-      code(
-        await tracker.call(
-          SLUG,
-          { workspaceId: team.workspaceId, slug: "team-two" },
-          bob,
-        ),
+    expectOk(
+      await tracker.call(
+        SLUG,
+        { workspaceId: team.workspaceId, slug: "team-two" },
+        bob,
       ),
-    ).toBeUndefined();
+    );
   }, 30_000);
 
   // AC 12-14
@@ -379,8 +342,8 @@ describe("membership lifecycle", () => {
   // AC 18-15
   it("answers MEMBER, REMOVED, DELETED and UNKNOWN to members and non-members alike", async () => {
     const life = await tracker.createWorkspace(alice, "life");
-    expectOk(await setRole(alice, life, bob, "MEMBER"));
-    expectOk(await setRole(alice, life, carol, "ADMIN"));
+    expectOk(await setRole(tracker, alice, life, bob, "MEMBER"));
+    expectOk(await setRole(tracker, alice, life, carol, "ADMIN"));
     const status = async (caller: TestIdentity, workspaceId: string) =>
       expectOk(
         await tracker.call<{
@@ -468,21 +431,9 @@ describe("membership lifecycle", () => {
     expect(await status(alice, life.workspaceId)).toMatchObject({
       state: "DELETED",
     });
-    expect(
-      code(
-        await tracker.call(
-          SET_ROLE,
-          {
-            input: {
-              workspaceId: life.workspaceId,
-              address: dave.address,
-              role: "MEMBER",
-            },
-          },
-          alice,
-        ),
-      ),
-    ).toBe("NOT_FOUND");
+    expect(code(await setRole(tracker, alice, life, dave, "MEMBER"))).toBe(
+      "NOT_FOUND",
+    );
     expect(await tables.getDocumentPermissions(life.driveId)).toEqual([]);
     expect(
       code(
@@ -536,7 +487,7 @@ describe("membership lifecycle", () => {
   // AC 04-13
   it("sets leftAt in the account of a member who leaves, and keeps the last owner", async () => {
     const shared = await tracker.createWorkspace(bob, "shared");
-    expectOk(await setRole(bob, shared, alice, "OWNER"));
+    expectOk(await setRole(tracker, bob, shared, alice, "OWNER"));
     expectOk(
       await tracker.call(LEAVE, { workspaceId: shared.workspaceId }, bob),
     );
@@ -591,8 +542,8 @@ describe("membership changes that overlap, repeat or leave invitations behind", 
   // AC 04-10
   it("revokes the invitations of a member who is removed or leaves, so nobody joins through them", async () => {
     const shop = await tracker.createWorkspace(alice, "shop");
-    expectOk(await setRole(alice, shop, bob, "ADMIN"));
-    expectOk(await setRole(alice, shop, carol, "ADMIN"));
+    expectOk(await setRole(tracker, alice, shop, bob, "ADMIN"));
+    expectOk(await setRole(tracker, alice, shop, carol, "ADMIN"));
     const fromBob = await invite(shop, bob, "MEMBER");
     const fromCarol = await invite(shop, carol, "MEMBER");
 
@@ -620,13 +571,13 @@ describe("membership changes that overlap, repeat or leave invitations behind", 
   // AC 04-10
   it("revokes the invitations a demoted member can no longer make, and keeps the ones their new role allows", async () => {
     const lab = await tracker.createWorkspace(alice, "lab");
-    expectOk(await setRole(alice, lab, bob, "OWNER"));
-    expectOk(await setRole(alice, lab, carol, "ADMIN"));
+    expectOk(await setRole(tracker, alice, lab, bob, "OWNER"));
+    expectOk(await setRole(tracker, alice, lab, carol, "ADMIN"));
     const ownerInvite = await invite(lab, bob, "OWNER");
     const adminInvite = await invite(lab, bob, "ADMIN");
     const carolInvite = await invite(lab, carol, "MEMBER");
 
-    expectOk(await setRole(alice, lab, bob, "ADMIN"));
+    expectOk(await setRole(tracker, alice, lab, bob, "ADMIN"));
     expect(code(await tracker.call(ACCEPT, { token: ownerInvite }, dave))).toBe(
       "INVITE_INVALID",
     );
@@ -634,7 +585,7 @@ describe("membership changes that overlap, repeat or leave invitations behind", 
     expectOk(await tracker.call(ACCEPT, { token: adminInvite }, erin));
     expect(await rosterOf(lab.rosters.admins)).toContain(lower(erin));
 
-    expectOk(await setRole(alice, lab, carol, "MEMBER"));
+    expectOk(await setRole(tracker, alice, lab, carol, "MEMBER"));
     expect(
       code(await tracker.call(ACCEPT, { token: carolInvite }, frank)),
     ).toBe("INVITE_INVALID");
@@ -643,7 +594,7 @@ describe("membership changes that overlap, repeat or leave invitations behind", 
   // AC 04-6
   it("lets only one of two owners leave when they leave at the same time", async () => {
     const duo = await tracker.createWorkspace(alice, "duo");
-    expectOk(await setRole(alice, duo, bob, "OWNER"));
+    expectOk(await setRole(tracker, alice, duo, bob, "OWNER"));
     const results = await Promise.all(
       [alice, bob].map((owner) =>
         tracker.call(LEAVE, { workspaceId: duo.workspaceId }, owner),
@@ -656,10 +607,10 @@ describe("membership changes that overlap, repeat or leave invitations behind", 
     expect(await rosterOf(duo.rosters.owners)).toHaveLength(1);
 
     const demote = await tracker.createWorkspace(alice, "demote");
-    expectOk(await setRole(alice, demote, bob, "OWNER"));
+    expectOk(await setRole(tracker, alice, demote, bob, "OWNER"));
     const raced = await Promise.all([
-      setRole(alice, demote, alice, "ADMIN"),
-      setRole(bob, demote, bob, "ADMIN"),
+      setRole(tracker, alice, demote, alice, "ADMIN"),
+      setRole(tracker, bob, demote, bob, "ADMIN"),
     ]);
     expect(raced.map(code).filter(Boolean)).toEqual(["LAST_OWNER"]);
     expect(await rosterOf(demote.rosters.owners)).toHaveLength(1);
@@ -668,7 +619,7 @@ describe("membership changes that overlap, repeat or leave invitations behind", 
   // AC 04-13
   it("finishes a removal that failed part-way when the admin repeats it, and refuses an address that is fully gone", async () => {
     const mill = await tracker.createWorkspace(alice, "mill");
-    expectOk(await setRole(alice, mill, bob, "MEMBER"));
+    expectOk(await setRole(tracker, alice, mill, bob, "MEMBER"));
     const read = tracker.switchboard.client.read;
     // Background sweeps also read edges. Fail this drive throughout the
     // first removal so an unrelated read cannot consume the fault.

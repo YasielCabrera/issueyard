@@ -1,5 +1,5 @@
 /**
- * Owner: lane L7b. Step 8 of the move on the desktop (02 "Moving a workspace
+ * Step 8 of the move on the desktop (02 "Moving a workspace
  * to a cloud home"): the allocator rows, prepared writes and GitHub bindings
  * for the workspace go, because the cloud owns the workspace now. Pairings
  * name no workspace, and `approveAgent` refuses a workspace this Switchboard

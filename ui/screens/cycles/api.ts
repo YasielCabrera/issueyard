@@ -1,20 +1,10 @@
 import { createContext, useContext, useMemo } from "react";
+import type {
+  CycleState,
+  Progress,
+} from "../../../packages/planning/src/index.js";
 import { useIndexGraphql, type IndexGraphql } from "../../lib/index-graphql.js";
 import { CYCLES_OPERATIONS } from "./operations.js";
-
-export type CycleState = "UPCOMING" | "ACTIVE" | "COMPLETED";
-
-export type Progress = {
-  total: number;
-  completed: number;
-  canceled: number;
-  started: number;
-  totalPoints: number;
-  completedPoints: number;
-  canceledPoints: number;
-  startedPoints: number;
-  unestimated: number;
-};
 
 export type CycleRow = {
   id: string;
@@ -61,7 +51,6 @@ export type AssigneeProgress = {
 };
 
 export type IssueCycles = {
-  stretches: { cycleId: string; enteredAt: string; leftAt: string | null }[];
   cycleIds: string[];
   carriedOver: number;
 };

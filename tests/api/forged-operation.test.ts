@@ -1,19 +1,15 @@
-import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
-import type { Action } from "document-model";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { up as allocatorUp } from "../../processors/allocator/migrations.js";
 import type { AllocatorDB } from "../../processors/allocator/schema.js";
 import { AllocatorService } from "../../processors/allocator/service.js";
-import { up as automationUp } from "../../processors/automation/processor.js";
-import {
-  AutomationService,
-  type AutomationDB,
-} from "../../processors/automation/service.js";
 import { IssueIndex } from "../../processors/issue-index/processor.js";
 import type { DB as IndexDB } from "../../processors/issue-index/schema.js";
 import { inboxWorld } from "../harness/inbox/index.js";
-import { ROSTERS, documents } from "../harness/operations/documents.js";
+import {
+  automationService,
+  testDb,
+} from "../harness/operations/automation-world.js";
+import { documents } from "../harness/operations/documents.js";
 import {
   ALICE,
   ALICE_KEY,
@@ -24,24 +20,10 @@ import {
 // Each test builds several processors over a fresh database.
 vi.setConfig({ testTimeout: 60_000 });
 
-let db: IRelationalDb | undefined;
-
-afterEach(async () => {
-  await db?.destroy();
-  db = undefined;
-});
-
-const workspace = {
-  bot: { current: BOT_KEY, former: [] },
-  botAddresses: [BOT_ADDRESS.toLowerCase()],
-  rosters: ROSTERS,
-  agentKeys: [],
-};
-
 describe("forged operations", () => {
   // AC 02-5
   it("ignores a bot-only operation a member signs in every processor, and the index marks the document", async () => {
-    db = createTestRelationalDb();
+    const db = testDb();
     const docs = documents();
     const indexStore = await db.createNamespace<IndexDB>("IssueIndex");
     const index = new IssueIndex(
@@ -65,43 +47,11 @@ describe("forged operations", () => {
       },
       {
         hostKey: BOT_KEY,
-        botKeysOfProject: () => Promise.resolve(workspace.bot),
+        botKeysOfProject: () =>
+          Promise.resolve({ current: BOT_KEY, former: [] }),
       },
     );
-    const sent: string[] = [];
-    const automationStore =
-      await db.createNamespace<AutomationDB>("Automation");
-    await automationUp(automationStore);
-    const none = () => Promise.resolve([]);
-    const automation = new AutomationService(
-      automationStore,
-      {
-        execute: (_id: string, _b: string, actions: Action[]) => {
-          sent.push(...actions.map((a) => a.type));
-          return Promise.resolve();
-        },
-      },
-      {
-        hostKey: BOT_KEY,
-        workspaceOfProject: () => Promise.resolve("w1"),
-        info: () => Promise.resolve(workspace),
-      },
-      {
-        issuesInStatus: none,
-        issuesWithLabel: none,
-        relationsTo: none,
-        childrenOf: none,
-        archiveCandidates: none,
-        issuesInCycle: none,
-        issuesInInitiative: none,
-      },
-      {
-        project: () => Promise.resolve(undefined),
-        parentOf: () => Promise.resolve(undefined),
-        lastParentChange: () => Promise.resolve(undefined),
-        agentWasSet: () => Promise.resolve(false),
-      },
-    );
+    const { sent, service: automation } = await automationService();
     await index.onOperations([
       docs.initWorkspace(),
       docs.initProject("p1", "IY"),
@@ -150,33 +100,16 @@ describe("forged operations", () => {
         docs.assignNumber("t1", 1),
       );
       const before = await store.selectFrom("projects").selectAll().execute();
-      const raise = () =>
+      const raise = (signer: { address: string; appKey: string }) =>
         docs.projectOp(
           "p1",
           "RAISE_NUMBER_FLOOR",
           (s) => (s.numberFloor = 50),
-          {
-            number: 50,
-          },
+          { number: 50 },
+          signer,
         );
-      const member = raise();
-      (
-        member.operation.action as {
-          context: {
-            signer: { app: { key: string }; user: { address: string } };
-          };
-        }
-      ).context.signer = {
-        user: { address: ALICE },
-        app: { key: ALICE_KEY },
-      };
-      const otherKey = raise();
-      (
-        otherKey.operation.action as { context: { signer: unknown } }
-      ).context.signer = {
-        user: { address: BOT_ADDRESS, chainId: 1, networkId: "eip155" },
-        app: { name: "x", key: "did:key:other" },
-      };
+      const member = raise({ address: ALICE, appKey: ALICE_KEY });
+      const otherKey = raise({ address: BOT_ADDRESS, appKey: "did:key:other" });
       const importedComment = docs.issueOp(
         "t1",
         "IMPORT_REMOTE_COMMENT",

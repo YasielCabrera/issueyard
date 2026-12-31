@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   homeJson,
-  mergeConfig,
   mergedConfig,
   parseOverride,
   securityHeaders,
@@ -43,12 +42,6 @@ describe("the Connect image's config merge", () => {
     expect(() => parseOverride("{")).toThrow(/not valid JSON/);
     expect(() => parseOverride("[1]")).toThrow(/JSON object/);
     expect(parseOverride(undefined)).toEqual({});
-  });
-
-  it("merges nested objects key by key", () => {
-    expect(mergeConfig({ a: { b: 1, c: 2 } }, { a: { b: 3 } })).toEqual({
-      a: { b: 3, c: 2 },
-    });
   });
 
   // AC 15-5

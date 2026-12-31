@@ -4,23 +4,16 @@
 import { randomUUID } from "node:crypto";
 import type { IReactorClient } from "@powerhousedao/reactor";
 import { DriveCollectionId } from "@powerhousedao/reactor";
-import { reactorDriveDocumentModelModule } from "@powerhousedao/reactor-drive";
 import type { DocumentOf } from "document-model";
 import { expect, it } from "vitest";
-import * as models from "../../document-models/index.js";
 import { Issue } from "../../document-models/issue/index.js";
 import { startTracker, until } from "../harness/tracker/index.js";
+import { trackerModels } from "../harness/tracker/peer.js";
 import {
   startClientPeer,
   switchboardSyncManager,
 } from "../harness/two-reactors/index.js";
 
-const documentModels = [
-  reactorDriveDocumentModelModule,
-  ...Object.entries(models).flatMap(([name, model]) =>
-    /V\d+$/.test(name) ? [model] : [],
-  ),
-];
 const ISSUES = 12;
 type Poll = {
   data?: { pollSyncEnvelopes?: { envelopes: unknown[] } | null };
@@ -80,7 +73,7 @@ it.each([
         identity: bob,
         renown: tracker.renown,
         switchboard: tracker.switchboard,
-        documentModels,
+        documentModels: trackerModels,
       });
       try {
         await peer.syncManager.add(

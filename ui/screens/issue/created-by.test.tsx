@@ -2,9 +2,9 @@
 // 03 "Issue": `createdBy` and `createdAt` on INIT_ISSUE are the bot's
 // import overrides. On a member's INIT_ISSUE the detail view and the
 // activity name the signer and the operation's time instead.
-import { cleanup, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { Issue } from "document-models/issue";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { IssueDocument } from "../../lib/workspace.js";
 import { formatRelative, t } from "../../strings/index.js";
 import {
@@ -16,14 +16,6 @@ import {
   workspace,
 } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
-
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
-afterEach(cleanup);
 
 const SIGNED_AT = "2026-12-01T10:00:00.000Z";
 const CLAIMED_AT = "2020-01-01T00:00:00.000Z";
@@ -50,11 +42,8 @@ function created(projectId: string, signer: string, appKey?: string) {
       timestampUtcMs: SIGNED_AT,
     },
     signer,
+    appKey,
   );
-  if (appKey)
-    (
-      action as unknown as { context: { signer: { app: { key: string } } } }
-    ).context.signer.app.key = appKey;
   return Issue.reducer(document, action);
 }
 

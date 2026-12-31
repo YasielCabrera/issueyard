@@ -4,6 +4,7 @@
  * entry with its own access level, GitHub switch, default project and the
  * projects it covers.
  */
+import type { MyAgents } from "../../packages/agent-client/src/agent-routes.js";
 import { denied, type ToolError } from "./errors.js";
 import type { BridgeWorkspace } from "./pairings.js";
 import { revokedAgentKeys } from "./revoked.js";
@@ -133,33 +134,6 @@ export async function keyRevokedIn(
   if (!(await liveElsewhere(deps, appKey, workspaceId)))
     revokedAgentKeys().add(appKey);
 }
-
-export type MyAgents = {
-  workspaces: {
-    id: string;
-    name: string;
-    slug: string;
-    role: "owner" | "admin" | "member";
-    projects: { id: string; key: string; name: string }[];
-  }[];
-  agents: {
-    id: string;
-    label: string;
-    appKey: string;
-    client: string | null;
-    expiresAt: string | null;
-    grants: {
-      workspaceId: string;
-      access: "read-only" | "issues";
-      mayPostToGitHub: boolean;
-      defaultProjectId: string | null;
-      /** Null: every project. */
-      projectIds: string[] | null;
-      revokedAt: string | null;
-      lastUsedAt: string | null;
-    }[];
-  }[];
-};
 
 /**
  * `GET …/agents/mine` (Account → Your agents): the workspaces of this

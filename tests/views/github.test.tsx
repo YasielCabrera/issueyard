@@ -12,7 +12,6 @@ import {
 } from "@testing-library/react";
 import { useEffect } from "react";
 import { Toaster } from "../../ui/components/ui/sonner.js";
-import { resetAccountSession } from "../../ui/lib/account.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { CommandLayer } from "../../ui/shell/command-palette.js";
@@ -21,7 +20,7 @@ import { matchContext } from "../../ui/screens/views/model/filters.js";
 import { clearGestures } from "../../ui/screens/views/undo/undo-stack.js";
 import { useViewEdits } from "../../ui/screens/views/undo/use-view-edits.js";
 import { t } from "../../ui/strings/index.js";
-import { ALICE, IY, row, workspace } from "./fixture.js";
+import { account, ALICE, IY, row, workspace } from "./fixture.js";
 import { renderView, stubLayout } from "./harness.js";
 import { reactor, resetReactor } from "./reactor-mock.js";
 
@@ -31,17 +30,11 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) =>
 
 beforeAll(() => stubLayout());
 beforeEach(() => {
-  reactor.accounts = [
-    {
-      header: { id: "account-1" },
-      state: { global: { address: ALICE, preferences: "{}" } },
-    },
-  ];
+  reactor.accounts = [account()];
 });
 afterEach(() => {
   cleanup();
   resetReactor();
-  resetAccountSession();
   clearGestures();
 });
 

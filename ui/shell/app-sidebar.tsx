@@ -43,8 +43,7 @@ const mainItems: [MessageKey, LucideIcon][] = [
   ["sidebar.nav.dashboards", Gauge],
 ];
 
-/** The sidebar (12 §4.1) in its M0 state: no workspace model exists yet, so
- * the switcher shows the product name and the nav items are disabled. While
+/** The sidebar (12 §4.1). Without a workspace its nav items are disabled; while
  * drives are undefined (the prerendered loading screen, boot) it shows
  * skeleton rows. */
 export function AppSidebar() {

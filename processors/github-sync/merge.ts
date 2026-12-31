@@ -115,9 +115,9 @@ export type MergeOutcome =
   | { kind: "seen" }
   | { kind: "dispatch"; setConflict?: SetConflict; applyRemote?: ApplyRemote };
 
-const ASSIGNEE_MAX = 10;
+export const ASSIGNEE_MAX = 10;
 const CLOSED = new Set(["COMPLETED", "CANCELED"]);
-const lower = (value: string) => value.toLowerCase();
+export const lower = (value: string) => value.toLowerCase();
 
 export function githubIssueStateOf(remote: {
   state: string;
@@ -127,10 +127,9 @@ export function githubIssueStateOf(remote: {
 
 /** The later of the issue's `remoteUpdatedAt` and the cursor's `seenUpdatedAt` (08). */
 export function knownAt(
-  remoteUpdatedAt: string | null,
+  remoteUpdatedAt: string,
   seenUpdatedAt: string | null,
-): string | null {
-  if (!remoteUpdatedAt) return seenUpdatedAt;
+): string {
   if (!seenUpdatedAt) return remoteUpdatedAt;
   return Date.parse(seenUpdatedAt) > Date.parse(remoteUpdatedAt)
     ? seenUpdatedAt
@@ -229,7 +228,7 @@ export function setMerge(
   return out;
 }
 
-function sameSet(a: readonly string[], b: readonly string[]): boolean {
+export function sameSet(a: readonly string[], b: readonly string[]): boolean {
   return (
     a.length === b.length &&
     a.every((item) => b.some((other) => lower(other) === lower(item)))
@@ -266,26 +265,24 @@ export function merge(
   const remoteLogins = remote.assignees.map((assignee) => assignee.login);
 
   const known = knownAt(github.remoteUpdatedAt, context.seenUpdatedAt);
-  if (known) {
-    const updated = Date.parse(remote.updatedAt);
-    if (updated < Date.parse(known)) return { kind: "skip" };
-    if (updated === Date.parse(known)) {
-      const titleSeen = conflicted.has("title")
-        ? conflict!.remote.title === remote.title
-        : github.base.title === remote.title;
-      const bodySeen = conflicted.has("description")
-        ? conflict!.remote.bodyHash === remoteHash
-        : github.base.bodyHash === remoteHash;
-      if (
-        titleSeen &&
-        bodySeen &&
-        sameSet(github.base.labels, remoteLabels) &&
-        sameSet(github.base.assignees, remoteLogins) &&
-        github.base.state === remoteState &&
-        github.stateReason === remote.stateReason
-      )
-        return { kind: "skip" };
-    }
+  const updated = Date.parse(remote.updatedAt);
+  if (updated < Date.parse(known)) return { kind: "skip" };
+  if (updated === Date.parse(known)) {
+    const titleSeen = conflicted.has("title")
+      ? conflict!.remote.title === remote.title
+      : github.base.title === remote.title;
+    const bodySeen = conflicted.has("description")
+      ? conflict!.remote.bodyHash === remoteHash
+      : github.base.bodyHash === remoteHash;
+    if (
+      titleSeen &&
+      bodySeen &&
+      sameSet(github.base.labels, remoteLabels) &&
+      sameSet(github.base.assignees, remoteLogins) &&
+      github.base.state === remoteState &&
+      github.stateReason === remote.stateReason
+    )
+      return { kind: "skip" };
   }
 
   const missing = remote.labels.filter(

@@ -14,6 +14,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { DashboardV1 } from "../../../document-models/index.js";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { failureToast } from "../../components/failure-toast.js";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -42,7 +43,8 @@ import { t } from "../../strings/index.js";
 import { VIEW_ICONS } from "../views/data/saved-views.js";
 import { ViewIconGlyph } from "../views/view-tabs.js";
 import { useViewsWorkspace } from "../views/data/use-workspace.js";
-import { catalogEntry, type DashboardScope } from "./catalog.js";
+import { useIsNarrow } from "../views/hooks.js";
+import { catalogEntry } from "./catalog.js";
 import {
   useDashboardFavorites,
   useDashboardWriter,
@@ -57,7 +59,8 @@ import {
   WidgetSettings,
   useLayoutDraft,
 } from "./edit.js";
-import { DashboardGrid, useNarrow } from "./grid.js";
+import { NARROW_BELOW } from "./grid-model.js";
+import { DashboardGrid } from "./grid.js";
 import { openAsView } from "./open-as-view.js";
 import { OVERVIEW_ID, defaultOverview, type Widget } from "./overview.js";
 import { readWidgetConfig } from "./config.js";
@@ -116,8 +119,7 @@ export function DashboardsIndex(props: { projectKey?: string }) {
   const key = project?.key ?? null;
   useEffect(() => {
     if (!slug || !scope) return;
-    const target =
-      dashboards.find((d) => d.id === last) ?? dashboards[0] ?? null;
+    const target = dashboards.find((d) => d.id === last) ?? dashboards[0];
     go(dashboardPath(slug, key, target?.id ?? OVERVIEW_ID), { replace: true });
   }, [slug, scope, dashboards, last, go, key]);
   return null;
@@ -136,7 +138,7 @@ export function DashboardsPage(props: {
   const current =
     props.dashboardId === OVERVIEW_ID
       ? null
-      : (dashboards.find((d) => d.id === props.dashboardId) ?? undefined);
+      : dashboards.find((d) => d.id === props.dashboardId);
   const id = current?.id;
   const [toolbarEnd, setToolbarEnd] = useState<HTMLElement | null>(null);
 
@@ -155,7 +157,6 @@ export function DashboardsPage(props: {
 
   if (!workspace || !scope || !slug) return <NotFound />;
   if (current === undefined) return <NotFound />;
-  const scopeKind: DashboardScope = scope.kind;
   return (
     <div className="flex flex-col gap-4 px-6 py-4">
       <div className="@container flex min-w-0 items-center gap-2">
@@ -163,7 +164,6 @@ export function DashboardsPage(props: {
           dashboards={dashboards}
           activeId={current?.id ?? OVERVIEW_ID}
           scope={scope}
-          scopeKind={scopeKind}
           slug={slug}
           projectKey={key}
           workspaceId={workspace.workspaceId}
@@ -178,7 +178,6 @@ export function DashboardsPage(props: {
         key={current?.id ?? OVERVIEW_ID}
         dashboard={current}
         scope={scope}
-        scopeKind={scopeKind}
         projectKey={key}
         cyclesOn={project?.features.cycles ?? false}
         toolbarEnd={toolbarEnd}
@@ -191,7 +190,6 @@ function DashboardTabs(props: {
   dashboards: DashboardDoc[];
   activeId: string;
   scope: DashboardScopeRef;
-  scopeKind: DashboardScope;
   slug: string;
   projectKey: string | null;
   workspaceId: string;
@@ -431,34 +429,20 @@ function DashboardTabs(props: {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog
+      <ConfirmDialog
         open={naming?.kind === "delete"}
-        onOpenChange={(open) => !open && setNaming(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("dashboards.delete.title")}</DialogTitle>
-            <DialogDescription>
-              {naming?.kind === "delete"
-                ? t("dashboards.delete.body", { name: naming.dashboard.name })
-                : ""}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setNaming(null)}>
-              {t("dashboards.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() =>
-                naming?.kind === "delete" && void remove(naming.dashboard)
-              }
-            >
-              {t("dashboards.tab.delete")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title={t("dashboards.delete.title")}
+        body={
+          naming?.kind === "delete"
+            ? t("dashboards.delete.body", { name: naming.dashboard.name })
+            : ""
+        }
+        confirm={t("dashboards.tab.delete")}
+        onClose={() => setNaming(null)}
+        onConfirm={() =>
+          naming?.kind === "delete" && void remove(naming.dashboard)
+        }
+      />
     </div>
   );
 }
@@ -466,7 +450,6 @@ function DashboardTabs(props: {
 function DashboardBody(props: {
   dashboard: DashboardDoc | null;
   scope: DashboardScopeRef;
-  scopeKind: DashboardScope;
   projectKey: string | null;
   cyclesOn: boolean;
   toolbarEnd: HTMLElement | null;
@@ -476,11 +459,11 @@ function DashboardBody(props: {
   const data = useOptionalWorkspace();
   const writer = useDashboardWriter();
   const go = useGo();
-  const narrow = useNarrow();
+  const narrow = useIsNarrow(NARROW_BELOW);
   const saved = useMemo(
     () =>
-      dashboard?.widgets ?? defaultOverview(props.scopeKind, props.cyclesOn),
-    [dashboard, props.scopeKind, props.cyclesOn],
+      dashboard?.widgets ?? defaultOverview(props.scope.kind, props.cyclesOn),
+    [dashboard, props.scope.kind, props.cyclesOn],
   );
   const revision = dashboard?.layoutRevision ?? 0;
   const layout = useLayoutDraft(saved, revision);
@@ -508,12 +491,10 @@ function DashboardBody(props: {
       workspaceId: workspace.workspaceId,
       projectId: props.scope.kind === "PROJECT" ? props.scope.projectId : null,
       slug: workspace.slug,
-      projectKey: props.projectKey,
       today: viewerToday(),
       timeZone: viewerTimeZone(),
-      cyclesOn: props.cyclesOn,
     }),
-    [workspace, props.scope, props.projectKey, props.cyclesOn],
+    [workspace, props.scope],
   );
 
   const send = useCallback(
@@ -703,7 +684,6 @@ function DashboardBody(props: {
       )}
       <AddWidgetPanel
         open={panel}
-        scope={props.scopeKind}
         onOpenChange={setPanel}
         onAdd={(type, cell) => {
           layout.add(type, cell);

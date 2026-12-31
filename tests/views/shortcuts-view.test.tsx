@@ -3,46 +3,30 @@
 // with the shell's command layer. `3` and `4` arrived in M5; `I` is the initiatives lane's. The new-
 // issue dialog's Enter and the composer's ⌘Enter belong to the issue
 // screens (tests/e2e/desktop/walkthrough.e2e.ts on that lane).
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { CommandLayer } from "../../ui/shell/command-palette.js";
 import { t } from "../../ui/strings/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { row, workspace } from "./fixture.js";
-import { renderView, stubLayout, type Rendered } from "./harness.js";
-import { reactor, resetReactor } from "./reactor-mock.js";
+import { beside, renderView, setupViews, type Rendered } from "./harness.js";
+import { reactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
+// Runs after the cleanup of setupViews, which registers later.
 afterEach(() => {
-  cleanup();
-  resetReactor();
   document.cookie = "sidebar_state=; max-age=0";
 });
+setupViews();
 
 function press(
   key: string,
   init: KeyboardEventInit = {},
-  target: EventTarget = document.body,
+  target: Element = document.body,
 ) {
-  const event = new KeyboardEvent("keydown", {
-    key,
-    bubbles: true,
-    cancelable: true,
-    ...init,
-  });
-  act(() => {
-    target.dispatchEvent(event);
-  });
-  return event;
+  return fireEvent.keyDown(target, { key, ...init });
 }
 const mod = { ctrlKey: true, metaKey: true };
 
@@ -60,12 +44,7 @@ async function setup(): Promise<Rendered & { index: FakeIndexApi }> {
   const rendered = renderView({
     index,
     data: { ...workspace, role: "admin" },
-    around: (view) => (
-      <>
-        {view}
-        <CommandLayer />
-      </>
-    ),
+    around: beside(<CommandLayer />),
   });
   await screen.findByRole("button", { name: /First/ });
   return { ...rendered, index };
@@ -199,8 +178,11 @@ describe("keyboard shortcuts in a view", () => {
 
   it("leaves ⌘N, ⌘T and ⌘W to the browser", async () => {
     await setup();
-    expect(
-      ["n", "t", "w"].map((key) => press(key, mod).defaultPrevented),
-    ).toEqual([false, false, false]);
+    // False would mean the view prevented the browser's default.
+    expect(["n", "t", "w"].map((key) => press(key, mod))).toEqual([
+      true,
+      true,
+      true,
+    ]);
   });
 });

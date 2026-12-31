@@ -12,17 +12,16 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import type { PHDocument } from "document-model";
 import { act, useEffect, useState } from "react";
 import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
 import { WorkspaceViewsProvider } from "../../ui/lib/workspace-shell.js";
 import type { WorkspaceData } from "../../ui/lib/workspace.js";
 import {
-  ALICE,
   project,
   issue,
   workspace,
+  workspaceData,
 } from "../../ui/screens/testing/documents.js";
 import {
   collapsedCount,
@@ -38,6 +37,7 @@ import {
   workspaceSettingsCrumbs,
 } from "../../ui/shell/route-crumbs.js";
 import { t } from "../../ui/strings/index.js";
+import { savedView } from "../views/fixture.js";
 
 const iy = project({ key: "IY", name: "Issueyard" });
 const root12 = issue({ projectId: iy.header.id, number: 12, id: "tk-root" });
@@ -47,46 +47,13 @@ const leaf42 = issue({ projectId: iy.header.id, number: 42, id: "tk-leaf" });
 leaf42.state.global.parentId = mid20.header.id;
 const waiting = issue({ projectId: iy.header.id, id: "k3f9waiting" });
 
-function savedView(id: string, name: string, projectId: string | null) {
-  return {
-    header: { id },
-    state: {
-      global: {
-        name,
-        icon: null,
-        scope: projectId
-          ? { kind: "PROJECT", projectId }
-          : { kind: "WORKSPACE", projectId: null },
-        private: false,
-        ownerAddress: ALICE,
-        position: 1,
-        layout: "BOARD",
-        filters: JSON.stringify({ version: 1, match: "all", conditions: [] }),
-        display: "{}",
-      },
-    },
-    operations: { global: [] },
-  } as unknown as PHDocument;
-}
-
 const views = [
   savedView("view-bugs", "Bugs", iy.header.id),
   savedView("view-urgent", "Urgent everywhere", null),
 ];
 
 function data(issues = [root12, mid20, leaf42, waiting]): WorkspaceData {
-  return {
-    driveId: "drive-1",
-    slug: "acme",
-    workspace: workspace({ name: "Acme", slug: "acme" }),
-    projects: [iy],
-    issues,
-    plans: [],
-    me: ALICE,
-    role: "owner",
-    roleFor: () => "owner",
-    folders: new Map(),
-  };
+  return { ...workspaceData(workspace()), projects: [iy], issues };
 }
 
 const ROUTES: [string, BreadcrumbSource | undefined][] = [

@@ -2,31 +2,20 @@
 // content edit (07 criteria 1 and 6).
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  PlanV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
 import { Plan } from "../../document-models/plan/index.js";
-import { planPolicy } from "../../document-models/plan/policy.js";
 import { planRef } from "../../ui/screens/plan/model.js";
 import { errorCodeOf } from "../../ui/lib/errors.js";
 import { journal, matchFailures } from "../../ui/screens/issue/journal.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
+  createPlan,
   startTracker,
   until,
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-import {
-  startClientPeer,
-  type ClientPeer,
-} from "../harness/two-reactors/index.js";
+import { trackerDevice } from "../harness/tracker/peer.js";
+import { stateOf, type ClientPeer } from "../harness/two-reactors/index.js";
 
 let tracker: Tracker;
 let alice: TestIdentity;
@@ -44,71 +33,21 @@ type PlanState = {
   reviewStatus: string;
 };
 
-async function machine(name: string, identity: TestIdentity) {
-  const [group, drive] = await Promise.all(
-    ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
-      tracker.switchboard.client.read.getDocumentModelModule(type),
-    ),
-  );
-  const peer = await startClientPeer({
-    name,
-    identity,
-    renown: tracker.renown,
-    switchboard: tracker.switchboard,
-    documentModels: [
-      group,
-      drive,
-      AccountV1,
-      ProjectV1,
-      IssueV1,
-      IssueV2,
-      PlanV1,
-      ViewV1,
-      WorkspaceV1,
-    ],
-  });
-  peers.push(peer);
-  const remote = await peer.attachDrive(workspace.driveId);
-  return { peer, pull: () => peer.syncManager.triggerPull(remote) };
-}
+const machine = (name: string, identity: TestIdentity) =>
+  trackerDevice(tracker, peers, workspace.driveId, name, identity);
 
-async function planOn(client: ClientPeer["client"], id: string) {
-  const document = await client.read.get(id).catch(() => null);
-  return document
-    ? (document.state as unknown as { global: PlanState }).global
-    : undefined;
-}
+const planOn = (client: ClientPeer["client"], id: string) =>
+  stateOf<PlanState>(client, id);
 
-async function issueNumber(id: string) {
-  const document = await tracker.switchboard.client.read.get(id);
-  return (document.state as unknown as { global: { number: number | null } })
-    .global.number;
-}
+const issueNumber = async (id: string) =>
+  (await stateOf<{ number: number | null }>(tracker.switchboard.client, id))!
+    .number;
 
-async function makePlan(
+const makePlan = (
   client: ClientPeer["client"],
   issueId: string,
   title: string,
-) {
-  const policy = planPolicy(workspace.rosters, workspace.botAddress);
-  const draft = await client.read.newDocument("issueyard/plan", {
-    initialState: { auth: policy },
-  });
-  (draft.state as { auth?: unknown }).auth = policy;
-  const added = await client.write.drives.addFile(workspace.driveId, draft);
-  await added.readable;
-  const created = await client.write.execute(added.documentId, "main", [
-    Plan.actions.initPlan({
-      issueId,
-      title,
-      body: `${title} body`,
-      revisionId: generateId(),
-      at: new Date().toISOString(),
-    }),
-  ]);
-  await created.readable;
-  return added.documentId;
-}
+) => createPlan(client, workspace, issueId, title, `${title} body`);
 
 beforeAll(async () => {
   tracker = await startTracker();

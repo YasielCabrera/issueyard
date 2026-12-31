@@ -180,8 +180,6 @@ type Draft = {
   actor: RecipientActor;
   candidates: Candidate[];
   details: Partial<Record<NotificationType, Detail>>;
-  /** The row's source operation id when it isn't the operation's. */
-  sourceId?: string;
   bot: boolean;
   human: string | null;
 };
@@ -278,6 +276,21 @@ export class NotifierEngine {
     }
   }
 
+  /** The project of an issue, or of a plan through its issue. */
+  private async projectOf(
+    documentType: string,
+    state: { projectId?: string; issueId?: string } | undefined,
+  ): Promise<ProjectAccess | undefined> {
+    let projectId = state?.projectId;
+    if (documentType === DOCUMENT_TYPES.plan && state?.issueId)
+      projectId = (
+        (await this.docs.read(state.issueId))?.state.global as
+          | { projectId?: string }
+          | undefined
+      )?.projectId;
+    return projectId ? this.access.project(projectId) : undefined;
+  }
+
   /**
    * The workspace an operation belongs to, when it can be told; null
    * otherwise. The document's own state comes first; when a store outage
@@ -298,16 +311,7 @@ export class NotifierEngine {
         return state.workspaceId;
       if (documentType === ROSTER_TYPE)
         return (await this.access.rosterWorkspace(documentId)) ?? null;
-      let projectId = state?.projectId;
-      if (documentType === DOCUMENT_TYPES.plan && state?.issueId)
-        projectId = (
-          (await this.docs.read(state.issueId))?.state.global as
-            | { projectId?: string }
-            | undefined
-        )?.projectId;
-      const project = projectId
-        ? await this.access.project(projectId)
-        : undefined;
+      const project = await this.projectOf(documentType, state);
       if (project) return project.workspaceId;
     } catch {
       // Fall through to the snapshots.
@@ -455,8 +459,6 @@ export class NotifierEngine {
       this.announce(workspaceId, addresses);
   }
 
-  // ---- Context ----
-
   /** The operation's own `at`, else its stored time. */
   private timeOf(entry: OperationWithContext): Date {
     const at = (inputOf<{ at?: string }>(entry) ?? {}).at;
@@ -538,21 +540,14 @@ export class NotifierEngine {
     );
   }
 
-  // ---- Writing ----
-
   /** Inserts the rows of `draft` and returns the addresses that got one. */
   private async insert(
     trx: Kysely<DB>,
     draft: Draft,
     eligible: (address: string) => boolean,
-    system = false,
   ): Promise<string[]> {
     if (!draft.fresh) return [];
-    const picked = selectRecipients(
-      draft.candidates,
-      system ? { kind: "BOT", address: null } : draft.actor,
-      eligible,
-    );
+    const picked = selectRecipients(draft.candidates, draft.actor, eligible);
     const now = this.clock.now();
     const rows = picked.flatMap(({ address, type }) => {
       const detail = draft.details[type];
@@ -569,7 +564,7 @@ export class NotifierEngine {
           comment_id: detail.comment_id ?? null,
           type,
           ...draft.row,
-          source_operation_id: draft.sourceId ?? draft.operationId,
+          source_operation_id: draft.operationId,
           payload: detail.payload as never,
           read_at: null,
           snoozed_until: null,
@@ -615,6 +610,46 @@ export class NotifierEngine {
     return inserted.map((row) => row.address);
   }
 
+  /**
+   * Tells the new mentions of the text an operation `wrote`: a comment's id,
+   * or null for the body. A `muted` one still records them, so a later edit
+   * can't tell them as new. What a document not `seen` yet already mentions
+   * isn't news either.
+   */
+  private async mentions(
+    trx: Kysely<DB>,
+    draft: Draft,
+    ids: { issue_id: string; plan_id?: string },
+    body: string,
+    comments: { id: string; body: string; deletedAt?: string | null }[],
+    op: { wrote: string | null | undefined; seen: boolean; muted: boolean },
+  ) {
+    const [bodyPlace, commentPlace] = ids.plan_id
+      ? ["plan", "plan_comment"]
+      : ["description", "comment"];
+    const texts = [{ id: null, body, deletedAt: null }, ...comments];
+    for (const { id, body: text, deletedAt } of texts) {
+      const written = id === op.wrote;
+      if (!written && (op.seen || deletedAt)) continue;
+      const place = id === null ? bodyPlace : commentPlace;
+      const mentioned = await this.newMentions(
+        trx,
+        ids.plan_id ?? ids.issue_id,
+        id === null ? place : `${place}:${id}`,
+        text,
+        draft.workspace,
+      );
+      if (!written || op.muted || mentioned.length === 0) continue;
+      for (const address of mentioned)
+        draft.candidates.push({ address, type: "mentioned" });
+      draft.details.mentioned = {
+        ...ids,
+        comment_id: id,
+        payload: { in: place },
+      };
+    }
+  }
+
   private watchers(
     state: IssueState,
     workspace: WorkspaceAccess,
@@ -638,7 +673,6 @@ export class NotifierEngine {
     readers: Set<string>,
     snapshot?: (trx: Kysely<DB>) => Promise<void>,
     prepare?: (trx: Kysely<DB>) => Promise<void>,
-    system = false,
   ) {
     const touched = await this.db.transaction().execute(async (trx) => {
       await prepare?.(trx);
@@ -647,15 +681,12 @@ export class NotifierEngine {
         draft,
         (address) =>
           readers.has(address) && !isAgentIdentity(draft.workspace, address),
-        system,
       );
       await snapshot?.(trx);
       return inserted;
     });
     this.announce(draft.workspace.id, touched);
   }
-
-  // ---- Workspace and project documents ----
 
   private async workspace(entry: OperationWithContext) {
     const state = workspaceStateOf(entry);
@@ -698,53 +729,47 @@ export class NotifierEngine {
     const readers = await this.access.readers(workspace, project);
     const admins = await this.access.admins(workspace);
     const repository = state.repositories?.find((r) => r.id === repositoryId);
-    await this.tell(
-      draft,
-      readers,
-      undefined,
-      async (trx) => {
-        const row = await trx
-          .selectFrom("notifier_repository")
-          .selectAll()
-          .where("repository_id", "=", repositoryId)
-          .executeTakeFirst();
-        const now = this.clock.now();
-        const notifiedAt = row?.notified_at ? new Date(row.notified_at) : null;
-        const due =
-          !notifiedAt || now.getTime() - notifiedAt.getTime() >= SYNC_ERROR_MS;
-        const tell = !row?.last_error && !!lastError && due;
-        const kept = tell ? now : notifiedAt;
-        await trx
-          .insertInto("notifier_repository")
-          .values({
-            repository_id: repositoryId,
+    await this.tell(draft, readers, undefined, async (trx) => {
+      const row = await trx
+        .selectFrom("notifier_repository")
+        .selectAll()
+        .where("repository_id", "=", repositoryId)
+        .executeTakeFirst();
+      const now = this.clock.now();
+      const notifiedAt = row?.notified_at ? new Date(row.notified_at) : null;
+      const due =
+        !notifiedAt || now.getTime() - notifiedAt.getTime() >= SYNC_ERROR_MS;
+      const tell = !row?.last_error && !!lastError && due;
+      const kept = tell ? now : notifiedAt;
+      await trx
+        .insertInto("notifier_repository")
+        .values({
+          repository_id: repositoryId,
+          last_error: lastError || null,
+          notified_at: kept,
+        })
+        .onConflict((oc) =>
+          oc.column("repository_id").doUpdateSet({
             last_error: lastError || null,
             notified_at: kept,
-          })
-          .onConflict((oc) =>
-            oc.column("repository_id").doUpdateSet({
-              last_error: lastError || null,
-              notified_at: kept,
-            }),
-          )
-          .execute();
-        if (!tell) return;
-        draft.candidates = admins.map((address) => ({
-          address,
-          type: "sync_error" as const,
-        }));
-        draft.details.sync_error = {
-          payload: {
-            repositoryId,
-            repository: repository
-              ? `${repository.owner}/${repository.name}`
-              : repositoryId,
-            error: lastError,
-          },
-        };
-      },
-      true,
-    );
+          }),
+        )
+        .execute();
+      if (!tell) return;
+      draft.candidates = admins.map((address) => ({
+        address,
+        type: "sync_error" as const,
+      }));
+      draft.details.sync_error = {
+        payload: {
+          repositoryId,
+          repository: repository
+            ? `${repository.owner}/${repository.name}`
+            : repositoryId,
+          error: lastError,
+        },
+      };
+    });
   }
 
   /** A bot-only operation the bot didn't sign: only owners and admins hear of it (11 `forged_operation`). */
@@ -776,7 +801,7 @@ export class NotifierEngine {
         operationType: actionType(entry),
       },
     };
-    await this.tell(draft, readers, undefined, undefined, true);
+    await this.tell(draft, readers);
   }
 
   /** `edit_not_applied`: a stored edit that lost the merge, told to its author or the human behind its agent. */
@@ -793,10 +818,8 @@ export class NotifierEngine {
       ...ids,
       payload: { target, error: "StaleRevision" },
     };
-    await this.tell(draft, readers, undefined, undefined, true);
+    await this.tell(draft, readers);
   }
-
-  // ---- Issues ----
 
   private async issue(entry: OperationWithContext, replay: boolean) {
     const state = globalStateOf<IssueState>(entry);
@@ -852,17 +875,12 @@ export class NotifierEngine {
     const watchers = () => this.watchers(state, workspace, readers);
     const comment = state.comments.find((c) => c.id === input.id);
     // Issues the bot creates (GitHub import) notify nobody; other bot writes only the listed ones.
-    const silent =
-      (draft.bot && !BOT_NOTIFIES.has(type)) ||
-      (draft.bot && type === "INIT_ISSUE");
+    const silent = draft.bot && !BOT_NOTIFIES.has(type);
     const github =
       type === "IMPORT_REMOTE_COMMENT" || type === "APPLY_REMOTE_COMMENT_EDIT";
 
     if (!silent) {
-      if (
-        ["INIT_ISSUE", "ADD_ASSIGNEE", "APPLY_REMOTE"].includes(type) &&
-        added.length > 0
-      ) {
+      if (added.length > 0) {
         for (const address of added)
           draft.candidates.push({ address, type: "assigned" });
         draft.details.assigned = { issue_id: issueId, payload: {} };
@@ -990,55 +1008,29 @@ export class NotifierEngine {
             typeof input.emoji === "string" ? input.emoji : "",
             workspace,
           );
-        // Silent operations still record what they mention, so a later edit can't tell it as new.
-        const own = new Set<string>();
-        const mention = async (
-          textKey: string,
-          text: string,
-          place: string,
-        ) => {
-          own.add(textKey);
-          const mentioned = await this.newMentions(
-            trx,
-            issueId,
-            textKey,
-            text,
-            workspace,
-          );
-          if (silent || (!before && ISSUE_TEXT_EDITS.has(type))) return;
-          for (const address of mentioned)
-            draft.candidates.push({ address, type: "mentioned" });
-          if (mentioned.length > 0)
-            draft.details.mentioned = {
-              issue_id: issueId,
-              comment_id: place === "description" ? null : comment?.id,
-              payload: { in: place },
-            };
-        };
-        if (
-          comment &&
-          [
-            "ADD_COMMENT",
-            "EDIT_COMMENT",
-            "IMPORT_REMOTE_COMMENT",
-            "APPLY_REMOTE_COMMENT_EDIT",
-          ].includes(type)
-        )
-          await mention(`comment:${comment.id}`, comment.body, "comment");
-        if (["INIT_ISSUE", "SET_DESCRIPTION", "APPLY_REMOTE"].includes(type))
-          await mention("description", state.description, "description");
-        // An issue the notifier hasn't seen yet: what it already mentions isn't news.
-        if (!before) {
-          const texts = [
-            ["description", state.description],
-            ...state.comments
-              .filter((c) => !c.deletedAt)
-              .map((c) => [`comment:${c.id}`, c.body] as const),
-          ] as const;
-          for (const [textKey, text] of texts)
-            if (!own.has(textKey))
-              await this.newMentions(trx, issueId, textKey, text, workspace);
-        }
+        const wroteComment = [
+          "ADD_COMMENT",
+          "EDIT_COMMENT",
+          "IMPORT_REMOTE_COMMENT",
+          "APPLY_REMOTE_COMMENT_EDIT",
+        ].includes(type);
+        const wroteBody = [
+          "INIT_ISSUE",
+          "SET_DESCRIPTION",
+          "APPLY_REMOTE",
+        ].includes(type);
+        await this.mentions(
+          trx,
+          draft,
+          { issue_id: issueId },
+          state.description,
+          state.comments,
+          {
+            wrote: wroteBody ? null : wroteComment ? comment?.id : undefined,
+            seen: !!before,
+            muted: silent || (!before && ISSUE_TEXT_EDITS.has(type)),
+          },
+        );
       },
     );
   }
@@ -1074,8 +1066,6 @@ export class NotifierEngine {
       payload: { emoji },
     };
   }
-
-  // ---- Plans ----
 
   private async plan(entry: OperationWithContext, replay: boolean) {
     const state = globalStateOf<PlanState>(entry);
@@ -1167,71 +1157,28 @@ export class NotifierEngine {
                 plan_id: planId,
                 issue_id: state.issueId,
                 review_status: state.reviewStatus,
-                author_address: author,
                 head_index: entry.operation.index,
               })
               .onConflict((oc) =>
                 oc.column("plan_id").doUpdateSet({
                   issue_id: state.issueId,
                   review_status: state.reviewStatus,
-                  author_address: author,
                   head_index: entry.operation.index,
                 }),
               )
               .execute();
           },
       async (trx) => {
-        const own = new Set<string>();
-        const mention = async (
-          textKey: string,
-          text: string,
-          place: string,
-          commentId?: string,
-        ) => {
-          own.add(textKey);
-          const mentioned = await this.newMentions(
-            trx,
-            planId,
-            textKey,
-            text,
-            workspace,
-          );
-          if (draft.bot || (!before && type === "UPDATE_PLAN")) return;
-          for (const address of mentioned)
-            draft.candidates.push({ address, type: "mentioned" });
-          if (mentioned.length > 0)
-            draft.details.mentioned = {
-              ...ids,
-              comment_id: commentId ?? null,
-              payload: { in: place },
-            };
-        };
-        if (type === "INIT_PLAN" || type === "UPDATE_PLAN")
-          await mention("plan", state.body, "plan");
-        if (type === "ADD_PLAN_COMMENT" && comment)
-          await mention(
-            `plan_comment:${comment.id}`,
-            comment.body,
-            "plan_comment",
-            comment.id,
-          );
-        // A plan the notifier hasn't seen yet: what it already mentions isn't news.
-        if (!before) {
-          const texts = [
-            ["plan", state.body],
-            ...state.comments
-              .filter((c) => !c.deletedAt)
-              .map((c) => [`plan_comment:${c.id}`, c.body] as const),
-          ] as const;
-          for (const [textKey, text] of texts)
-            if (!own.has(textKey))
-              await this.newMentions(trx, planId, textKey, text, workspace);
-        }
+        const wroteBody = type === "INIT_PLAN" || type === "UPDATE_PLAN";
+        const wroteComment = type === "ADD_PLAN_COMMENT";
+        await this.mentions(trx, draft, ids, state.body, state.comments, {
+          wrote: wroteBody ? null : wroteComment ? comment?.id : undefined,
+          seen: !!before,
+          muted: draft.bot || (!before && type === "UPDATE_PLAN"),
+        });
       },
     );
   }
-
-  // ---- The sync watch (R5) ----
 
   /**
    * One pass of 11 "How the notifier works", the sync watch: a document in
@@ -1276,16 +1223,7 @@ export class NotifierEngine {
     const state = document?.state.global as
       | { projectId?: string; issueId?: string }
       | undefined;
-    let projectId = state?.projectId;
-    if (type === DOCUMENT_TYPES.plan && state?.issueId)
-      projectId = (
-        (await this.docs.read(state.issueId))?.state.global as
-          | { projectId?: string }
-          | undefined
-      )?.projectId;
-    const project = projectId
-      ? await this.access.project(projectId)
-      : undefined;
+    const project = await this.projectOf(type, state);
     const workspace = await this.owned(project?.workspaceId);
     if (!project || !workspace) return;
     const readers = await this.access.readers(workspace, project);
@@ -1298,8 +1236,7 @@ export class NotifierEngine {
       workspace,
       project,
       driveId: (await this.access.driveOf(documentId)) ?? workspace.driveId,
-      operationId: "",
-      sourceId: `sync_stuck:${documentId}:${now.toISOString().slice(0, 10)}`,
+      operationId: `sync_stuck:${documentId}:${now.toISOString().slice(0, 10)}`,
       fresh: true,
       row: SYSTEM,
       actor: { kind: "BOT", address: null },
@@ -1320,7 +1257,7 @@ export class NotifierEngine {
         },
       },
     };
-    await this.tell(draft, readers, undefined, undefined, true);
+    await this.tell(draft, readers);
   }
 }
 

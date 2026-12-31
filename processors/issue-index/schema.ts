@@ -244,13 +244,6 @@ export interface IssueSearchTextTable {
   title: string;
 }
 
-export interface IssueWatchersTable {
-  address: string;
-  drive_id: string;
-  subscribed: boolean;
-  issue_id: string;
-}
-
 export interface AgentsTable {
   access: string;
   agent_id: string;
@@ -340,7 +333,6 @@ export interface DB {
   issue_links: IssueLinksTable;
   issue_relations: IssueRelationsTable;
   issue_search_text: IssueSearchTextTable;
-  issue_watchers: IssueWatchersTable;
   issues: IssuesTable;
   workspaces: WorkspacesTable;
 }

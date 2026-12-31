@@ -18,11 +18,13 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "../../components/ui/dropdown-menu.js";
-import { PriorityIcon, StatusIcon } from "./marks.js";
+import { PriorityIcon } from "../../components/priority-icon.js";
+import { StatusIcon } from "../../components/status-icon.js";
 import type { IssueRow } from "../../lib/index-api.js";
+import { PRIORITIES } from "../../lib/statuses.js";
 import { t } from "../../strings/index.js";
 import type { BulkChange } from "./model/edits.js";
-import { PRIORITIES, statusesInScope } from "./model/groups.js";
+import { labelChoices, statusesInScope } from "./model/groups.js";
 import { canWrite, memberName, projectById } from "./model/workspace.js";
 import { copyText, copyToClipboard, type CopyKind } from "./actions/copy.js";
 import { isGitHubLinked } from "./actions/move-plan.js";
@@ -86,18 +88,14 @@ export function IssueMenuItems(props: {
       copyText(kind, kind === "id" ? rows : [props.row], data, drive),
     );
   const project = projectById(data, props.row.projectId);
-  const labels = workspaceScope
-    ? [
-        ...new Map(
-          data.projects
-            .flatMap((p) => p.labels)
-            .map((l) => [l.name.toLowerCase(), l]),
-        ).values(),
-      ].map((l) => ({
-        value: `name:${l.name.toLowerCase()}`,
-        label: l,
-      }))
-    : (project?.labels ?? []).map((l) => ({ value: l.id, label: l }));
+  // An agent can nest an issue of another project here, so its own project
+  // decides the labels.
+  const labels = labelChoices(
+    data,
+    workspaceScope
+      ? view.scope
+      : { kind: "project", projectId: props.row.projectId },
+  );
   const today = viewerClock().today;
   const sameProject = rows.every((r) => r.projectId === props.row.projectId);
 
@@ -184,7 +182,7 @@ export function IssueMenuItems(props: {
             <Sub>
               <SubTrigger>{t("views.menu.labels")}</SubTrigger>
               <SubContent>
-                {labels.map(({ value, label }) => {
+                {labels.map(({ value, name, color }) => {
                   const all = rows.every((r) =>
                     projectById(data, r.projectId)?.labels.some(
                       (l) =>
@@ -207,9 +205,9 @@ export function IssueMenuItems(props: {
                       <span
                         aria-hidden
                         className="size-1.5 rounded-full"
-                        style={{ background: label.color }}
+                        style={{ background: color }}
                       />
-                      {label.name}
+                      {name}
                     </Item>
                   );
                 })}

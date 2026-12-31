@@ -117,11 +117,6 @@ function atMilestone(document: DocumentNode, milestone: number): DocumentNode {
   };
 }
 
-/** The spec's SDL for the root fields at or below the contract milestone. */
-function specSdl(): DocumentNode {
-  return atMilestone(fullSpec(), CONTRACT_MILESTONE);
-}
-
 /** Each definition printed without descriptions, fields and arguments sorted. */
 function normalized(document: DocumentNode): Map<string, string> {
   const byName = <T extends { name: { value: string } }>(
@@ -156,7 +151,7 @@ describe("the issueyard subgraph schema", () => {
   // AC 18-1
   it("equals the SDL of 18 for the fields through M9", () => {
     const produced = producedSdl();
-    const want = normalized(specSdl());
+    const want = normalized(atMilestone(fullSpec(), CONTRACT_MILESTONE));
     const have = normalized(produced);
     const differences = [...new Set([...want.keys(), ...have.keys()])]
       .sort()

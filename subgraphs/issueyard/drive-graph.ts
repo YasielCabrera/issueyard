@@ -1,5 +1,6 @@
 import type { RequestClients } from "@powerhousedao/reactor-api";
 import type { PHDocument } from "document-model";
+import { everyPage } from "../../processors/shared/index.js";
 import type { AdminContext } from "./admin.js";
 import { fail, notFound } from "./errors.js";
 
@@ -14,48 +15,37 @@ export async function linkedIds(
   id: string,
   direction: "incoming" | "outgoing",
 ) {
-  const ids = new Set<string>();
-  const seen = new Set<string>();
-  let cursor = "";
-  for (;;) {
-    const page =
+  const edges = await everyPage<{
+    relationshipType: string;
+    sourceId: string;
+    targetId: string;
+  }>(
+    (cursor) =>
       direction === "incoming"
-        ? await read.getIncomingRelationshipEdges(id, undefined, undefined, {
+        ? read.getIncomingRelationshipEdges(id, undefined, undefined, {
             cursor,
             limit: 500,
           })
-        : await read.getOutgoingRelationshipEdges(id, undefined, undefined, {
+        : read.getOutgoingRelationshipEdges(id, undefined, undefined, {
             cursor,
             limit: 500,
-          });
-    for (const edge of page.results) {
-      if (isChild(edge.relationshipType))
-        ids.add(direction === "incoming" ? edge.sourceId : edge.targetId);
-    }
-    if (!page.nextCursor) return [...ids];
-    if (seen.has(page.nextCursor))
-      fail("INVALID_INPUT", "The drive listing did not finish.");
-    seen.add(page.nextCursor);
-    cursor = page.nextCursor;
-  }
+          }),
+    () => fail("INVALID_INPUT", "The drive listing did not finish."),
+  );
+  const ids = edges
+    .filter((edge) => isChild(edge.relationshipType))
+    .map((edge) => (direction === "incoming" ? edge.sourceId : edge.targetId));
+  return [...new Set(ids)];
 }
 
 export async function documentsOf(
   read: Reader,
   search: Parameters<Reader["find"]>[0],
 ) {
-  const documents: PHDocument[] = [];
-  const seen = new Set<string>();
-  let cursor = "";
-  for (;;) {
-    const page = await read.find(search, undefined, { cursor, limit: 500 });
-    documents.push(...page.results);
-    if (!page.nextCursor) return documents;
-    if (seen.has(page.nextCursor))
-      fail("INVALID_INPUT", "The document listing did not finish.");
-    seen.add(page.nextCursor);
-    cursor = page.nextCursor;
-  }
+  return everyPage<PHDocument>(
+    (cursor) => read.find(search, undefined, { cursor, limit: 500 }),
+    () => fail("INVALID_INPUT", "The document listing did not finish."),
+  );
 }
 
 /** The workspaces linked to a drive. Undefined when the listing was incomplete. */

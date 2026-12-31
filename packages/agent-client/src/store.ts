@@ -243,9 +243,5 @@ export function saveToolCache(
 }
 
 export function loadToolCache(options: StoreOptions, slug: string): unknown {
-  try {
-    return JSON.parse(readFileSync(cacheFile(options, slug), "utf8"));
-  } catch {
-    return undefined;
-  }
+  return readJson(cacheFile(options, slug));
 }

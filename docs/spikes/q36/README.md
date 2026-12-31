@@ -14,7 +14,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 node --import ./tests/harness/register-native-ts.mjs spikes/q36/run.ts
 ```
 
-It takes about five minutes, prints a JSON report, writes it to [`last-run.json`](last-run.json) and exits non-zero when a check fails.
+It takes about five minutes, prints a JSON report, writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q36/last-run.json) and exits non-zero when a check fails.
 
 ## Setup
 

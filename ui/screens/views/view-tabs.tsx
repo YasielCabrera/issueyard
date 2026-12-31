@@ -151,8 +151,7 @@ export function ViewTabs(props: {
   dirty: boolean;
   favorites: ReadonlySet<string>;
   viewer: string | undefined;
-  canCreate: boolean;
-  canWriteShared: boolean;
+  canWrite: boolean;
   actions: TabActions;
 }) {
   const { actions } = props;
@@ -206,7 +205,7 @@ export function ViewTabs(props: {
       ))}
       {props.views.map((view) => {
         const owner = view.ownerAddress === props.viewer;
-        const writable = view.private ? owner : props.canWriteShared;
+        const writable = view.private ? owner : props.canWrite;
         return (
           <Tab
             key={view.id}
@@ -249,7 +248,7 @@ export function ViewTabs(props: {
                       </div>
                     </DropdownMenuItem>
                   )}
-                  {props.canCreate && (
+                  {props.canWrite && (
                     <DropdownMenuItem
                       onSelect={() => actions.onDuplicate(view)}
                     >
@@ -315,7 +314,7 @@ export function ViewTabs(props: {
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-      {props.canCreate && (
+      {props.canWrite && (
         <Button
           variant="ghost"
           size="icon-sm"
@@ -331,7 +330,6 @@ export function ViewTabs(props: {
 
 /** Create, duplicate or rename a view: name, icon and "Share with the workspace" (off by default). */
 export function SaveViewDialog(props: {
-  open: boolean;
   mode: "create" | "rename";
   initial?: { name: string; icon: string | null };
   onOpenChange: (open: boolean) => void;
@@ -349,7 +347,7 @@ export function SaveViewDialog(props: {
   const [busy, setBusy] = useState(false);
   const valid = name.trim().length >= 1 && name.trim().length <= 60;
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+    <Dialog open onOpenChange={props.onOpenChange}>
       <DialogContent className="max-w-[440px]">
         <DialogHeader>
           <DialogTitle>
@@ -439,40 +437,6 @@ export function SaveViewDialog(props: {
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export function ConfirmDialog(props: {
-  open: boolean;
-  title: string;
-  body: string;
-  confirm: string;
-  onOpenChange: (open: boolean) => void;
-  onConfirm: () => void;
-}) {
-  return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-w-[440px]">
-        <DialogHeader>
-          <DialogTitle>{props.title}</DialogTitle>
-          <DialogDescription>{props.body}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button variant="ghost" onClick={() => props.onOpenChange(false)}>
-            {t("views.save.cancel")}
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              props.onConfirm();
-              props.onOpenChange(false);
-            }}
-          >
-            {props.confirm}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

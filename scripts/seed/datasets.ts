@@ -57,9 +57,11 @@ export type DocumentsInDriveResult = {
   idsDigest: string;
 };
 
+const CONCURRENCY = 8;
+
 /**
- * M0 dataset for Q24: `count` documents in one drive. Streams: at most
- * `concurrency` creates are in flight, and only the digest grows with `count`.
+ * M0 dataset for Q24: `count` documents in one drive. At most
+ * `CONCURRENCY` creates are in flight; only `ids` grows with `count`.
  */
 export async function seedDocumentsInDrive(
   client: IReactorClient,
@@ -69,29 +71,22 @@ export async function seedDocumentsInDrive(
     count: number;
     /** The first index, to seed a drive in several steps. */
     start?: number;
-    documentType?: string;
-    concurrency?: number;
     onProgress?: (created: number) => void;
   },
 ): Promise<DocumentsInDriveResult> {
   const digest = createHash("sha256");
   const firstIds: string[] = [];
-  const concurrency = options.concurrency ?? 8;
-  const ids: string[] = new Array<string>(concurrency);
   const all: string[] = [];
   const last = (options.start ?? 0) + options.count;
-  for (let start = options.start ?? 0; start < last; start += concurrency) {
-    const end = Math.min(start + concurrency, last);
+  for (let start = options.start ?? 0; start < last; start += CONCURRENCY) {
+    const end = Math.min(start + CONCURRENCY, last);
     const created = await Promise.all(
       Array.from({ length: end - start }, async (_, offset) => {
         const index = start + offset;
         const document = seedHeader(
-          await client.read.newDocument(
-            options.documentType ?? SPIKE_DOCUMENT_TYPE,
-            {
-              name: `seed ${options.seed} #${index}`,
-            },
-          ),
+          await client.read.newDocument(SPIKE_DOCUMENT_TYPE, {
+            name: `seed ${options.seed} #${index}`,
+          }),
           options.seed,
           index,
         );
@@ -103,12 +98,11 @@ export async function seedDocumentsInDrive(
         return handle.documentId;
       }),
     );
-    created.forEach((id, offset) => {
-      ids[offset] = id;
+    for (const id of created) {
       all.push(id);
       digest.update(`${id}\n`);
       if (firstIds.length < 5) firstIds.push(id);
-    });
+    }
     options.onProgress?.(end);
   }
   return {
@@ -123,8 +117,8 @@ export async function seedDocumentsInDrive(
 export function* registryBatches(
   seed: number,
   count: number,
-  batchSize = 250,
 ): Generator<Action[]> {
+  const batchSize = 250;
   const rng = createRng(seed);
   for (let start = 0; start < count; start += batchSize) {
     const batch: Action[] = [];

@@ -33,7 +33,12 @@ import { Switch } from "../../components/ui/switch.js";
 import { at, newId } from "../../lib/dispatch.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import type { Priority } from "../../lib/index-api.js";
-import { defaultStatus, orderedStatuses } from "../../lib/statuses.js";
+import {
+  PRIORITIES,
+  defaultStatus,
+  orderedStatuses,
+} from "../../lib/statuses.js";
+import { readJson, writeStored } from "../../lib/storage.js";
 import { cn } from "../../lib/utils.js";
 import type {
   ProjectDocument,
@@ -56,7 +61,7 @@ import {
   type Prepared,
 } from "./attachments.js";
 import { Picker, issueItems } from "./picker.js";
-import { PRIORITIES, PRIORITY_LABEL } from "./properties.js";
+import { keyOf } from "./scope.js";
 import { keyAtTop, smallestKey } from "./sort-keys.js";
 import type { IssueWriter } from "./writer.js";
 
@@ -96,22 +101,10 @@ type Draft = {
   files: string[];
 };
 
-const readDraft = (storageKey: string): Partial<Draft> | undefined => {
-  try {
-    const text = localStorage.getItem(storageKey);
-    return text ? (JSON.parse(text) as Partial<Draft>) : undefined;
-  } catch {
-    return undefined;
-  }
-};
-const writeDraft = (storageKey: string, draft: Draft | null) => {
-  try {
-    if (draft) localStorage.setItem(storageKey, JSON.stringify(draft));
-    else localStorage.removeItem(storageKey);
-  } catch {
-    // Without storage the draft lasts as long as the dialog.
-  }
-};
+const readDraft = (storageKey: string) =>
+  readJson(storageKey) as Partial<Draft> | undefined;
+const writeDraft = (storageKey: string, draft: Draft | null) =>
+  writeStored(storageKey, draft ? JSON.stringify(draft) : undefined);
 
 export type CreatedIssue = { id: string; projectId: string };
 
@@ -131,7 +124,6 @@ export function NewIssueDialog(props: {
   projects: ProjectDocument[];
   issues: IssueDocument[];
   driveId: string;
-  folders: Map<string, { root?: string; issues?: string }>;
   me: string | undefined;
   role: Role | null;
   writer: IssueWriter | undefined;
@@ -352,7 +344,6 @@ export function NewIssueDialog(props: {
           props.workspace.state.global,
           project,
         ),
-        folderId: props.folders.get(project.header.id)?.issues,
         name: title,
         workspace: props.workspace.state.global,
         actions,
@@ -398,6 +389,9 @@ export function NewIssueDialog(props: {
   const projectKey = p?.key ?? "";
   const keyOfLocal = (x: IssueDocument) =>
     issueKey(projectKey, x.state.global.number, x.header.id);
+  const related = props.issues.find(
+    (x) => x.header.id === props.prefill.relatedTo,
+  );
   const origin = props.prefill.parentId
     ? t("issue.new.subIssueOf", {
         key: keyOfLocal(
@@ -406,21 +400,7 @@ export function NewIssueDialog(props: {
       })
     : props.prefill.relatedTo
       ? t("issue.new.relatedTo", {
-          key: (() => {
-            const related = props.issues.find(
-              (x) => x.header.id === props.prefill.relatedTo,
-            );
-            const rp = props.projects.find(
-              (pp) => pp.header.id === related?.state.global.projectId,
-            );
-            return related
-              ? issueKey(
-                  rp?.state.global.key,
-                  related.state.global.number,
-                  related.header.id,
-                )
-              : "";
-          })(),
+          key: related ? keyOf(props, related) : "",
         })
       : undefined;
   const status = p?.statuses.find((s) => s.id === draft.statusId);
@@ -580,7 +560,7 @@ export function NewIssueDialog(props: {
             label={t("issue.property.priority")}
             items={PRIORITIES.map((value) => ({
               value,
-              label: t(PRIORITY_LABEL[value]),
+              label: t(`priority.${value}`),
               icon: <PriorityIcon priority={value} />,
             }))}
             selected={[draft.priority]}
@@ -591,7 +571,7 @@ export function NewIssueDialog(props: {
                 muted={draft.priority === "NONE"}
               >
                 <PriorityIcon priority={draft.priority} />
-                {t(PRIORITY_LABEL[draft.priority])}
+                {t(`priority.${draft.priority}`)}
               </Pill>
             }
           />

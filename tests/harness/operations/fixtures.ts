@@ -1,8 +1,7 @@
 /**
  * Operations shaped as `onOperations` receives them, for processor tests
- * that run before the Models lane's reducers exist. Each carries the
- * resulting state the test gives it, as a delivery with `replayState:
- * "exact"` would.
+ * that control each state directly. Each carries the resulting state the
+ * test gives it, as a delivery with `replayState: "exact"` would.
  */
 import type { OperationWithContext } from "document-model";
 
@@ -20,7 +19,6 @@ export type FixtureOptions = {
   input?: unknown;
   scope?: string;
   index?: number;
-  id?: string;
   at?: Date | string;
   /** The `global` state after the operation. */
   state?: unknown;
@@ -28,7 +26,6 @@ export type FixtureOptions = {
   scopes?: Record<string, unknown>;
   signer?: { address: string | null; appKey: string };
   error?: string;
-  deniedReason?: string;
 };
 
 export function fixture(options: FixtureOptions): OperationWithContext {
@@ -46,13 +43,13 @@ export function fixture(options: FixtureOptions): OperationWithContext {
       : JSON.stringify({ global: options.state, ...options.scopes });
   return {
     operation: {
-      id: options.id ?? `op-${sequence}`,
+      id: `op-${sequence}`,
       index: options.index ?? sequence,
       skip: 0,
       hash: "",
       timestampUtcMs: at,
       error: options.error ?? null,
-      deniedReason: options.deniedReason ?? null,
+      deniedReason: null,
       action: {
         id: `action-${sequence}`,
         type: options.type,

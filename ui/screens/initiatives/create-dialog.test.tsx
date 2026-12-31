@@ -1,19 +1,11 @@
 // @vitest-environment happy-dom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPS, IY, workspace } from "../../../tests/views/fixture.js";
 import { t } from "../../strings/index.js";
 import { CreateInitiativeDialog } from "./create-dialog.js";
 import type { NewInitiative } from "./documents.js";
-
-afterEach(cleanup);
 
 function open(
   onCreate: (input: NewInitiative) => Promise<void> = () => Promise.resolve(),

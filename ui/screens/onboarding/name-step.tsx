@@ -22,7 +22,7 @@ import { t } from "../../strings/index.js";
  * account from before names that opens `workspace` next, or an invitee
  * about to join `workspace`.
  */
-export type NameStepContext =
+type NameStepContext =
   | { kind: "new" }
   | { kind: "existing"; workspace: string }
   | { kind: "invite"; workspace: string };
@@ -213,7 +213,7 @@ function SetupSteps(props: { last: "workspace" | "join" }) {
 }
 
 /** The name step's live preview (04 "First run"). */
-export function NamePreview(props: {
+function NamePreview(props: {
   name: string;
   address: string;
   renownName?: string | null;

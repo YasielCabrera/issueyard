@@ -68,7 +68,8 @@ export function claimInstall(
   }
 }
 
-export type ClaimCaller = { address: string } | undefined;
+/** A bootstrap route's verified `ctx.user`. */
+export type Caller = { address: string } | undefined;
 
 export type ClaimDeps = {
   dir: string;
@@ -79,7 +80,7 @@ export type ClaimDeps = {
   warn: (line: string) => void;
 };
 
-function errorResponse(
+export function errorResponse(
   status: number,
   code: string,
   message: string,
@@ -87,6 +88,59 @@ function errorResponse(
 ) {
   return Response.json({ error: { code, message, ...extra } }, { status });
 }
+
+export function logLine(
+  component: string,
+  event: string,
+  fields: Record<string, unknown>,
+) {
+  return JSON.stringify({
+    ts: new Date().toISOString(),
+    level: "warn",
+    component,
+    event,
+    ...fields,
+  });
+}
+
+/**
+ * The install's owner when `caller` is the owner, calling from the Connect
+ * origin; else the refusal to answer with.
+ */
+export function requireOwner(
+  origin: string | null,
+  caller: Caller,
+  deps: Pick<ClaimDeps, "dir" | "allowedOrigin" | "warn">,
+  route: { component: string; event: string; notOwner: string },
+): string | Response {
+  if (!caller) return errorResponse(401, "UNAUTHENTICATED", "Sign in first.");
+  const actor = caller.address.toLowerCase();
+  const refused = (what: string, fields: Record<string, unknown>) =>
+    deps.warn(
+      logLine(route.component, `${route.event}_refused_${what}`, {
+        actor,
+        ...fields,
+      }),
+    );
+  if (origin !== null && origin !== deps.allowedOrigin) {
+    refused("origin", { origin });
+    return errorResponse(
+      403,
+      "ORIGIN_NOT_ALLOWED",
+      "This origin may not call the local Switchboard.",
+    );
+  }
+  const owner = installOwner(deps.dir);
+  if (!owner)
+    return errorResponse(409, "NOT_CLAIMED", "Claim this install first.");
+  if (owner !== actor) {
+    refused("caller", {});
+    return errorResponse(403, "NOT_OWNER", route.notOwner);
+  }
+  return owner;
+}
+
+const COMPONENT = "route:bootstrap-claim";
 
 /**
  * `POST /api/issueyard/bootstrap/claim` (spec 15, step 6). The route is
@@ -99,7 +153,7 @@ function errorResponse(
  */
 export function handleClaim(
   origin: string | null,
-  caller: ClaimCaller,
+  caller: Caller,
   deps: ClaimDeps,
 ): Response {
   if (!caller) {
@@ -111,7 +165,7 @@ export function handleClaim(
   }
   const actor = caller.address.toLowerCase();
   if (origin !== null && origin !== deps.allowedOrigin) {
-    deps.warn(logLine("claim_refused_origin", actor, { origin }));
+    deps.warn(logLine(COMPONENT, "claim_refused_origin", { actor, origin }));
     return errorResponse(
       403,
       "ORIGIN_NOT_ALLOWED",
@@ -120,7 +174,7 @@ export function handleClaim(
   }
   const outcome = claimInstall(deps.dir, actor, deps.now());
   if (outcome.kind === "other") {
-    deps.warn(logLine("claim_refused_claimed", actor, {}));
+    deps.warn(logLine(COMPONENT, "claim_refused_claimed", { actor }));
     // The owner's address lets the first-run page say whose install this
     // is, so the user can reset it (15, start order).
     return errorResponse(
@@ -135,19 +189,4 @@ export function handleClaim(
   if (!admins) return Response.json({ restart: true });
   if (!admins.includes(actor)) admins.push(actor);
   return Response.json({ restart: false });
-}
-
-function logLine(
-  event: string,
-  actor: string,
-  fields: Record<string, unknown>,
-) {
-  return JSON.stringify({
-    ts: new Date().toISOString(),
-    level: "warn",
-    component: "route:bootstrap-claim",
-    event,
-    actor,
-    ...fields,
-  });
 }

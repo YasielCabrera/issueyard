@@ -16,14 +16,14 @@ import { t, type MessageKey } from "../../strings/index.js";
 import type { MemberInfo, ProjectInfo } from "../views/model/workspace.js";
 import type { NewInitiative } from "./documents.js";
 
-const STATUSES = [
+export const STATUSES = [
   "PROPOSED",
   "PLANNED",
   "ACTIVE",
   "COMPLETED",
   "CANCELED",
 ] as const;
-const PRIORITIES = ["NONE", "URGENT", "HIGH", "MEDIUM", "LOW"] as const;
+export const PRIORITIES = ["NONE", "URGENT", "HIGH", "MEDIUM", "LOW"] as const;
 const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 100_000;
 
@@ -59,11 +59,7 @@ export function CreateInitiativeDialog(props: {
     draft.startDate !== null &&
     draft.targetDate !== null &&
     draft.targetDate < draft.startDate;
-  const valid =
-    title.length >= 1 &&
-    title.length <= TITLE_MAX &&
-    !/[\r\n]/.test(title) &&
-    !rangeBad;
+  const valid = title !== "" && !rangeBad;
   const submit = async () => {
     if (!valid || busy) return;
     setBusy(true);

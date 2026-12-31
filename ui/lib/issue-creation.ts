@@ -23,7 +23,6 @@ type Draft = Awaited<ReturnType<Client["read"]["newDocument"]>>;
 export type IssueCreation = {
   document: Draft;
   driveId: string;
-  folderId?: string;
   actions: Action[];
 };
 type Check = (receipt: unknown) => void;
@@ -76,7 +75,7 @@ export async function finishCreation(
   resume: boolean,
   writes?: DriveWrites,
 ) {
-  const { document, driveId, folderId, actions } = record;
+  const { document, driveId, actions } = record;
   const { id, documentType } = document.header;
   if (
     !id ||
@@ -146,13 +145,13 @@ export async function finishCreation(
         driveId,
         id,
         "drive/child",
-        { kind: "file", documentType, parentFolderId: folderId ?? null },
+        { kind: "file", documentType, parentFolderId: null },
       );
       check(await linked.readable);
     }
   } else {
     active(session);
-    const file = await client.write.drives.addFile(driveId, document, folderId);
+    const file = await client.write.drives.addFile(driveId, document);
     if (file.documentId !== id) conflict();
     check(await file.readable);
   }

@@ -11,15 +11,12 @@ export function StatusIcon(props: {
   category: StatusCategory;
   color: string;
   className?: string;
-  label?: string;
 }) {
   const { category } = props;
   return (
     <svg
       viewBox="0 0 14 14"
-      role={props.label ? "img" : undefined}
-      aria-label={props.label}
-      aria-hidden={props.label ? undefined : true}
+      aria-hidden
       data-category={category}
       className={cn("size-3.5 shrink-0", props.className)}
       style={{ color: props.color }}

@@ -6,13 +6,8 @@ import { Issue } from "../../../document-models/issue/index.js";
 import {
   githubTime,
   type GitHubIssueState,
-  type RepoState,
 } from "../../../tests/harness/github/index.js";
-import {
-  ALICE,
-  WORKSPACE_ID,
-  World,
-} from "../../../tests/harness/github/world.js";
+import { ALICE, World } from "../../../tests/harness/github/world.js";
 
 let world: World;
 
@@ -20,35 +15,19 @@ afterEach(async () => {
   await world?.close();
 });
 
-async function imported(
-  count = 1,
-): Promise<{ repo: RepoState; issue: string; issues: string[] }> {
+async function imported(count = 1) {
   world = await World.start();
-  await world.workspace();
-  await world.project();
-  await world.connectGhCli();
-  const repo = world.github.addRepo({ owner: "acme", name: "api" });
-  for (let i = 0; i < count; i++)
-    world.github.addGitHubIssue(repo, {
-      title: `Issue ${i + 1}`,
-      body: `Body ${i + 1}`,
-    });
-  await world.bind(repo);
-  await world.settle();
+  const { repo } = await world.imported({ count });
   const issues = repo.issues.map(
     (githubIssue) => world.issueOfGitHubIssue(githubIssue.number)!.id,
   );
   return { repo, issue: issues[0], issues };
 }
 
-async function poll(): Promise<void> {
-  world.service.scheduler.noteActivity(WORKSPACE_ID);
-  await world.advance(60_000);
-}
+const poll = () => world.poll();
 
 const at = () => world.clock.iso();
-const writes = () =>
-  world.github.requests().filter((request) => request.method !== "GET");
+const writes = () => world.writes();
 const merge = (pr: GitHubIssueState) => {
   world.clock.advance(1_000);
   pr.updated_at = githubTime(world.clock.nowMs());
@@ -101,12 +80,7 @@ describe("an agent's key without the route", () => {
       heldReason: "AGENT",
     });
 
-    const sent = await world.route(
-      "POST",
-      "github/issues/:issueId/retry",
-      ALICE,
-      { params: { issueId: issue }, body: {} },
-    );
+    const sent = await sendToGitHub(issue);
     expect(sent.status).toBe(200);
     await poll();
     expect(repo.issues[0].title).toBe("Renamed by the agent");
@@ -133,9 +107,7 @@ describe("an agent's key without the route", () => {
     ]);
     await poll();
     await poll();
-    expect(
-      world.github.requests().filter((request) => request.method !== "GET"),
-    ).toEqual([]);
+    expect(writes()).toEqual([]);
     expect(repo.issues[0].title).toBe("Issue 1");
     expect(await pushState(issue)).toMatchObject({
       heldFields: ["title"],

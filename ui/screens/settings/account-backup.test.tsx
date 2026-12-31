@@ -1,11 +1,5 @@
 // @vitest-environment happy-dom
-import {
-  cleanup,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectOnlyCopied } from "../testing/failure.js";
@@ -19,12 +13,8 @@ import {
   type RestoreState,
 } from "../../lib/desktop-backup.js";
 import { t } from "../../strings/index.js";
-import { FakeIndexApi } from "../testing/fake-index-api.js";
-import { AccountAbout } from "./account-about.js";
 import { AccountBackup, type BackupAccess } from "./account-backup.js";
 import { backupOffered } from "./backup-offered.js";
-
-afterEach(cleanup);
 
 const STATE: BackupState = {
   dataDir: "/Users/ada/Library/Application Support/com.cabyas.issueyard",
@@ -127,12 +117,6 @@ describe("This computer → Backup & restore", () => {
     expect(screen.queryByText(t("settings.backup.now"))).toBeNull();
     expect(screen.queryByText(t("settings.backup.dataDir"))).toBeNull();
     // AC 15-25
-    expect(screen.queryByText(t("settings.restore.open"))).toBeNull();
-  });
-
-  it("isn't on About any more", () => {
-    render(<AccountAbout api={new FakeIndexApi()} />);
-    expect(screen.queryByText(t("settings.backup.title"))).toBeNull();
     expect(screen.queryByText(t("settings.restore.open"))).toBeNull();
   });
 

@@ -18,9 +18,10 @@ import {
   project,
   issue,
   workspace,
+  AT,
 } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
-import { AUTOSAVE_MS } from "./description-editor.js";
+import { AUTOSAVE_MS } from "./autosaved-description.js";
 
 function paragraphText(
   el: Element | null,
@@ -29,18 +30,10 @@ function paragraphText(
   return el?.tagName === "P" && test(el.textContent);
 }
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
-
-const AT = "2026-12-01T10:00:00.000Z";
 
 async function setup() {
   const ws = workspace({
@@ -127,10 +120,10 @@ const ROWS: Row[] = [
   {
     row: "Priority",
     type: "SET_PRIORITY",
-    act: () => pick(t("issue.property.priority"), t("priority.high")),
+    act: () => pick(t("issue.property.priority"), t("priority.HIGH")),
     entry: t("issue.activity.set", {
       field: "priority",
-      value: t("priority.high"),
+      value: t("priority.HIGH"),
     }),
   },
   {

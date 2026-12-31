@@ -1,6 +1,5 @@
 import type { IndexApi } from "../../lib/index-api.js";
 import { useIndexApi, useServiceOrigin } from "../../lib/use-index-api.js";
-import type { WorkspaceDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 
 export type OwnerIndexApi = {
@@ -9,7 +8,7 @@ export type OwnerIndexApi = {
   origin?: string;
 };
 
-export function useOwnerIndexApi(_workspace: WorkspaceDocument): OwnerIndexApi {
+export function useOwnerIndexApi(): OwnerIndexApi {
   const origin = useServiceOrigin("owner");
   const api = useIndexApi("owner");
   return {

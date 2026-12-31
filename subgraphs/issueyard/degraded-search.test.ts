@@ -1,10 +1,7 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { markHits } from "../../packages/filters/src/index.js";
-import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
-import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
+import { openIndex } from "../../tests/harness/operations/open-index.js";
 import * as reads from "./reads.js";
 
 let db: IRelationalDb | undefined;
@@ -15,17 +12,8 @@ afterEach(async () => {
 });
 
 async function seeded(titles: string[]) {
-  db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
-  const docs = documents();
-  const index = new IssueIndex(
-    IssueIndex.getNamespace("d"),
-    {},
-    store,
-    "d",
-    docs.resolver,
-  );
-  await index.initAndUpgrade();
+  const { db: opened, store, docs, index } = await openIndex();
+  db = opened;
   const ops = [docs.initWorkspace(), docs.initProject("p1", "IY")];
   titles.forEach((title, i) => {
     ops.push(docs.initIssue(`t${i + 1}`, "p1", { title }));
@@ -47,7 +35,7 @@ async function seeded(titles: string[]) {
 
 describe("degraded search", () => {
   // AC 06-37
-  it("ranks a title match above a comment-only match, with the hits marked by the client", async () => {
+  it("ranks a title match above a comment-only match, and returns no marks", async () => {
     const { docs, index, search } = await seeded(["Billing", "Billing two"]);
     await index.onOperations([
       docs.issueOp("t1", "ADD_COMMENT", (s) =>
@@ -66,12 +54,6 @@ describe("degraded search", () => {
       snippetSource: "COMMENT",
       snippet: "the deploy failed again",
     });
-    expect(markHits(hits[1].snippet!, "deploy")).toBe(
-      "the deploy failed again",
-    );
-    expect(markHits(hits[0].row.title as string, "deploy")).toBe(
-      "Deploy pipeline",
-    );
   });
 
   it("matches words anywhere, phrases as one substring, and leaves out excluded words", async () => {

@@ -1,12 +1,9 @@
-import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
-import type { OperationWithContext } from "document-model";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { initiativePolicy } from "../../document-models/initiative/policy.js";
+import { openIndex } from "../../tests/harness/issue-index/index.js";
 import {
   ROSTERS,
   documents,
-  type Docs,
 } from "../../tests/harness/operations/documents.js";
 import {
   ALICE,
@@ -15,48 +12,11 @@ import {
   BOT_KEY,
   fixture,
 } from "../../tests/harness/operations/fixtures.js";
-import { IssueIndex } from "./processor.js";
-import type { DB } from "./schema.js";
+import type { CycleState, InitiativeState } from "./planning.js";
 
-let db: IRelationalDb | undefined;
-
-afterEach(async () => {
-  await db?.destroy();
-  db = undefined;
-});
-
-async function openIndex(docs: Docs) {
-  db = createTestRelationalDb();
-  const namespace = IssueIndex.getNamespace("any");
-  const store = await db.createNamespace<DB>(namespace);
-  const index = new IssueIndex(
-    namespace,
-    {},
-    store,
-    docs.driveId,
-    docs.resolver,
-  );
-  await index.initAndUpgrade();
-  return {
-    store,
-    deliver: (...entries: OperationWithContext[]) =>
-      index.onOperations(entries),
-  };
-}
-
-type Cycle = {
-  id: string;
-  name: string;
-  goal: string | null;
-  startDate: string;
-  endDate: string;
-  completedAt: string | null;
-};
-
-const cycle = (id: string, name = id): Cycle => ({
+const cycle = (id: string, name = id): CycleState => ({
   id,
   name,
-  goal: null,
   startDate: "2026-03-02",
   endDate: "2026-03-15",
   completedAt: null,
@@ -125,15 +85,11 @@ describe("issue-index cycles", () => {
   it("opens a stretch for an issue created in a cycle and drops its stretches with it", async () => {
     const docs = documents();
     const { store, deliver } = await openIndex(docs);
+    docs.initIssue("t1", "p1");
     await deliver(
       docs.initWorkspace(),
       docs.initProject("p1", "IY"),
-      docs.initIssue("t1", "p1", { at: day(1) }),
-    );
-    docs.issues.get("t1")!.cycleId = "c1";
-    await deliver(
-      docs.issueOp("t1", "SET_CYCLE", () => {}, {
-        input: { cycleId: "c1" },
+      docs.issueOp("t1", "INIT_ISSUE", (s) => (s.cycleId = "c1"), {
         at: day(2),
       }),
     );
@@ -147,7 +103,7 @@ describe("issue-index cycles", () => {
   it("replaces a project's cycles from its state and writes a change per cycle", async () => {
     const docs = documents();
     const { store, deliver } = await openIndex(docs);
-    const cycles = () => docs.projects.get("p1")!.cycles as Cycle[];
+    const cycles = () => docs.projects.get("p1")!.cycles as CycleState[];
     await deliver(docs.initWorkspace(), docs.initProject("p1", "IY"));
     await deliver(
       docs.projectOp("p1", "ADD_CYCLE", () =>
@@ -205,19 +161,8 @@ describe("issue-index cycles", () => {
   });
 });
 
-type InitiativeDraft = {
-  title: string;
-  status: string;
-  ownerAddress: string | null;
-  priority: string;
-  startDate: string | null;
-  targetDate: string | null;
-  projectIds: string[];
-  createdAt: string;
-};
-
 function initiativeOp(
-  state: InitiativeDraft,
+  state: InitiativeState,
   type: string,
   options: { index?: number } = {},
 ) {
@@ -238,7 +183,7 @@ function initiativeOp(
 }
 
 describe("issue-index initiatives", () => {
-  const draft = (): InitiativeDraft => ({
+  const draft = (): InitiativeState => ({
     title: "Ship planning",
     status: "PLANNED",
     ownerAddress: ALICE,

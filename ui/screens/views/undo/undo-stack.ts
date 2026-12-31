@@ -16,9 +16,8 @@ let gestures: ViewGesture[] = [];
 /** Records a gesture; `landed` resolves with the edits that were written. */
 export function pushGesture(
   edits: readonly IssueEdit[],
-  landed: Promise<IssueEdit[]> = Promise.resolve([...edits]),
-): ViewGesture | undefined {
-  if (edits.length === 0) return undefined;
+  landed: Promise<IssueEdit[]>,
+): ViewGesture {
   const gesture = { edits: [...edits], landed };
   gestures = [...gestures, gesture].slice(-LIMIT);
   return gesture;
@@ -41,8 +40,6 @@ export function popGesture(): ViewGesture | undefined {
 export function forgetGesture(edits: readonly IssueEdit[]) {
   gestures = gestures.filter((g) => !g.edits.includes(edits[0]));
 }
-
-export const gestureCount = () => gestures.length;
 
 export function clearGestures() {
   gestures = [];

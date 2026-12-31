@@ -3,60 +3,13 @@
 import type { Action } from "document-model";
 import { IssueV2 } from "../../../../document-models/index.js";
 import type { IssueRow } from "../../../lib/index-api.js";
+import { mapLabels, mapStatus, type StatusMapping } from "../../issue/move.js";
 import {
   isAdmin,
   type LabelInfo,
   type ProjectInfo,
-  type StatusInfo,
   type ViewsWorkspace,
 } from "../model/workspace.js";
-
-export type StatusMapping = {
-  from: StatusInfo | undefined;
-  to: StatusInfo;
-  byDefault: boolean;
-};
-
-/** The target status of the same name ignoring case, else the target's default of the same category. */
-export function mapStatus(
-  source: ProjectInfo,
-  target: ProjectInfo,
-  statusId: string,
-): StatusMapping {
-  const from = source.statuses.find((s) => s.id === statusId);
-  const named =
-    from &&
-    target.statuses.find(
-      (s) => s.name.toLowerCase() === from.name.toLowerCase(),
-    );
-  if (named) return { from, to: named, byDefault: false };
-  const category = from?.category ?? "UNSTARTED";
-  const to =
-    target.statuses.find((s) => s.category === category && s.isDefault) ??
-    target.statuses.find((s) => s.category === category) ??
-    target.statuses[0];
-  return { from, to, byDefault: true };
-}
-
-/** Labels matched by name ignoring case; the rest are dropped and listed. */
-export function mapLabels(
-  source: ProjectInfo,
-  target: ProjectInfo,
-  labelIds: readonly string[],
-) {
-  const kept: string[] = [];
-  const dropped: LabelInfo[] = [];
-  for (const id of labelIds) {
-    const label = source.labels.find((l) => l.id === id);
-    if (!label) continue;
-    const match = target.labels.find(
-      (l) => l.name.toLowerCase() === label.name.toLowerCase(),
-    );
-    if (match) kept.push(match.id);
-    else dropped.push(label);
-  }
-  return { kept, dropped };
-}
 
 /** An issue synced with GitHub stays in its repository's project in v1. */
 export const isGitHubLinked = (row: IssueRow) =>
@@ -96,7 +49,7 @@ export function planMove(
   for (const row of issues) {
     const source = data.projects.find((p) => p.id === row.projectId);
     if (!source) continue;
-    const mapping = mapStatus(source, target, row.statusId);
+    const mapping = mapStatus(source, target, row.statusId)!;
     statuses.set(`${source.id}:${row.statusId}`, mapping);
     for (const label of mapLabels(source, target, row.labelIds).dropped)
       dropped.set(label.name.toLowerCase(), label);
@@ -128,7 +81,7 @@ export function moveActions(
       issueId: row.id,
       action: IssueV2.actions.moveToProject({
         projectId: target.id,
-        statusId: mapStatus(source, target, row.statusId).to.id,
+        statusId: mapStatus(source, target, row.statusId)!.to.id,
         labelIds: mapLabels(source, target, row.labelIds).kept,
         parentId:
           row.parentId && moving.has(row.parentId) ? row.parentId : null,

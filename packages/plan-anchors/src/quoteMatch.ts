@@ -32,6 +32,7 @@ export interface QuoteSelector extends QuoteContext {
   readonly text: string;
 }
 
+/** A [start, end) range. */
 export interface QuoteSpan {
   readonly start: number;
   readonly end: number;

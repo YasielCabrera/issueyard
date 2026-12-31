@@ -38,13 +38,6 @@ export function normalize(value: string) {
     .replace(/(^|[^\d.])\.(\d)/g, "$10.$2");
 }
 
-export type TokenRow = {
-  token: string;
-  light: string;
-  dark: string;
-  tailwind?: string;
-};
-
 /** The rows of the first table under `heading` in spec 12. */
 export function specTable(heading: string): string[][] {
   const spec = read("docs/specs/12-design-system.md");

@@ -7,16 +7,9 @@ import { useUnposted } from "./github-line.js";
 import { Issue } from "document-models/issue";
 import { Bot, Lock, MoreHorizontal, SmilePlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { Identicon } from "../../components/identicon.js";
 import { Button } from "../../components/ui/button.js";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog.js";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,14 +53,6 @@ const MORE_REACTIONS = [
 
 type Comment = IssueState["comments"][number];
 type Edit = ReturnType<typeof useIssueEdit>;
-
-/** One grapheme that is an emoji (05: "Any single emoji"). */
-export const isOneEmoji = (text: string) => {
-  const segments = [
-    ...new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text),
-  ];
-  return segments.length === 1 && /\p{Extended_Pictographic}/u.test(text);
-};
 
 /** The author line of a comment: the member, or "Agent (for Member)". */
 function authorName(scope: IssueScope, comment: Comment) {
@@ -304,33 +289,20 @@ function CommentView(props: {
           />
         )}
       </div>
-      <Dialog open={redacting} onOpenChange={setRedacting}>
-        <DialogContent className="sm:max-w-[440px]">
-          <DialogHeader>
-            <DialogTitle>{t("issue.comment.redactTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("issue.comment.redactBody")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setRedacting(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setRedacting(false);
-                void edit.edit(
-                  Issue.actions.redactComment({ id: comment.id, at: at() }),
-                  { undoable: false },
-                );
-              }}
-            >
-              {t("issue.comment.redact")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={redacting}
+        title={t("issue.comment.redactTitle")}
+        body={t("issue.comment.redactBody")}
+        confirm={t("issue.comment.redact")}
+        onClose={() => setRedacting(false)}
+        onConfirm={() => {
+          setRedacting(false);
+          void edit.edit(
+            Issue.actions.redactComment({ id: comment.id, at: at() }),
+            { undoable: false },
+          );
+        }}
+      />
     </div>
   );
 }

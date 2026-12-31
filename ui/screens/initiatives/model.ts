@@ -48,18 +48,11 @@ export function openingTab(input: {
   return FIRST_NON_EMPTY.find((tab) => countOf(input.counts, tab) > 0) ?? "all";
 }
 
-/** `completed / (total − canceled)`, 0 when nothing is open (09 "Progress and health"). */
-export function progressShare(progress: Progress): number {
+/** `completed / (total − canceled)` in percent, 0 when nothing is open (09 "Progress and health"). */
+export function progressPercent(progress: Progress): number {
   const open = progress.total - progress.canceled;
-  return open > 0 ? progress.completed / open : 0;
+  return Math.round((open > 0 ? progress.completed / open : 0) * 100);
 }
-
-export const progressPercent = (progress: Progress) =>
-  Math.round(progressShare(progress) * 100);
-
-/** Finished initiatives are the ones pickers don't offer (09 "Issues and projects"). */
-export const isOffered = (row: Pick<InitiativeRow, "status">) =>
-  row.status !== "COMPLETED" && row.status !== "CANCELED";
 
 /** The numbers of "62% done · 70% of time elapsed · 8 points behind". */
 export function healthInputs(row: InitiativeRow) {

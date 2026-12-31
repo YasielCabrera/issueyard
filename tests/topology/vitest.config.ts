@@ -10,12 +10,9 @@ export default defineConfig({
     tags: [
       { name: "slow", description: "Too long for CI's two-minute budget" },
     ],
-    ...(process.env.ISSUEYARD_SKIP_SLOW ? { tagsFilter: ["!slow"] } : {}),
     exclude: ["tests/topology/images.test.ts"],
     fileParallelism: false,
     isolate: false,
     maxWorkers: 1,
-    testTimeout: 120_000,
-    hookTimeout: 300_000,
   },
 });

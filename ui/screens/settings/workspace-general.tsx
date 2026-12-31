@@ -54,7 +54,7 @@ export function WorkspaceGeneralRoute() {
       role={role}
       dispatch={dispatch}
       api={useIndexApi()}
-      owner={useOwnerIndexApi(workspace)}
+      owner={useOwnerIndexApi()}
       onGone={() => void navigate({ to: "/" })}
     />
   );

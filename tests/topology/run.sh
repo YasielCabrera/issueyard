@@ -6,12 +6,9 @@
 #   COMPOSE_PROJECT_NAME=iy-topology tests/topology/run.sh [vitest filter ...]
 #
 # COMPOSE_PROJECT_NAME scopes containers, network and volumes (default
-# iy-topology). The data volumes are removed at the end; node_modules, dist,
-# .ph and the home volume stay, so the next run skips the install and build.
+# iy-topology). The data volumes are removed at the end; the work and home
+# volumes stay, so the next run skips the install and build.
 # `docker compose -p <name> down -v` removes those too.
-# TOPOLOGY_NM, TOPOLOGY_DIST and TOPOLOGY_PH name host directories to mount
-# as node_modules, dist and .ph instead of the named volumes (CI, whose setup
-# action already installed the dependencies and whose job built the stack).
 # TOPOLOGY_KEEP=1 leaves the stack running after the run.
 set -euo pipefail
 
@@ -23,13 +20,13 @@ export MSYS_NO_PATHCONV=1
 export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-iy-topology}
 export TOPOLOGY_ROOT=$root
 
-playwright=$(sed -n "s/^  '@playwright\/test@\([0-9][0-9.]*\)':.*/\1/p" "$root/pnpm-lock.yaml" | head -1)
+playwright=$(sed -n "/^  '@playwright\/test@\([0-9][0-9.]*\)':.*/{s//\1/p;q;}" "$root/pnpm-lock.yaml")
 [[ -n "$playwright" ]] || {
   echo "no @playwright/test version in pnpm-lock.yaml" >&2
   exit 1
 }
 export TOPOLOGY_IMAGE=${TOPOLOGY_IMAGE:-mcr.microsoft.com/playwright:v${playwright}-noble}
-PNPM_VERSION=$(sed -n 's/^  "packageManager": "pnpm@\(.*\)",/\1/p' "$root/package.json")
+PNPM_VERSION=$(sed -n 's/^  "packageManager": "pnpm@\([^"]*\)",\{0,1\}$/\1/p' "$root/package.json")
 export PNPM_VERSION
 export TOPOLOGY_VITEST_ARGS="$*"
 
@@ -48,7 +45,7 @@ data_volumes=(pg caddy hosted desktop-a desktop-b)
 cleanup() {
   status=$?
   if [[ $status -ne 0 ]]; then
-    "${compose[@]}" logs --no-color --tail 60 hosted desktop-a desktop-b caddy postgres || true
+    "${compose[@]}" logs --no-color --tail 60 prepare hosted desktop-a desktop-b caddy postgres || true
   fi
   if [[ -z "${TOPOLOGY_KEEP:-}" ]]; then
     "${compose[@]}" down --remove-orphans || true

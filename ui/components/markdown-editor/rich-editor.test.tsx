@@ -6,7 +6,6 @@ import type { Editor, TiptapEditorHTMLElement } from "@tiptap/core";
 import { NodeSelection } from "@tiptap/pm/state";
 import {
   act,
-  cleanup,
   fireEvent,
   render,
   screen,
@@ -32,8 +31,6 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => ({
   }),
   useAttachments: () => undefined,
 }));
-
-afterEach(cleanup);
 
 const iy = project({ key: "IY" });
 const context: MarkdownContext = {
@@ -318,13 +315,8 @@ describe("typing helpers", () => {
   });
 
   it("inserts an uploaded file where the caret is once the upload ends", async () => {
-    let finish: (snippets: string[]) => void = () => {};
-    const onFiles = vi.fn(
-      () =>
-        new Promise<string[]>((resolve) => {
-          finish = resolve;
-        }),
-    );
+    const upload = Promise.withResolvers<string[]>();
+    const onFiles = vi.fn(() => upload.promise);
     const { box, editor, onChange } = open("One two.\n", 1000, onFiles);
     act(() => {
       editor.commands.setTextSelection(after(editor.state.doc, "One"));
@@ -340,7 +332,7 @@ describe("typing helpers", () => {
       editor.commands.setTextSelection(after(editor.state.doc, "meanwhile."));
     });
     await act(async () => {
-      finish(["![shot.png](attachment://v1:aaa)"]);
+      upload.resolve(["![shot.png](attachment://v1:aaa)"]);
       await Promise.resolve();
     });
     expect(onChange).toHaveBeenLastCalledWith(
@@ -349,15 +341,11 @@ describe("typing helpers", () => {
   });
 
   it("inserts an uploaded file after the text it was dropped in shrank, without throwing", async () => {
-    let finish: (snippets: string[]) => void = () => {};
-    const onFiles = () =>
-      new Promise<string[]>((resolve) => {
-        finish = resolve;
-      });
+    const upload = Promise.withResolvers<string[]>();
     const { box, editor, onChange } = open(
       "A long first paragraph of text.\n",
       1000,
-      onFiles,
+      () => upload.promise,
     );
     act(() => {
       editor.commands.setTextSelection(after(editor.state.doc, "paragraph"));
@@ -373,7 +361,7 @@ describe("typing helpers", () => {
       editor.commands.clearContent(true);
     });
     await act(async () => {
-      finish(["[a.pdf](attachment://v1:bbb)"]);
+      upload.resolve(["[a.pdf](attachment://v1:bbb)"]);
       await Promise.resolve();
     });
     expect(onChange).toHaveBeenLastCalledWith("[a.pdf](attachment://v1:bbb)\n");
@@ -412,14 +400,8 @@ describe("typing helpers", () => {
 
   it("parses pasted Markdown", () => {
     const { box, editor, onChange } = open("Start.\n");
-    act(() => {
-      editor.commands.setTextSelection(after(editor.state.doc, "Start."));
-    });
-    const clipboardData = new DataTransfer();
-    clipboardData.setData("text/plain", "\n\n- [ ] new task");
-    act(() => {
-      fireEvent.paste(box, { clipboardData });
-    });
+    const at = after(editor.state.doc, "Start.");
+    pastePlain(box, editor, { from: at, to: at }, "\n\n- [ ] new task");
     expect(onChange).toHaveBeenLastCalledWith("Start.\n\n- [ ] new task\n");
   });
 });

@@ -3,15 +3,8 @@ import { Project } from "document-models/project";
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { ColorInput, CommitInput } from "../../components/commit-input.js";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { Button } from "../../components/ui/button.js";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog.js";
 import {
   Select,
   SelectContent,
@@ -329,42 +322,22 @@ export function ProjectLabels(props: {
           ))}
         </SettingsGroup>
       ))}
-      <Dialog
+      <ConfirmDialog
         open={!!deleting}
-        onOpenChange={(open) => !open && setDeleting(undefined)}
-      >
-        <DialogContent className="sm:max-w-[440px]">
-          <DialogHeader>
-            <DialogTitle>
-              {t("settings.project.labels.deleteTitle", {
-                name: deleting?.name ?? "",
-              })}
-            </DialogTitle>
-            <DialogDescription>
-              {t("settings.project.labels.deleteBody", {
-                count: deleting ? count(deleting.id) : 0,
-              })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setDeleting(undefined)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (deleting)
-                  run(
-                    Project.actions.deleteLabel({ id: deleting.id, at: at() }),
-                  );
-                setDeleting(undefined);
-              }}
-            >
-              {t("common.delete")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title={t("settings.project.labels.deleteTitle", {
+          name: deleting?.name ?? "",
+        })}
+        body={t("settings.project.labels.deleteBody", {
+          count: deleting ? count(deleting.id) : 0,
+        })}
+        confirm={t("common.delete")}
+        onClose={() => setDeleting(undefined)}
+        onConfirm={() => {
+          if (deleting)
+            run(Project.actions.deleteLabel({ id: deleting.id, at: at() }));
+          setDeleting(undefined);
+        }}
+      />
     </SettingsPage>
   );
 }

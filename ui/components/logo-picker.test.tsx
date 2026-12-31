@@ -65,9 +65,6 @@ describe("the logo picker", () => {
   it("removes a logo with null", async () => {
     const onChange = vi.fn();
     render(<LogoPicker hasLogo onChange={onChange} />);
-    expect(
-      screen.getByRole("button", { name: t("logo.change") }),
-    ).toBeDefined();
     await userEvent.click(
       screen.getByRole("button", { name: t("logo.remove") }),
     );

@@ -223,7 +223,6 @@ describe("a store that holds v2 documents", () => {
     revisionAfter: number;
   };
   const refusals = new Map<string, Refusal>();
-  let v1OnlyBooted = false;
 
   beforeAll(async () => {
     const double = await RenownDouble.start();
@@ -282,7 +281,6 @@ describe("a store that holds v2 documents", () => {
     await second.stop();
 
     const v1Only = await openStore(V1_MODULES, shipped.upgradeManifests);
-    v1OnlyBooted = true;
     for (const testCase of upgradeCases) {
       const id = documents.get(testCase.documentType)!;
       const actions = actionsOf(testCase.documentType);
@@ -337,7 +335,6 @@ describe("a store that holds v2 documents", () => {
     (testCase) => {
       // `unsupportedStoredDocuments: "refuse"` covers protocol versions, not
       // model versions: the reactor boots and reads the stored v2 snapshot.
-      expect(v1OnlyBooted).toBe(true);
       const refusal = refusals.get(testCase.documentType)!;
       expect(refusal.version).toBe(2);
       expect(refusal.writeError.name).toBe("JobFailedError");

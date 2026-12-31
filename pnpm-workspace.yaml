@@ -19,10 +19,6 @@ overrides:
   "@solana-program/system": "0.10.0"
   "@solana-program/token": "0.9.0"
 minimumReleaseAge: 0
-minimumReleaseAgeExclude:
-  - "@powerhousedao/*"
-  - "@renown/*"
-  - document-model
 patchedDependencies:
   "@powerhousedao/builder-tools@6.3.18": patches/@powerhousedao__builder-tools.patch
   "@powerhousedao/reactor-api@6.3.18": patches/@powerhousedao__reactor-api.patch

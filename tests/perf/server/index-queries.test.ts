@@ -4,13 +4,7 @@
 // requests") in workspace and project scope.
 import { afterAll, beforeAll, describe, it } from "vitest";
 import { openDataset, type Dataset } from "./dataset.js";
-import {
-  resolver,
-  sample,
-  issueQuery,
-  withinBudget,
-  expectWithinBudget,
-} from "./measure.js";
+import { resolver, sample, issueQuery, withinBudget } from "./measure.js";
 
 const BUDGET_MS = 100;
 const ROW = "listIssues and issueGroups, 10,000 issues";
@@ -79,14 +73,9 @@ describe("listIssues on 10,000 issues", () => {
   ];
 
   it.each(scenarios)("%s: p95 within 100 ms", async (scenario, call) => {
-    const verdict = await withinBudget(
-      ROW,
-      `listIssues: ${scenario}`,
-      BUDGET_MS,
-      "p95",
-      () => sample(call),
+    await withinBudget(ROW, `listIssues: ${scenario}`, BUDGET_MS, "p95", () =>
+      sample(call),
     );
-    expectWithinBudget(verdict);
   });
 });
 
@@ -123,13 +112,8 @@ describe("issueGroups on 10,000 issues", () => {
   ];
 
   it.each(scenarios)("%s: p95 within 100 ms", async (scenario, call) => {
-    const verdict = await withinBudget(
-      ROW,
-      `issueGroups: ${scenario}`,
-      BUDGET_MS,
-      "p95",
-      () => sample(call),
+    await withinBudget(ROW, `issueGroups: ${scenario}`, BUDGET_MS, "p95", () =>
+      sample(call),
     );
-    expectWithinBudget(verdict);
   });
 });

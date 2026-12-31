@@ -37,11 +37,10 @@ export type TestIdentity = {
   /** Signs actions as this address and app key, as Connect's signer does. */
   signer: RenownCryptoSigner;
   /** A bearer token for GraphQL calls, as Connect sends it. */
-  bearerToken(audience?: string): Promise<string>;
+  bearerToken(): Promise<string>;
 };
 
 export type CredentialLookup = {
-  path: string;
   address: string;
   appKey: string;
   found: boolean;
@@ -94,7 +93,7 @@ async function formBody(request: IncomingMessage): Promise<URLSearchParams> {
 
 /**
  * Stands in for the remote Renown service and nothing else. It answers the
- * two REST calls the installed `@renown/sdk` makes:
+ * REST calls the installed `@renown/sdk` makes:
  *
  * - `GET /api/switchboard`: 404, so callers use the REST lookup below.
  * - `GET /api/auth/credential?address&chainId&connectId&appId`: the
@@ -187,7 +186,6 @@ export class RenownDouble {
           ? undefined
           : stored;
       this.lookups.push({
-        path: url.pathname,
         address: address.toLowerCase(),
         appKey,
         found: Boolean(credential),
@@ -489,8 +487,7 @@ ${buttons}
       wallet,
       crypto,
       signer,
-      bearerToken: (audience) =>
-        crypto.getBearerToken(address, audience ? { aud: audience } : {}),
+      bearerToken: () => crypto.getBearerToken(address, {}),
     };
   }
 
@@ -511,3 +508,15 @@ function consoleLifetime(
   if (!value || !/^\d+$/.test(value) || Number(value) < 1) return fallback;
   return Math.min(Number(value), 365);
 }
+
+/** An `xdg-open` that approves the CLI's console page as `BOT_ACCOUNT`. */
+export const CONSOLE_STUB = `#!/bin/sh
+exec node -e '
+const u = new URL(process.argv[1]);
+fetch(u.origin + "/console", { method: "POST", body: new URLSearchParams({
+  session: u.searchParams.get("session") ?? "",
+  connect: u.searchParams.get("connect") ?? "",
+  account: process.env.BOT_ACCOUNT,
+}) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));
+' "$1"
+`;

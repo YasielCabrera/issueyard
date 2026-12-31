@@ -7,12 +7,13 @@
 import { spawn } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { hostname } from "node:os";
+import { setTimeout as delay } from "node:timers/promises";
 import {
   agentCrypto,
   claimPairing,
   CLIENT_NAME,
   CLIENT_VERSION,
-  fingerprint,
+  fingerprintOf,
   pollPairing,
   saveConnection,
   startPairing,
@@ -111,7 +112,7 @@ export async function openPairing(
     clientVersion: CLIENT_VERSION,
   };
   const unreachable = () => ({ error: `Can't reach ${server}.`, status: 0 });
-  const shown = fingerprint(crypto.did);
+  const shown = fingerprintOf(crypto.did);
   if (input.code) {
     const claimed = await claimPairing(server, {
       ...agent,
@@ -143,17 +144,7 @@ export async function openPairing(
 }
 
 const sleep = (ms: number, signal?: AbortSignal) =>
-  new Promise<void>((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        resolve();
-      },
-      { once: true },
-    );
-  });
+  delay(ms, undefined, { signal }).catch(() => undefined);
 
 /** Polls until the member approves or rejects, or the code expires; an abort reads as expired. */
 export async function waitForApproval(

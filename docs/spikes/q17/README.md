@@ -35,7 +35,7 @@ The fixtures live in [`tests/sync/q17-fixtures.ts`](../../../tests/sync/q17-fixt
 
 ## Observed
 
-From [`last-run.json`](last-run.json). "skips" lists each stored operation that re-applied earlier ones, by how many it replaced.
+From [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q17/last-run.json). "skips" lists each stored operation that re-applied earlier ones, by how many it replaced.
 
 | Fixture | Side        | Operations | Skips   | Errors                                             | Dead letters | Status     | End state                          |
 | ------- | ----------- | ---------- | ------- | -------------------------------------------------- | ------------ | ---------- | ---------------------------------- |
@@ -54,7 +54,7 @@ From [`last-run.json`](last-run.json). "skips" lists each stored operation that 
 
 - **Fixture 1** is the timestamp model: Bob's edit reached the Switchboard first, yet Alice's older edit was put before it, Bob's was applied again and failed with `StaleRevision`, and every peer ended on Alice's text. No dead letter, no `ERROR`.
 - **Fixtures 2 and 3** merged cleanly. Each re-applied operation is stored again, so the histories differ in length between peers while the states agree. In fixture 3 one merge re-applied 1,000 operations (`MAX_SKIP_THRESHOLD` is 1,000) and succeeded.
-- **Fixture 4** never merged. Each peer's first page of the document failed to load: `Failed to apply operations: The operation was aborted due to timeout`, the reactor's job timeout (`DEFAULT_JOB_TIMEOUT_MS`, 30 s, which Connect's reactor also uses). Each peer has two dead letters for it (`errorSource: inbox`, `errorType: UNCLASSIFIED`), the document went to `ERROR` on both peers, the offline edits stayed on their peers, and the Switchboard kept its operations waiting (`OUTGOING`). A second run of fixture 4 alone, with less else running on the machine, gave the same result ([`last-run-fixture-4.json`](last-run-fixture-4.json)). With 1,000 registry operations it merged (`Q17_SIZES=small`). The machine is a 7.6 GB laptop shared with other jobs, not the reference runner of 16.
+- **Fixture 4** never merged. Each peer's first page of the document failed to load: `Failed to apply operations: The operation was aborted due to timeout`, the reactor's job timeout (`DEFAULT_JOB_TIMEOUT_MS`, 30 s, which Connect's reactor also uses). Each peer has two dead letters for it (`errorSource: inbox`, `errorType: UNCLASSIFIED`), the document went to `ERROR` on both peers, the offline edits stayed on their peers, and the Switchboard kept its operations waiting (`OUTGOING`). A second run of fixture 4 alone, with less else running on the machine, gave the same result ([`last-run-fixture-4.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q17/last-run-fixture-4.json)). With 1,000 registry operations it merged (`Q17_SIZES=small`). The machine is a 7.6 GB laptop shared with other jobs, not the reference runner of 16.
 - Time per fixture: 5 s, 21 s, 39 s and 298 s.
 
 ## Decision
@@ -66,7 +66,7 @@ From [`last-run.json`](last-run.json). "skips" lists each stored operation that 
 
 ## Re-run of fixture 4 on a quiet machine
 
-Run on 2026-12-01 and 2026-12-02 by one agent, one run at a time, with no other build, test or agent running. Script [`rerun.ts`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q17/rerun.ts); records in [`last-run-rerun.json`](last-run-rerun.json), each with the machine's state when its batch started.
+Run on 2026-12-01 and 2026-12-02 by one agent, one run at a time, with no other build, test or agent running. Script [`rerun.ts`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q17/rerun.ts); records in [`last-run-rerun.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q17/last-run-rerun.json), each with the machine's state when its batch started.
 
 ```sh
 pnpm spike:q17-rerun                                      # the matrix below: about 5 hours

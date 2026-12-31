@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../strings/index.js";
 import { project, issue, workspace } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
@@ -15,14 +15,6 @@ import {
   initiativeRow,
 } from "./testing/fake-initiatives-api.js";
 import { InitiativeProperty } from "./issue-initiative.js";
-
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
-afterEach(cleanup);
 
 function world() {
   const api = new FakeInitiativesApi();
@@ -45,6 +37,13 @@ function world() {
   return api;
 }
 
+const open = async () =>
+  userEvent.click(
+    await screen.findByRole("button", {
+      name: t("initiatives.picker.label"),
+    }),
+  );
+
 describe("the initiative picker", () => {
   it("lists the initiatives that link the project first, then the others, and leaves out finished ones", async () => {
     const api = world();
@@ -58,11 +57,7 @@ describe("the initiative picker", () => {
         />
       </InitiativesApiProvider>,
     );
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("initiatives.picker.label"),
-      }),
-    );
+    await open();
     const options = await screen.findAllByRole("option");
     expect(options.map((option) => option.textContent)).toEqual([
       "Launch",
@@ -89,20 +84,12 @@ describe("the initiative picker", () => {
         />
       </InitiativesApiProvider>,
     );
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("initiatives.picker.label"),
-      }),
-    );
+    await open();
     await userEvent.click(
       await screen.findByRole("option", { name: "Launch" }),
     );
     expect(onChange).toHaveBeenLastCalledWith("linking", false, "Launch");
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("initiatives.picker.label"),
-      }),
-    );
+    await open();
     await userEvent.click(
       await screen.findByRole("option", { name: "Platform" }),
     );
@@ -136,13 +123,6 @@ describe("the initiative picker", () => {
 });
 
 describe("the initiative picker's lookups", () => {
-  const open = async () =>
-    userEvent.click(
-      await screen.findByRole("button", {
-        name: t("initiatives.picker.label"),
-      }),
-    );
-
   it("shows No initiative for a deleted or unreadable initiative, and a neutral state while it looks", async () => {
     const api = world();
     let release = () => undefined as void;
@@ -235,11 +215,7 @@ describe("the issue's Initiative property", () => {
   // AC 09-13
   it("adds the issue's project to an initiative that doesn't list it, then sets the initiative", async () => {
     const { execute, edit, iy } = setup();
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("initiatives.picker.label"),
-      }),
-    );
+    await open();
     await userEvent.click(
       await screen.findByRole("option", { name: "Platform" }),
     );
@@ -268,11 +244,7 @@ describe("the issue's Initiative property", () => {
 
   it("only sets the initiative when it already lists the project", async () => {
     const { execute, edit } = setup();
-    await userEvent.click(
-      await screen.findByRole("button", {
-        name: t("initiatives.picker.label"),
-      }),
-    );
+    await open();
     await userEvent.click(
       await screen.findByRole("option", { name: "Launch" }),
     );

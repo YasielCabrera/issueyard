@@ -34,12 +34,7 @@ import {
 import { Textarea } from "../../components/ui/textarea.js";
 import { readFilterSet } from "../../../packages/filters/src/index.js";
 import { t } from "../../strings/index.js";
-import {
-  CATALOG,
-  GROUPS,
-  catalogEntry,
-  type DashboardScope,
-} from "./catalog.js";
+import { CATALOG, GROUPS, catalogEntry } from "./catalog.js";
 import {
   isWidgetType,
   readWidgetConfig,
@@ -123,7 +118,6 @@ export function useLayoutDraft(saved: readonly Widget[], revision: number) {
 /** The panel that lists the catalog by group, with search and a preview of each type. */
 export function AddWidgetPanel(props: {
   open: boolean;
-  scope: DashboardScope;
   onOpenChange: (open: boolean) => void;
   onAdd: (type: WidgetType, cell?: Cell) => void;
 }) {
@@ -174,14 +168,13 @@ export function AddWidgetPanel(props: {
         entries: CATALOG.filter(
           (entry) =>
             entry.group === group &&
-            entry.scopes.includes(props.scope) &&
             (!query ||
               `${t(entry.name)} ${t(entry.description)}`
                 .toLowerCase()
                 .includes(query)),
         ),
       })).filter(({ entries }) => entries.length > 0),
-    [props.scope, query],
+    [query],
   );
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>

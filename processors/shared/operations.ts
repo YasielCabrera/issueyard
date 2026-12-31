@@ -58,34 +58,33 @@ export function actionType(entry: OperationWithContext): string {
   return entry.operation.action.type;
 }
 
+function resultingState(entry: OperationWithContext) {
+  const raw = entry.context.resultingState;
+  if (!raw) return undefined;
+  try {
+    return JSON.parse(raw) as Record<string, unknown> | null;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The global state a delivery carries, or `undefined` when a replay left it out. */
 export function globalStateOf<T>(entry: OperationWithContext): T | undefined {
-  const raw = entry.context.resultingState;
-  if (!raw) return undefined;
-  try {
-    return (JSON.parse(raw) as { global?: T }).global;
-  } catch {
-    return undefined;
-  }
+  return resultingState(entry)?.global as T | undefined;
 }
 
-export function authStateOf(
-  entry: OperationWithContext,
-): { grants?: unknown[]; creator?: unknown } | undefined {
-  const raw = entry.context.resultingState;
-  if (!raw) return undefined;
-  try {
-    return (JSON.parse(raw) as { auth?: { grants?: unknown[] } }).auth;
-  } catch {
-    return undefined;
-  }
+export function authStateOf(entry: OperationWithContext) {
+  return resultingState(entry)?.auth as
+    | { grants?: unknown[]; creator?: unknown }
+    | undefined;
 }
 
-export function operationTime(entry: OperationWithContext): Date {
-  const raw = entry.operation.timestampUtcMs;
-  const ms = /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw);
-  return new Date(ms);
-}
+/** An operation's stored timestamp: epoch milliseconds in digits, or an ISO date. */
+export const timestampMs = (raw: string) =>
+  /^\d+$/.test(raw) ? Number(raw) : Date.parse(raw);
+
+export const operationTime = (entry: OperationWithContext) =>
+  new Date(timestampMs(entry.operation.timestampUtcMs));
 
 export type BotKeys = {
   current: string;

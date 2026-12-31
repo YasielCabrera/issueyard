@@ -14,7 +14,6 @@ import {
   GROUP_FIELDS,
   ORDER_FIELDS,
   PROPERTIES,
-  type GroupBy,
   type ListDisplay,
   type Property,
 } from "./model/display.js";
@@ -34,6 +33,37 @@ function Row(props: { label: string; children: ReactNode; htmlFor?: string }) {
 const selectClass =
   "h-8 w-40 rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
+/** A labelled select; `onChange` gets the chosen option itself. */
+function SelectRow<T extends string | number>(props: {
+  label: string;
+  id: string;
+  value: T;
+  options: readonly T[];
+  text: (option: T) => string;
+  onChange: (option: T) => void;
+}) {
+  return (
+    <Row label={props.label} htmlFor={props.id}>
+      <select
+        id={props.id}
+        className={selectClass}
+        value={props.value}
+        onChange={(e) =>
+          props.onChange(
+            props.options.find((o) => String(o) === e.target.value)!,
+          )
+        }
+      >
+        {props.options.map((option) => (
+          <option key={option} value={option}>
+            {props.text(option)}
+          </option>
+        ))}
+      </select>
+    </Row>
+  );
+}
+
 const WEEK_STARTS = [1, 0, 6] as const;
 
 /** The timeline's and calendar's own controls (06 "Display schema"). */
@@ -45,22 +75,14 @@ function DatedControls() {
       view.setDisplay({ ...view.display, timeline: { ...timeline, ...patch } });
     return (
       <>
-        <Row label={t("views.timeline.scale")} htmlFor="display-scale">
-          <select
-            id="display-scale"
-            className={selectClass}
-            value={timeline.scale}
-            onChange={(e) =>
-              set({ scale: e.target.value as typeof timeline.scale })
-            }
-          >
-            {(["week", "month", "quarter"] as const).map((value) => (
-              <option key={value} value={value}>
-                {t(`views.timeline.scale.${value}`)}
-              </option>
-            ))}
-          </select>
-        </Row>
+        <SelectRow
+          label={t("views.timeline.scale")}
+          id="display-scale"
+          value={timeline.scale}
+          options={["week", "month", "quarter"]}
+          text={(scale) => t(`views.timeline.scale.${scale}`)}
+          onChange={(scale) => set({ scale })}
+        />
         <OrderingRows
           ordering={timeline.ordering}
           onChange={(ordering) => set({ ordering })}
@@ -80,70 +102,42 @@ function DatedControls() {
     view.setDisplay({ ...view.display, calendar: { ...calendar, ...patch } });
   return (
     <>
-      <Row label={t("views.calendar.mode")} htmlFor="display-mode">
-        <select
-          id="display-mode"
-          className={selectClass}
-          value={calendar.mode}
-          onChange={(e) =>
-            set({ mode: e.target.value as typeof calendar.mode })
-          }
-        >
-          {(["month", "byDay", "byWeek"] as const).map((value) => (
-            <option key={value} value={value}>
-              {t(`views.calendar.mode.${value}`)}
-            </option>
-          ))}
-        </select>
-      </Row>
-      <Row label={t("views.calendar.dateField")} htmlFor="display-date-field">
-        <select
-          id="display-date-field"
-          className={selectClass}
-          value={calendar.dateField}
-          onChange={(e) =>
-            set({ dateField: e.target.value as typeof calendar.dateField })
-          }
-        >
-          {(["dueDate", "startDate"] as const).map((value) => (
-            <option key={value} value={value}>
-              {t(`views.calendar.dateField.${value}`)}
-            </option>
-          ))}
-        </select>
-      </Row>
+      <SelectRow
+        label={t("views.calendar.mode")}
+        id="display-mode"
+        value={calendar.mode}
+        options={["month", "byDay", "byWeek"]}
+        text={(mode) => t(`views.calendar.mode.${mode}`)}
+        onChange={(mode) => set({ mode })}
+      />
+      <SelectRow
+        label={t("views.calendar.dateField")}
+        id="display-date-field"
+        value={calendar.dateField}
+        options={["dueDate", "startDate"]}
+        text={(field) => t(`views.calendar.dateField.${field}`)}
+        onChange={(dateField) => set({ dateField })}
+      />
       {calendar.mode === "byDay" && (
-        <Row label={t("views.calendar.days")} htmlFor="display-days">
-          <select
-            id="display-days"
-            className={selectClass}
-            value={calendar.days}
-            onChange={(e) => set({ days: Number(e.target.value) })}
-          >
-            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-        </Row>
+        <SelectRow
+          label={t("views.calendar.days")}
+          id="display-days"
+          value={calendar.days}
+          options={[1, 2, 3, 4, 5, 6, 7]}
+          text={String}
+          onChange={(days) => set({ days })}
+        />
       )}
       {calendar.mode === "byWeek" && (
         <>
-          <Row label={t("views.calendar.weeks")} htmlFor="display-weeks">
-            <select
-              id="display-weeks"
-              className={selectClass}
-              value={calendar.weeks}
-              onChange={(e) => set({ weeks: Number(e.target.value) })}
-            >
-              {[1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </Row>
+          <SelectRow
+            label={t("views.calendar.weeks")}
+            id="display-weeks"
+            value={calendar.weeks}
+            options={[1, 2, 3, 4]}
+            text={String}
+            onChange={(weeks) => set({ weeks })}
+          />
           <Toggle
             label={t("views.calendar.splitByDay")}
             checked={calendar.splitByDay}
@@ -156,25 +150,16 @@ function DatedControls() {
         checked={calendar.showUnscheduled}
         onChange={(showUnscheduled) => set({ showUnscheduled })}
       />
-      <Row label={t("views.display.weekStart")} htmlFor="display-week-start">
-        <select
-          id="display-week-start"
-          className={selectClass}
-          value={view.display.weekStart}
-          onChange={(e) =>
-            view.setDisplay({
-              ...view.display,
-              weekStart: Number(e.target.value) as 0 | 1 | 6,
-            })
-          }
-        >
-          {WEEK_STARTS.map((day) => (
-            <option key={day} value={day}>
-              {t(`views.display.weekStart.${day}`)}
-            </option>
-          ))}
-        </select>
-      </Row>
+      <SelectRow
+        label={t("views.display.weekStart")}
+        id="display-week-start"
+        value={view.display.weekStart}
+        options={WEEK_STARTS}
+        text={(day) => t(`views.display.weekStart.${day}`)}
+        onChange={(weekStart) =>
+          view.setDisplay({ ...view.display, weekStart })
+        }
+      />
     </>
   );
 }
@@ -271,46 +256,27 @@ export function DisplayPanel(props: { onReset: () => void }) {
             </>
           ) : (
             <>
-              <Row label={t("views.display.group")} htmlFor="display-group">
-                <select
-                  id="display-group"
-                  className={selectClass}
-                  value={list.group}
-                  onChange={(e) => {
-                    const group = e.target.value as GroupBy;
-                    set({
-                      group,
-                      subGroup:
-                        list.subGroup === group ? "none" : list.subGroup,
-                    });
-                  }}
-                >
-                  {groupOptions.map((g) => (
-                    <option key={g} value={g}>
-                      {t(`views.groupBy.${g}`)}
-                    </option>
-                  ))}
-                </select>
-              </Row>
-              <Row
+              <SelectRow
+                label={t("views.display.group")}
+                id="display-group"
+                value={list.group}
+                options={groupOptions}
+                text={(g) => t(`views.groupBy.${g}`)}
+                onChange={(group) =>
+                  set({
+                    group,
+                    subGroup: list.subGroup === group ? "none" : list.subGroup,
+                  })
+                }
+              />
+              <SelectRow
                 label={t("views.display.subGroup")}
-                htmlFor="display-subgroup"
-              >
-                <select
-                  id="display-subgroup"
-                  className={selectClass}
-                  value={list.subGroup}
-                  onChange={(e) => set({ subGroup: e.target.value as GroupBy })}
-                >
-                  {groups
-                    .filter((g) => g === "none" || g !== list.group)
-                    .map((g) => (
-                      <option key={g} value={g}>
-                        {t(`views.groupBy.${g}`)}
-                      </option>
-                    ))}
-                </select>
-              </Row>
+                id="display-subgroup"
+                value={list.subGroup}
+                options={groups.filter((g) => g === "none" || g !== list.group)}
+                text={(g) => t(`views.groupBy.${g}`)}
+                onChange={(subGroup) => set({ subGroup })}
+              />
               <OrderingRows
                 ordering={list.ordering}
                 onChange={(ordering) => set({ ordering })}

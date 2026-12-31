@@ -1,12 +1,6 @@
 // The topology layer's first test (16 "Layers", criterion 10): Postgres, the
 // hosted Switchboard and two desktop hosts from one compose file, and an
 // issue made on one desktop reaches the other.
-//
-// Both desktops replicate the hosted workspace through `attachReplica`
-// (L7a's replica reactor, spike S1). An issue goes from desktop A's Connect to
-// A's own Switchboard, on to the hosted Switchboard, which numbers and
-// indexes it, and reaches desktop B's Switchboard and the index B's Connect
-// reads.
 import { describe, it } from "vitest";
 import { topologyEnabled } from "./enabled.ts";
 

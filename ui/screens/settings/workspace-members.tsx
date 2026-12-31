@@ -37,16 +37,9 @@ import {
   type WorkspaceDocument,
 } from "../../lib/workspace.js";
 import { useWorkspace } from "../../lib/workspace-context.js";
-import { t, type MessageKey } from "../../strings/index.js";
+import { t } from "../../strings/index.js";
 import { SettingsGroup, SettingsPage, useSaveState } from "./layout.js";
 import { useTrustedTeam } from "./use-trusted-team.js";
-
-const ROLE_LABEL: Record<Role, MessageKey> = {
-  owner: "role.owner",
-  admin: "role.admin",
-  member: "role.member",
-  guest: "role.guest",
-};
 
 const ASSIGNABLE: Role[] = ["owner", "admin", "member", "guest"];
 const toIndexRole = (role: Role) => role.toUpperCase() as IndexRole;
@@ -230,13 +223,13 @@ function MemberRow(props: {
               (!props.locked && props.roles!.includes(option)),
           ).map((option) => (
             <option key={option} value={option}>
-              {t(ROLE_LABEL[option])}
+              {t(`role.${option}`)}
             </option>
           ))}
         </select>
       ) : (
         <span className="rounded-sm bg-muted px-1.5 py-0.5 text-xs">
-          {role ? t(ROLE_LABEL[role]) : t("role.former")}
+          {role ? t(`role.${role}`) : t("role.former")}
         </span>
       )}
       {props.canManage && (
@@ -291,11 +284,7 @@ function RemoveMemberDialog(props: {
       });
       props.onClose();
     } catch (error) {
-      setFailed(
-        errorCodeOf(
-          error as { message?: string; code?: string; kind?: string },
-        ),
-      );
+      setFailed(errorCodeOf(error as Error));
       setBusy(false);
     }
   }

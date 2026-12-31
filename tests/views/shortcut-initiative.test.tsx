@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // The `I` shortcut of 06 "Keyboard shortcuts": it opens New initiative where
 // initiatives are on, and not while typing in a field.
-import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
 import { NewInitiativeHost } from "../../ui/screens/initiatives/new-initiative-host.js";
@@ -18,23 +18,6 @@ afterEach(() => {
   cleanup();
   resetReactor();
 });
-
-function press(
-  key: string,
-  target: EventTarget = document.body,
-  init: KeyboardEventInit = {},
-) {
-  act(() => {
-    target.dispatchEvent(
-      new KeyboardEvent("keydown", {
-        key,
-        bubbles: true,
-        cancelable: true,
-        ...init,
-      }),
-    );
-  });
-}
 
 const dialog = () =>
   screen.queryByRole("dialog", { name: t("initiatives.create.title") });
@@ -60,7 +43,7 @@ describe("the I shortcut", () => {
   it("opens New initiative where a visible project has initiatives on", async () => {
     await mount();
     expect(dialog()).toBeNull();
-    press("i");
+    fireEvent.keyDown(document.body, { key: "i" });
     expect(
       await screen.findByRole("dialog", {
         name: t("initiatives.create.title"),
@@ -77,11 +60,11 @@ describe("the I shortcut", () => {
     );
     const field = screen.getByLabelText("Search");
     field.focus();
-    press("i", field);
+    fireEvent.keyDown(field, { key: "i" });
     expect(dialog()).toBeNull();
     const area = document.createElement("textarea");
     document.body.append(area);
-    press("I", area);
+    fireEvent.keyDown(area, { key: "I" });
     expect(dialog()).toBeNull();
     area.remove();
   });
@@ -96,22 +79,22 @@ describe("the I shortcut", () => {
       ],
     };
     await mount(off);
-    press("i");
+    fireEvent.keyDown(document.body, { key: "i" });
     expect(dialog()).toBeNull();
     cleanup();
     await mount({ ...workspace, role: "guest" });
-    press("i");
+    fireEvent.keyDown(document.body, { key: "i" });
     expect(dialog()).toBeNull();
     cleanup();
     await mount();
-    press("i", document.body, { ctrlKey: true });
-    press("i", document.body, { metaKey: true });
+    fireEvent.keyDown(document.body, { key: "i", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "i", metaKey: true });
     expect(dialog()).toBeNull();
   });
 
   it("defaults the dialog's projects to the project of the route", async () => {
     await mount(workspace, "/acme/OPS/initiatives");
-    press("i");
+    fireEvent.keyDown(document.body, { key: "i" });
     const operations = await screen.findByRole("checkbox", { name: OPS.name });
     expect(operations.getAttribute("aria-checked")).toBe("true");
     expect(

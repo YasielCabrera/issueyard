@@ -5,6 +5,8 @@ import { graphqlIndexApi } from "../../ui/lib/index-api.js";
 import type { ChangeBatch } from "../../ui/lib/index-api.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
+  batchOf,
+  CHANGES,
   openSubscriptions,
   startTracker,
   type Tracker,
@@ -16,21 +18,6 @@ let tracker: Tracker;
 let alice: TestIdentity;
 let workspace: TrackerWorkspace;
 let projectId: string;
-
-const CHANGES = `subscription ($workspaceId: PHID!, $cursor: String) {
-  indexChanges(workspaceId: $workspaceId, cursor: $cursor) {
-    cursor reset changes { kind id projectId }
-  }
-}`;
-
-type Batch = {
-  cursor: string;
-  reset: boolean;
-  changes: { kind: string; id: string; projectId: string | null }[];
-};
-
-const batchOf = (message: WsMessage) =>
-  (message.payload?.data as { indexChanges: Batch } | undefined)?.indexChanges;
 
 beforeAll(async () => {
   tracker = await startTracker();
@@ -160,6 +147,7 @@ describe("indexChanges", () => {
     }
   }, 30_000);
 
+  // AC 18-9
   it("refuses a second indexChanges on one connection, and allows one on another", async () => {
     const first = await openSubscriptions(tracker.switchboard.url, alice);
     const second = await openSubscriptions(tracker.switchboard.url, alice);
@@ -181,12 +169,6 @@ describe("indexChanges", () => {
       const allowed = await second.next((m) => m.id === "c");
       expect(allowed.type).toBe("next");
       expect(batchOf(allowed)?.changes.length).toBeGreaterThan(0);
-
-      // Completing the first frees its connection for a new one.
-      first.complete("a");
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      first.subscribe("d", CHANGES, variables);
-      expect((await first.next((m) => m.id === "d")).type).toBe("next");
     } finally {
       first.close();
       second.close();

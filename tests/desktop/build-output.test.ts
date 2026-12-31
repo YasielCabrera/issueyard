@@ -6,12 +6,14 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { buildDesktopStack, projectRoot, startDesktopStack } from "./stack.ts";
+import {
+  buildDesktopStack,
+  connectPort,
+  projectRoot,
+  startDesktopStack,
+  switchboardPort,
+} from "./stack.ts";
 
-const switchboardPort = Number(
-  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
-);
-const connectPort = Number(process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879);
 const START = 180_000;
 
 /** 14 §8: the one policy the desktop Connect serves today, baked by the Connect build. */

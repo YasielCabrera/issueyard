@@ -20,18 +20,17 @@ import {
 import { fakeClient } from "../harness/agents/fake-client.js";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
 import { REPO_ROOT } from "../harness/switchboard/index.js";
+import { seededDesktop } from "./seeded-desktop.ts";
 import {
   buildDesktopStack,
+  connectPort,
   freshDataDir,
   startDesktopStack,
+  switchboardPort,
   type DesktopStack,
 } from "./stack.ts";
-import { hostKeyRoute } from "./switchboard-client.ts";
+import { graphql } from "./switchboard-client.ts";
 
-const switchboardPort = Number(
-  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
-);
-const connectPort = Number(process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879);
 const DEVICE_IP = "100.64.0.7";
 
 type BridgeEvent = { event: string; [key: string]: unknown };
@@ -98,27 +97,6 @@ function serveProxy(target: number): Promise<Server> {
   );
 }
 
-async function graphql<T>(
-  stack: DesktopStack,
-  token: string,
-  query: string,
-  variables = {},
-) {
-  const response = await fetch(`${stack.switchboardUrl}/graphql/issueyard`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${token}`,
-      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const body = (await response.json()) as { data?: T; errors?: unknown[] };
-  if (!body.data || body.errors?.length)
-    throw new Error(JSON.stringify(body.errors));
-  return body.data;
-}
-
 describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
   "an agent on another machine of the tailnet",
   () => {
@@ -130,6 +108,10 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
     const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "iy-tailnet-")));
     const bundle = path.join(dir, "remote", "issueyard-mcp.mjs");
     const bin = path.join(dir, "bin");
+    const { claimAndDelegate } = seededDesktop({
+      renown: () => renown,
+      owner: () => owner,
+    });
 
     beforeAll(async () => {
       buildDesktopStack();
@@ -166,32 +148,7 @@ describe.skipIf(!process.env.ISSUEYARD_STACK_TESTS)(
     it("pairs with one approval on the desktop and no code", async () => {
       if (!stack || !proxy) throw new Error("no stack");
       const token = await owner.bearerToken();
-      const claimed = await fetch(
-        `${stack.switchboardUrl}/api/issueyard/bootstrap/claim`,
-        {
-          method: "POST",
-          headers: {
-            authorization: `Bearer ${token}`,
-            origin: stack.connectUrl,
-          },
-        },
-      );
-      expect(claimed.status).toBe(200);
-      const started = await hostKeyRoute(
-        stack.switchboardUrl,
-        token,
-        "start",
-        stack.connectUrl,
-      );
-      await renown.approveConsole(started.body.approveUrl ?? "", owner.name);
-      for (let i = 0; i < 60; i++) {
-        if (
-          (await hostKeyRoute(stack.switchboardUrl, token, "status")).body
-            .state === "delegated"
-        )
-          break;
-        await new Promise((resolve) => setTimeout(resolve, 500));
-      }
+      await claimAndDelegate(stack);
       await graphql(stack, token, "mutation { createAccount { address } }");
       const { createWorkspace } = await graphql<{
         createWorkspace: { workspaceId: string };

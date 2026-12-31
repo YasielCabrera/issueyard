@@ -12,7 +12,7 @@
 // own, every read and write through the switchboard (spec 02 "Read path").
 import config from "../../powerhouse.config.json" with { type: "json" };
 import switchboard, { withoutHostedGuard } from "../switchboard/host.js";
-import connect from "../connect/host.js";
+import connect, { remoteReactor } from "../connect/host.js";
 
 /** @satisfies {PHHost} */
 export default {
@@ -20,22 +20,7 @@ export default {
 
   runner: {
     module: "@powerhousedao/desktop/runner",
-    // NATIVE WINDOW: two ways to get one (headless verbs need neither).
-    //
-    // 1. BUILDER-OWNED IDENTITY (recommended, no Rust): run
-    //    `ph generate desktop-shell` to scaffold hosts/desktop/app.json.
-    //    `ph run desktop dev` projects it into a generated Tauri shell that
-    //    depends on the published ph-desktop-shell crate and opens the window
-    //    around this stack; `ph run desktop build` produces installers for
-    //    this OS (nsis / app+dmg / deb+appimage). Needs Rust + the Tauri CLI.
-    //
-    // 2. PREBUILT/HAND-MAINTAINED shell: point `shell.project` at a checkout.
-    // shell: {
-    //   project: "../ph-win-desktop",
-    //   window: { title: "issueyard", width: 1440, height: 900 },
-    //   tray: true,
-    //   fileAssociations: [".phd"],
-    // },
+    // app.json sets the window's identity and the vendored shell crate.
   },
 
   profile: {
@@ -165,32 +150,7 @@ export default {
       // host: Connect builds no browser reactor, so the window holds no
       // PGlite or second copy of every document (spec 02 "Read path" has the
       // memory measured). The web Connect keeps `worker`.
-      // `drives` lists every drive the server member serves, by the URL it
-      // reports (key-sorted). (After `ph generate hosts`,
-      // `{ $item: ["url"] }` is switchboard.drives.$item.url from
-      // ../switchboard/outputs.js.)
-      reactor: {
-        protocol: connect.reactor.protocol,
-        backends: {
-          sb: {
-            kind: "remote",
-            remote: {
-              url: {
-                $output: {
-                  host: "switchboard",
-                  path: ["drives", "system", "url"],
-                },
-              },
-            },
-          },
-        },
-        drives: {
-          $map: {
-            over: { $output: { host: "switchboard", path: ["drives"] } },
-            to: { slug: { $key: true }, remote: { url: { $item: ["url"] } } },
-          },
-        },
-      },
+      reactor: remoteReactor,
     },
   },
 };

@@ -10,14 +10,19 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "../../components/ui/tooltip.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
-import type { WorkspaceData } from "../../lib/workspace.js";
-import { ALICE, BOB, project, workspace } from "../testing/documents.js";
+import {
+  BOB,
+  project,
+  workspace,
+  workspaceData,
+} from "../testing/documents.js";
 import { InboxApiProvider } from "./api.js";
 import { InboxRoute, validateInboxSearch } from "./route.js";
 import { resetCounts } from "./counts.js";
 import { setDeviceEnabled } from "./desktop.js";
 import { InboxEffects } from "./signals.js";
 import { FakeInboxApi, item } from "./testing/fake-inbox-api.js";
+import { FakeNotification } from "./testing/fake-notification.js";
 
 vi.mock("../../lib/account.js", async (orig) => ({
   ...(await orig<object>()),
@@ -27,20 +32,6 @@ vi.mock("../../lib/account.js", async (orig) => ({
     ready: true,
   }),
 }));
-
-class FakeNotification {
-  static permission = "granted";
-  static requestPermission = vi.fn();
-  static shown: FakeNotification[] = [];
-  onclick: (() => void) | null = null;
-  constructor(
-    public title: string,
-    public options?: { body?: string; tag?: string },
-  ) {
-    FakeNotification.shown.push(this);
-  }
-  close() {}
-}
 
 beforeEach(() => {
   resetCounts();
@@ -53,19 +44,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const data = (): WorkspaceData => ({
-  driveId: "drive",
-  slug: "acme",
-  workspace: workspace({
-    members: [{ address: BOB, handle: "bob", displayName: "Bob" }],
-  }),
+const data = () => ({
+  ...workspaceData(
+    workspace({
+      members: [{ address: BOB, handle: "bob", displayName: "Bob" }],
+    }),
+  ),
   projects: [project({ key: "IY" })],
-  issues: [],
-  plans: [],
-  me: ALICE,
-  role: "owner",
-  roleFor: () => "member",
-  folders: new Map(),
 });
 
 /** The inbox at /acme/inbox with one recent unread item, `mine`, and the

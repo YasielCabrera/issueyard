@@ -122,7 +122,7 @@ Later sources override earlier ones:
 
 ### What creation dispatches
 
-1. The client creates an `issueyard/issue` document in the project's folder with `INIT_ISSUE`. The input carries client-generated values: `projectId`, `title`, `description`, `revisionId` (becomes `descriptionRevisionId`; reducers never create revision ids), `statusId`, `sortKey`, `priority`, `assignees`, `labelIds`, `estimate`, `startDate`, `dueDate`, `cycleId`, `initiativeId`, `parentId`, `source: NATIVE`. `createdAt` is the operation's `at`, and `createdBy` comes from the signer.
+1. The client creates an `issueyard/issue` document at the drive's root with `INIT_ISSUE`. The input carries client-generated values: `projectId`, `title`, `description`, `revisionId` (becomes `descriptionRevisionId`; reducers never create revision ids), `statusId`, `sortKey`, `priority`, `assignees`, `labelIds`, `estimate`, `startDate`, `dueDate`, `cycleId`, `initiativeId`, `parentId`, `source: NATIVE`. `createdAt` is the operation's `at`, and `createdBy` comes from the signer.
 2. `sortKey` places the issue at the top of its status column ([Sort keys](#sort-keys)).
 3. Files dropped into the dialog were hashed and previewed from local blobs while it was open, and nothing was uploaded. Each becomes an `ADD_ATTACHMENT` after `INIT_ISSUE`, and its bytes upload after that ([Attachments](#attachments)).
 4. The publish toggle adds `REQUEST_PUBLISH`.

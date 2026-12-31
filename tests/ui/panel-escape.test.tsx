@@ -2,26 +2,19 @@
 // Escape in the side panel (05 "Editing", "Issue detail layout"): in the
 // title it reverts the edit and leaves the field; the next Escape, with
 // focus out of the field, closes the panel.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute,
-  createRouter,
-  RouterProvider,
-} from "@tanstack/react-router";
-import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
-import type { IssueAction, WorkspaceData } from "../../ui/lib/workspace.js";
+import type { IssueAction } from "../../ui/lib/workspace.js";
 import {
-  ALICE,
   project,
   issue,
   workspace,
+  workspaceData,
 } from "../../ui/screens/testing/documents.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
+import { renderInRouter } from "../../ui/screens/testing/render.js";
 import { IssuePanelHost } from "../../ui/screens/issue/issue-panel.js";
 import { t } from "../../ui/strings/index.js";
 import { resetReactor } from "../views/reactor-mock.js";
@@ -49,12 +42,6 @@ vi.mock("@powerhousedao/reactor-browser", async (orig) => {
   };
 });
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 afterEach(() => {
   cleanup();
   resetReactor();
@@ -68,36 +55,19 @@ function renderPanel() {
     number: 1,
     title: "Fix login redirect",
   });
-  const ws = workspace();
-  const data: WorkspaceData = {
-    driveId: "drive",
-    slug: "acme",
-    workspace: ws,
+  const data = {
+    ...workspaceData(workspace()),
     projects: [iy],
     issues: [document],
-    plans: [],
-    me: ALICE,
-    role: "owner",
-    roleFor: () => "owner",
-    folders: new Map(),
   };
-  const page = () => (
+  const { router } = renderInRouter(
     <WorkspaceProvider data={data}>
       <IndexApiProvider api={new FakeIndexApi()}>
-        <TooltipProvider>
-          <IssuePanelHost />
-        </TooltipProvider>
+        <IssuePanelHost />
       </IndexApiProvider>
-    </WorkspaceProvider>
+    </WorkspaceProvider>,
+    "/acme/IY?issue=IY-1",
   );
-  const root = createRootRoute();
-  const router = createRouter({
-    routeTree: root.addChildren([
-      createRoute({ getParentRoute: () => root, path: "$", component: page }),
-    ]),
-    history: createMemoryHistory({ initialEntries: ["/acme/IY?issue=IY-1"] }),
-  });
-  render(<RouterProvider router={router} />);
   return router;
 }
 

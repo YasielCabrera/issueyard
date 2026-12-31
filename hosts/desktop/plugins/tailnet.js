@@ -41,13 +41,10 @@ const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
  * @property {() => string | null} owner
  */
 
-/**
- * @param {NodeJS.ProcessEnv} [env]
- * @param {(path: string) => boolean} [exists]
- */
-export function tailscaleBinary(env = process.env, exists = existsSync) {
-  if (env.ISSUEYARD_TAILSCALE_BIN) return env.ISSUEYARD_TAILSCALE_BIN;
-  return CANDIDATES.find((path) => exists(path)) ?? "tailscale";
+export function tailscaleBinary() {
+  if (process.env.ISSUEYARD_TAILSCALE_BIN)
+    return process.env.ISSUEYARD_TAILSCALE_BIN;
+  return CANDIDATES.find((path) => existsSync(path)) ?? "tailscale";
 }
 
 /**
@@ -133,16 +130,10 @@ function servedUrl(config, port) {
 }
 
 /**
- * @param {{ bin: string, port?: number | undefined, owner: () => string | null, timeoutMs?: number, now?: () => number }} options
+ * @param {{ bin: string, port?: number | undefined, owner: () => string | null, timeoutMs?: number }} options
  * @returns {Tailnet}
  */
-export function createTailnet({
-  bin,
-  port,
-  owner,
-  timeoutMs = 3000,
-  now = Date.now,
-}) {
+export function createTailnet({ bin, port, owner, timeoutMs = 3000 }) {
   /** @type {Map<string, { at: number, value: Promise<any> }>} */
   const cache = new Map();
   /**
@@ -152,9 +143,9 @@ export function createTailnet({
    */
   const cached = (key, ttlMs, args) => {
     const hit = cache.get(key);
-    if (hit && now() - hit.at < ttlMs) return hit.value;
+    if (hit && Date.now() - hit.at < ttlMs) return hit.value;
     const value = runJson(bin, args, timeoutMs);
-    cache.set(key, { at: now(), value });
+    cache.set(key, { at: Date.now(), value });
     value.then((result) => {
       if (result === null && cache.get(key)?.value === value) cache.delete(key);
     });

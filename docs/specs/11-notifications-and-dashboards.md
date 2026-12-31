@@ -61,7 +61,7 @@ The effective watchers of an issue come from one pure function, shared by Connec
 4. Add everyone with a `Watcher {subscribed: true}` entry.
 5. Keep only eligible people (recipient rule 4).
 
-`WATCH {address}` and `UNWATCH {address}` write the explicit entries. The issue header's **Watching** toggle shows the user's effective state and writes the opposite entry for them. **Manage watchers** lists effective watchers with the reason (Creator, Assignee, Commented, Mentioned, Added). Admins and owners add or remove anyone there. Members and guests see the list and change only themselves: `WATCH` and `UNWATCH` for another address are admin-only operations ([03](03-domain-model.md#issue-issueyardissue), [14 §4](14-security.md#4-authorization-invariants)). The UI and the `watchAction` helper refuse another address for a member or guest. The issue policy can't compare an operation's input with its signer, so a raw client can still write one. The `issue_watchers` index table keeps the explicit entries.
+`WATCH {address}` and `UNWATCH {address}` write the explicit entries. The issue header's **Watching** toggle shows the user's effective state and writes the opposite entry for them. **Manage watchers** lists effective watchers with the reason (Creator, Assignee, Commented, Mentioned, Added). Admins and owners add or remove anyone there. Members and guests see the list and change only themselves: `WATCH` and `UNWATCH` for another address are admin-only operations ([03](03-domain-model.md#issue-issueyardissue), [14 §4](14-security.md#4-authorization-invariants)). The UI and the `watchAction` helper refuse another address for a member or guest. The issue policy can't compare an operation's input with its signer, so a raw client can still write one.
 
 Because auto-watch is computed, changing the workspace default or a member's own setting applies to every issue of that workspace, including past activity. It's a Plan stores a row at the time of the action instead; we accept the difference for a simpler model.
 
@@ -87,7 +87,7 @@ Rules:
 - The link text is a snapshot. Renderers show the member's current display name and fall back to the snapshot.
 - `@handle` resolves against `MemberProfile.handle` first, then `githubLogin`, ignoring case ([03](03-domain-model.md#workspace-issueyardworkspace)). Text that resolves to no one stays plain.
 - Nothing inside code spans, code blocks or another link's text is a mention, nor is `@` after a letter, digit, `.`, `_` or `-`, so `a@b.com` is not one.
-- Agent mentions notify nobody. They are recorded in the `activity` row's summary so the [agent API](10-agent-api.md) can show an agent where it was mentioned.
+- Agent mentions notify nobody.
 - The editor warns when a mentioned member can't read the project ("Bob can't see this project"); no notification is created for them.
 - Only newly added mentions notify. The notifier remembers which members each text has already notified, so saving the same text again stays quiet.
 - Rendered mentions are chips that open the member's profile card.

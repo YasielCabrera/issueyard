@@ -3,9 +3,13 @@ import "fake-indexeddb/auto";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
-import type { WorkspaceData } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { ALICE, project, workspace } from "../testing/documents.js";
+import {
+  ALICE,
+  project,
+  workspace,
+  workspaceData,
+} from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
 import { InboxApiProvider } from "./api.js";
 import { resetCounts } from "./counts.js";
@@ -23,28 +27,18 @@ vi.mock("../../lib/account.js", async (orig) => ({
 }));
 
 beforeEach(() => resetCounts());
-afterEach(cleanup);
 
-const shared: WorkspaceData = {
-  driveId: "drive",
-  slug: "acme",
-  workspace: workspace({ members: [] }),
+const data = {
+  ...workspaceData(workspace({ members: [] })),
   projects: [project({ key: "IY" })],
-  issues: [],
-  plans: [],
-  me: ALICE,
-  role: "owner",
-  roleFor: () => "member",
-  folders: new Map(),
 };
-const data = () => shared;
 
-const workspaceId = shared.workspace.header.id;
+const workspaceId = data.workspace.header.id;
 
 function page(api: FakeInboxApi, selected?: string) {
   return renderInRouter(
     <InboxApiProvider api={api}>
-      <WorkspaceProvider data={data()}>
+      <WorkspaceProvider data={data}>
         <InboxPage selected={selected} onSelect={vi.fn()} />
       </WorkspaceProvider>
     </InboxApiProvider>,
@@ -121,7 +115,7 @@ describe("the inbox's offline copy", () => {
       hasMore: false,
     };
     const before = await import("./offline-cache.js");
-    await before.saveInbox("0xme", "ws-1", copy, new Date());
+    await before.saveInbox("0xme", "ws-1", copy);
 
     vi.resetModules();
     const reloaded = await import("./offline-cache.js");

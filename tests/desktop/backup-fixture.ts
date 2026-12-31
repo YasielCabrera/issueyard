@@ -15,6 +15,23 @@ import { BACKUP_ITEMS } from "../../subgraphs/issueyard/desktop-backup.ts";
 export const OWNER = "0x00000000000000000000000000000000000000aa";
 export const OTHER = "0x00000000000000000000000000000000000000bb";
 
+/** A plugin logger that keeps its lines. */
+export function logger() {
+  const lines: string[] = [];
+  return {
+    lines,
+    events: () =>
+      lines.map((line) => (JSON.parse(line) as { event: string }).event),
+    info: (line: string) => lines.push(line),
+    warn: (line: string) => lines.push(line),
+  };
+}
+
+/** The error code a route answered. */
+export async function codeOf(response: Response) {
+  return ((await response.json()) as { error?: { code: string } }).error?.code;
+}
+
 export type FakeData = {
   /** Written into every file, so a test can tell two data folders apart. */
   label: string;

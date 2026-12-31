@@ -13,11 +13,7 @@ import { REPO_ROOT, freshDataDir } from "../switchboard/index.js";
 import { startTracker, type Tracker } from "../tracker/index.js";
 import { installTimeline, SeedTimeline } from "./timeline.js";
 
-export {
-  SeedTimeline,
-  installTimeline,
-  installedTimeline,
-} from "./timeline.js";
+export { SeedTimeline } from "./timeline.js";
 
 /** The order of P-256: a private key is below it. */
 const P256_ORDER = BigInt(
@@ -61,16 +57,12 @@ export function seededKeypair(seed: number, dir: string): string {
 export type SeededTracker = Tracker & { timeline: SeedTimeline };
 
 /** Starts a tracker whose writes come from `seed`'s timeline. One per process at a time. */
-export async function startSeededTracker(
-  seed: number,
-  options: { dataDir?: string; keepData?: boolean } = {},
-): Promise<SeededTracker> {
+export async function startSeededTracker(seed: number): Promise<SeededTracker> {
   const timeline = new SeedTimeline(seed);
   installTimeline(timeline);
   const keyDir = freshDataDir(`seed-key-${seed}`);
   try {
     const tracker = await startTracker({
-      ...options,
       package: {
         subgraphs: `${REPO_ROOT}/tests/harness/seed/subgraphs.ts`,
         processors: `${REPO_ROOT}/tests/harness/seed/processors.ts`,

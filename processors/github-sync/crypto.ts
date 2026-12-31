@@ -21,10 +21,8 @@ export function encryptToken(
   return `v1.${Buffer.concat([iv, tag, ciphertext]).toString("base64")}`;
 }
 
-export function decryptToken(
-  stored: string,
-  key: Buffer = requireKey(),
-): string {
+export function decryptToken(stored: string): string {
+  const key = requireKey();
   if (!stored.startsWith("v1."))
     throw new GitHubError(
       "INVALID_INPUT",

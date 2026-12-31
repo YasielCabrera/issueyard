@@ -17,6 +17,7 @@ import { setGitHubPushQueue, suppressPr } from "../automation/index.js";
 import {
   documentViewReader,
   documentsOfType,
+  drivesOf,
   runRecovery,
   systemClock,
 } from "../shared/index.js";
@@ -30,8 +31,7 @@ import {
   type ConnectionInfo,
   type Dispatch,
 } from "./connections.js";
-import { lookup } from "node:dns/promises";
-import type { HostResolver } from "./hosts.js";
+import { defaultResolver, type HostResolver } from "./hosts.js";
 import { logGitHub } from "./log.js";
 import { up } from "./migrations.js";
 import { GithubSync } from "./processor.js";
@@ -59,6 +59,9 @@ type DoubleHook = {
 };
 const hook = () =>
   (globalThis as Record<symbol, DoubleHook | undefined>)[DOUBLE_HOOK];
+const clientId = () => hook()?.clientId ?? appClientId();
+const resolveHost: HostResolver = (host) =>
+  hook()?.resolveHost?.(host) ?? defaultResolver(host);
 
 let openedFor: unknown;
 let opened:
@@ -75,10 +78,6 @@ function portsOf(
   store: TokenStore,
 ): ServicePorts {
   const read = documentViewReader(module);
-  const clientId = () => hook()?.clientId ?? appClientId();
-  const resolveHost: HostResolver = (host) =>
-    hook()?.resolveHost?.(host) ??
-    lookup(host, { all: true }).then((rows) => rows.map((row) => row.address));
   const sources = new TokenSources(store, {
     clock: systemClock,
     clientId,
@@ -95,17 +94,8 @@ function portsOf(
     sources,
     hostKey: () => module.host?.key,
     async driveOf(id) {
-      const indexer = module.getReadModel<{
-        getIncoming(
-          id: string,
-          types: string[],
-        ): Promise<{ results: { sourceId: string }[]; nextCursor?: string }>;
-      }>("document-indexer");
-      const page = await indexer.getIncoming(id, ["child", "drive/child"]);
-      const parents = new Set(page.results.map((edge) => edge.sourceId));
-      if (!page.nextCursor && parents.size === 1)
-        return page.results[0].sourceId;
-      return undefined;
+      const drives = await drivesOf(module, id);
+      return drives.length === 1 ? drives[0] : undefined;
     },
     async execute(documentId, actions) {
       const { id } = await module.dispatch.execute(documentId, "main", actions);
@@ -163,20 +153,8 @@ export const githubSyncFactoryBuilder: ProcessorFactoryBuilder = (
     const db =
       await module.relationalDb.createNamespace<GithubSyncDB>(NAMESPACE);
     await up(db);
-    const store = new TokenStore(
-      db,
-      systemClock,
-      (host) =>
-        hook()?.resolveHost?.(host) ??
-        lookup(host, { all: true }).then((rows) =>
-          rows.map((row) => row.address),
-        ),
-    );
-    const service = new GithubSyncService(
-      db,
-      portsOf(module, store),
-      () => hook()?.clientId ?? appClientId(),
-    );
+    const store = new TokenStore(db, systemClock, resolveHost);
+    const service = new GithubSyncService(db, portsOf(module, store), clientId);
     if (module.http) {
       registerRoutes(module.http, () => githubSync());
       if (!isDesktop())

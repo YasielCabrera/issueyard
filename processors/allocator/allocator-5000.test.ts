@@ -39,6 +39,5 @@ describe("allocator at 5,000 issues", () => {
       numbers: 0,
       floors: 0,
     });
-    // The file's budget: CI shards by file and keeps each under 20 seconds.
   }, 60_000);
 });

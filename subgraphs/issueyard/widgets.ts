@@ -8,22 +8,32 @@ import type {
   SchemaBuilder,
   SubgraphSchemaEntry,
 } from "@powerhousedao/reactor-api";
-import { createHash } from "node:crypto";
 import { sql, type Expression, type SqlBool } from "kysely";
 import { ph } from "document-model";
 import {
   ACTIVITY_TYPE_FAMILIES,
   ACTIVITY_TYPE_PREFIXES,
-  familyOfType,
 } from "../../packages/activity/src/index.js";
-import { forecast } from "../../packages/planning/src/forecast.js";
-import { cycleState, utcDay } from "../../packages/planning/src/cycles.js";
-import { serverToday } from "../../processors/shared/index.js";
+import {
+  dayNumber,
+  dayText,
+  forecast,
+} from "../../packages/planning/src/forecast.js";
+import {
+  cycleState,
+  DAY_MS,
+  utcDay,
+} from "../../packages/planning/src/cycles.js";
+import { chunks, serverToday } from "../../processors/shared/index.js";
+import { argsHash, decodeCursor, encodeCursor } from "./cursor.js";
 import { invalid, limit, notFound } from "./errors.js";
 import type { IssueyardSubgraph } from "./index.js";
+import { ACTIVITY_COLUMNS, activityRow } from "./plans.js";
 import {
+  json,
   matchingIssues,
   readable,
+  requireReadableIssue,
   issueGroups,
   type IndexReader,
   type Scope,
@@ -56,22 +66,17 @@ type WidgetQueryArgs = {
 };
 type MeasureName = "COUNT" | "POINTS";
 
-const DAY_MS = 86_400_000;
 const MAX_BARS = 100;
 const CHUNK = 5_000;
 const WEEK_PACK = 13;
 
 const ms = (value: unknown) => new Date(value as string | Date).getTime();
 const iso = (value: unknown) => new Date(value as string | Date).toISOString();
-const dayNumber = (day: string) => Math.floor(Date.parse(day) / DAY_MS);
-const dayText = (number: number) =>
-  new Date(number * DAY_MS).toISOString().slice(0, 10);
 
-function chunks<T>(values: T[], size = CHUNK): T[][] {
-  const result: T[][] = [];
-  for (let index = 0; index < values.length; index += size)
-    result.push(values.slice(index, index + size));
-  return result;
+function append<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const values = map.get(key);
+  if (values) values.push(value);
+  else map.set(key, [value]);
 }
 
 function issueQuery(
@@ -101,13 +106,9 @@ async function estimatesOn(
     .where(readable(scope, "projects", "id"));
   if (projectIds) query = query.where("id", "in", projectIds);
   const rows = await query.execute();
-  return rows.some((row) => {
-    const features: unknown =
-      typeof row.features === "string"
-        ? (JSON.parse(row.features) as unknown)
-        : row.features;
-    return Boolean((features as Record<string, boolean> | null)?.estimates);
-  });
+  return rows.some((row) =>
+    Boolean(json<Record<string, boolean>>(row.features, {}).estimates),
+  );
 }
 
 async function effectiveMeasure(
@@ -119,8 +120,6 @@ async function effectiveMeasure(
   if (measure === "COUNT") return "COUNT";
   return (await estimatesOn(db, scope, projectIds)) ? "POINTS" : "COUNT";
 }
-
-// ---- issueCount, issueBreakdown ----
 
 export async function issueCount(
   db: IndexReader,
@@ -199,8 +198,6 @@ export async function issueBreakdown(
     args.measure,
     query.projectId ? [query.projectId] : null,
   );
-  const amount = (count: number, estimate: number | null) =>
-    measure === "POINTS" ? Number(estimate ?? 0) : count;
 
   if (by === "LABEL")
     return capBars(await labelBars(db, scope, query, measure));
@@ -212,7 +209,7 @@ export async function issueBreakdown(
     0,
   );
   const value = (group: (typeof groups)[number]) =>
-    amount(group.count, group.estimateSum);
+    measure === "POINTS" ? Number(group.estimateSum ?? 0) : group.count;
 
   if (by === "STATUS" && query.projectId) {
     const statuses = await db
@@ -333,16 +330,16 @@ async function labelBars(
 ): Promise<Bar[]> {
   const rows = await matchingIssues(db, scope, issueQuery(query));
   const labelsOf = new Map<string, string[]>();
-  for (const ids of chunks(rows.map((row) => row.id)))
+  for (const ids of chunks(
+    rows.map((row) => row.id),
+    CHUNK,
+  ))
     for (const link of await db
       .selectFrom("issue_labels")
       .select(["issue_id", "label_id"])
       .where("issue_id", "in", ids)
       .execute())
-      labelsOf.set(link.issue_id, [
-        ...(labelsOf.get(link.issue_id) ?? []),
-        link.label_id,
-      ]);
+      append(labelsOf, link.issue_id, link.label_id);
   const labels = await db
     .selectFrom("labels")
     .select(["id", "name", "color"])
@@ -373,8 +370,6 @@ async function labelBars(
   return largestFirst([...bars.values()]);
 }
 
-// ---- throughput ----
-
 const mondayOf = (day: string) => {
   const number = dayNumber(day);
   return dayText(number - ((new Date(number * DAY_MS).getUTCDay() + 6) % 7));
@@ -399,7 +394,7 @@ export function completionMoment(
 
 async function stretchesOf(db: IndexReader, issueIds: string[]) {
   const rows = [];
-  for (const ids of chunks(issueIds))
+  for (const ids of chunks(issueIds, CHUNK))
     rows.push(
       ...(await db
         .selectFrom("status_history")
@@ -435,10 +430,7 @@ async function throughputCounts(
     db,
     rows.map((row) => row.id),
   ))
-    history.set(stretch.issue_id, [
-      ...(history.get(stretch.issue_id) ?? []),
-      stretch,
-    ]);
+    append(history, stretch.issue_id, stretch);
   for (const stretches of history.values()) {
     const moment = completionMoment(stretches);
     if (moment !== null) bump(completed, moment);
@@ -502,8 +494,6 @@ export async function throughputDays(
     completed: completed[index],
   }));
 }
-
-// ---- pulse and activityFeed ----
 
 function checkZone(timeZone: string) {
   try {
@@ -600,7 +590,7 @@ export async function pulse(
     const bucket = hourly
       ? sql<string>`to_char(date_trunc('hour', activity.at at time zone ${query.timeZone}), 'YYYY-MM-DD"T"HH24')`
       : sql<string>`to_char(date_trunc('day', activity.at at time zone ${query.timeZone}), 'YYYY-MM-DD')`;
-    for (const part of ids ? chunks(ids) : [null]) {
+    for (const part of ids ? chunks(ids, CHUNK) : [null]) {
       let rows = activityBase(db, scope, query)
         .select([bucket.as("bucket"), sql<number>`count(*)`.as("n")])
         .where("activity.at", ">=", from)
@@ -663,22 +653,13 @@ function familyCondition(family: string): Expression<SqlBool> {
 }
 
 function readActivityCursor(after: string, hash: string) {
-  let value: { h?: unknown; at?: unknown; id?: unknown };
-  try {
-    value = JSON.parse(
-      Buffer.from(after, "base64url").toString(),
-    ) as typeof value;
-  } catch {
-    return invalid("after", "The cursor isn't valid.");
-  }
+  const value = decodeCursor(after, hash);
   if (
-    typeof value?.at !== "string" ||
+    typeof value.at !== "string" ||
     typeof value.id !== "string" ||
     Number.isNaN(Date.parse(value.at))
   )
     return invalid("after", "The cursor isn't valid.");
-  if (value.h !== hash)
-    return invalid("after", "The cursor comes from other arguments.");
   return { at: new Date(value.at), id: value.id };
 }
 
@@ -697,23 +678,7 @@ export async function activityFeed(
   limit("first", args.first, 100);
   let rows = activityBase(db, scope, args.query)
     .leftJoin("plans", "plans.id", "activity.plan_id")
-    .select([
-      "activity.id",
-      "activity.issue_id",
-      "activity.plan_id",
-      "activity.operation_id",
-      "activity.type",
-      "activity.actor_kind",
-      "activity.actor_address",
-      "activity.agent_id",
-      "activity.actor_label",
-      "activity.agent_call_id",
-      "activity.at",
-      "activity.summary",
-      "issues.key as issue_key",
-      "issues.title as issue_title",
-      "plans.number as plan_number",
-    ])
+    .select(ACTIVITY_COLUMNS)
     .orderBy("activity.at", "desc")
     .orderBy("activity.id", "desc");
   if (args.issueId) rows = rows.where("activity.issue_id", "=", args.issueId);
@@ -725,20 +690,13 @@ export async function activityFeed(
     );
   }
   const ids = await filteredIds(db, scope, args.query);
-  if (ids) {
-    if (ids.length === 0) return { rows: [], endCursor: null, hasMore: false };
-  }
-  const hash = createHash("sha256")
-    .update(
-      JSON.stringify({
-        query: args.query,
-        issueId: args.issueId,
-        actor: args.actor,
-        families: args.families,
-      }),
-    )
-    .digest("base64url")
-    .slice(0, 16);
+  if (ids?.length === 0) return { rows: [], endCursor: null, hasMore: false };
+  const hash = argsHash({
+    query: args.query,
+    issueId: args.issueId,
+    actor: args.actor,
+    families: args.families,
+  });
   if (args.after) {
     const cursor = readActivityCursor(args.after, hash);
     rows = rows.where((eb) =>
@@ -752,7 +710,7 @@ export async function activityFeed(
     );
   }
   const parts: Awaited<ReturnType<typeof rows.execute>>[] = [];
-  for (const part of ids ? chunks(ids) : [null])
+  for (const part of ids ? chunks(ids, CHUNK) : [null])
     parts.push(
       await (part ? rows.where("activity.issue_id", "in", part) : rows)
         .limit(args.first + 1)
@@ -769,51 +727,20 @@ export async function activityFeed(
   const page = found.slice(0, args.first);
   const last = page.at(-1);
   return {
-    rows: page.map((row) => ({
-      id: row.id,
-      issueId: row.issue_id,
-      issueKey: row.issue_key,
-      issueTitle: row.issue_title,
-      planId: row.plan_id,
-      planNumber: row.plan_number,
-      operationId: row.operation_id,
-      type: row.type,
-      family: familyOfType(row.type),
-      actor: {
-        kind: row.actor_kind,
-        address: row.actor_address,
-        agentId: row.agent_id,
-        label: row.actor_label,
-      },
-      agentCallId: row.agent_call_id,
-      at: row.at,
-      summary: (typeof row.summary === "string"
-        ? JSON.parse(row.summary)
-        : row.summary) as Record<string, unknown>,
-    })),
+    rows: page.map(activityRow),
     endCursor: last
-      ? Buffer.from(
-          JSON.stringify({ h: hash, at: iso(last.at), id: last.id }),
-        ).toString("base64url")
+      ? encodeCursor(hash, { at: iso(last.at), id: last.id })
       : null,
     hasMore: found.length > args.first,
   };
 }
-
-// ---- statusHistory ----
 
 export async function statusHistory(
   db: IndexReader,
   scope: Scope,
   args: { issueId: string },
 ) {
-  const issue = await db
-    .selectFrom("issues")
-    .select("id")
-    .where("id", "=", args.issueId)
-    .where(readable(scope, "issues", "id"))
-    .executeTakeFirst();
-  if (!issue) return notFound("issue");
+  await requireReadableIssue(db, scope, args.issueId);
   const rows = await db
     .selectFrom("status_history")
     .select(["status_id", "category", "entered_at", "left_at"])
@@ -827,8 +754,6 @@ export async function statusHistory(
     leftAt: row.left_at ? iso(row.left_at) : null,
   }));
 }
-
-// ---- burnup ----
 
 type Stretch = { entered: number; left: number | null };
 const covers = (stretch: Stretch, end: number) =>
@@ -928,14 +853,11 @@ export async function burnup(
       .execute();
     membership = new Map();
     for (const row of stretches)
-      membership.set(row.issue_id, [
-        ...(membership.get(row.issue_id) ?? []),
-        {
-          entered: ms(row.entered_at),
-          left: row.left_at ? ms(row.left_at) : null,
-        },
-      ]);
-    for (const ids of chunks([...membership.keys()]))
+      append(membership, row.issue_id, {
+        entered: ms(row.entered_at),
+        left: row.left_at ? ms(row.left_at) : null,
+      });
+    for (const ids of chunks([...membership.keys()], CHUNK))
       issues.push(...(await scoped().where("issues.id", "in", ids).execute()));
   } else if (source.kind === "INITIATIVE") {
     if (!source.initiativeId)
@@ -971,14 +893,11 @@ export async function burnup(
     db,
     issues.map((issue) => issue.id),
   ))
-    history.set(stretch.issue_id, [
-      ...(history.get(stretch.issue_id) ?? []),
-      {
-        category: stretch.category,
-        entered: ms(stretch.entered_at),
-        left: stretch.left_at ? ms(stretch.left_at) : null,
-      },
-    ]);
+    append(history, stretch.issue_id, {
+      category: stretch.category,
+      entered: ms(stretch.entered_at),
+      left: stretch.left_at ? ms(stretch.left_at) : null,
+    });
 
   const weight = (issue: (typeof issues)[number]) =>
     measure === "POINTS" ? Number(issue.estimate ?? 0) : 1;

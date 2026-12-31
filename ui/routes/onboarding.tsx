@@ -7,7 +7,7 @@ import {
   useTheme,
 } from "@powerhousedao/reactor-browser";
 import { createFileRoute } from "@tanstack/react-router";
-import { Check, Laptop, LoaderCircle, RotateCw } from "lucide-react";
+import { Check, Laptop, RotateCw } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { CopyButton } from "../components/copy-button.js";
 import { failureReport } from "../components/failure.js";
@@ -24,7 +24,7 @@ import {
   type ClaimResult,
   type HostKeyResult,
 } from "../lib/first-run.js";
-import { shortAddress } from "../lib/short-address.js";
+import { shortAddress } from "../../document-models/shared/handles.js";
 import { SceneryPage } from "../shell/art.js";
 import { BrandMark } from "../shell/brand.js";
 import { CredentialBanner } from "../shell/credential-banner.js";
@@ -34,6 +34,7 @@ import {
   homeSelectionReady,
   type HomeSelection,
 } from "../screens/onboarding/home-choice.js";
+import { Progress } from "../screens/onboarding/account-step.js";
 import { HomeAccountStep } from "../screens/onboarding/home-account-step.js";
 import { chooseHome } from "../lib/home-store.js";
 import { useHostedHome } from "../lib/hosted-home.js";
@@ -97,18 +98,6 @@ function Onboarding() {
       <BrandMark />
       {step}
     </SceneryPage>
-  );
-}
-
-function Progress(props: { label: string }) {
-  return (
-    <p
-      role="status"
-      className="flex items-center justify-center gap-2 text-sm text-muted-foreground"
-    >
-      <LoaderCircle aria-hidden className="size-4 animate-spin" />
-      {props.label}
-    </p>
   );
 }
 

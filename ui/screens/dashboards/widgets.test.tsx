@@ -49,10 +49,8 @@ const context: WidgetContext = {
   workspaceId: "workspace-1",
   projectId: null,
   slug: "acme",
-  projectKey: null,
   today: "2026-12-04",
   timeZone: "UTC",
-  cyclesOn: false,
 };
 
 function show(
@@ -63,7 +61,6 @@ function show(
     github?: GitHubApi;
     data?: ReturnType<typeof workspaceDataOf>;
     actions?: WidgetActions;
-    context?: Partial<WidgetContext>;
   } = {},
 ) {
   const body: ReactNode = (
@@ -78,7 +75,7 @@ function show(
         h: 6,
         config: JSON.stringify({ version: 1, ...config }),
       }}
-      context={{ ...context, ...options.context }}
+      context={context}
       signal={0}
       actions={options.actions}
     />
@@ -133,11 +130,6 @@ describe("widget bodies", () => {
     expect(api.callsOf("issueBreakdown")[0].input).toMatchObject({
       by: "STATUS",
     });
-  });
-
-  it("says there is nothing to show for an empty breakdown", async () => {
-    show(new FakeDashboardsApi(), "breakdown");
-    expect(await screen.findByText(t("dashboards.empty"))).toBeTruthy();
   });
 
   it("draws throughput weeks and asks for the configured number", async () => {

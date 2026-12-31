@@ -2,7 +2,7 @@
 // Renown double and one stack per Playwright worker, both sides pointed at the
 // double. A describe block that needs another stack sets `desktopOptions`,
 // which starts a new worker.
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import { expect, test as base } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { rmSync, writeFileSync } from "node:fs";
@@ -116,6 +116,16 @@ export const test = base.extend<
 });
 
 export { expect };
+
+/** Opens a page on the stack's Connect in a browser context of its own. */
+export async function openDesktopPage(browser: Browser, desktop: Desktop) {
+  const context = await browser.newContext({
+    baseURL: desktop.stack.connectUrl,
+    viewport: { width: 1440, height: 900 },
+    serviceWorkers: "block",
+  });
+  return context.newPage();
+}
 
 /**
  * Signs `account` in through Connect's redirect: the first-run page's button

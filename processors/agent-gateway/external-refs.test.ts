@@ -17,7 +17,7 @@ import type { ReadApi } from "./world.js";
 import {
   commitBatch,
   dropBatches,
-  prepareClaimed,
+  prepareBatch,
   PREPARE_TTL_MS,
   RESULT_TTL_MS,
   type SignItem,
@@ -122,7 +122,7 @@ async function gateway(options: Options = {}) {
     } = {},
   ) => {
     const issueId = input.issueId ?? "issue-new";
-    return prepareClaimed(db, read, {
+    return prepareBatch(db, read, {
       workspaceId: "acme",
       appKey: signer.appKey,
       now: input.now ?? t0,

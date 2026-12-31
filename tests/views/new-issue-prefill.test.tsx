@@ -23,19 +23,15 @@ import type { FilterSet } from "../../ui/screens/views/model/filters.js";
 import { CommandLayer } from "../../ui/shell/command-palette.js";
 import { t } from "../../ui/strings/index.js";
 import { row } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { resetReactor } from "./reactor-mock.js";
+import { renderView, setupViews } from "./harness.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-  localStorage.clear();
-});
+// Runs after the cleanup of setupViews, which registers later.
+afterEach(() => localStorage.clear());
+setupViews();
 
 const condition = (field: string, values: unknown[], id = field) => ({
   id,
@@ -56,7 +52,6 @@ function setup(filters: FilterSet) {
       return Promise.resolve();
     },
     execute: () => Promise.resolve(),
-    moveNode: () => Promise.resolve(),
   };
   const index = new FakeIndexApi();
   index.rows = [

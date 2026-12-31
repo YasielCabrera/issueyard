@@ -1,4 +1,4 @@
-/** Owner: lane L2. Invitations (04 "Invitations"; 18 `createInvite` to `acceptInvite`). */
+/** Invitations (04 "Invitations"; 18 `createInvite` to `acceptInvite`). */
 import { memberLabel } from "../../document-models/shared/handles.js";
 import { createHash, randomBytes } from "node:crypto";
 import type { PHDocument } from "document-model";
@@ -14,7 +14,6 @@ import {
   type InviteRecord,
 } from "../../processors/sharing/index.js";
 import {
-  driveOf,
   newMemberProfile,
   RANK,
   requireAssignableRole,
@@ -28,9 +27,10 @@ import {
   type Role,
   type WorkspaceState,
 } from "./admin.js";
+import { primaryDrive } from "./drive-graph.js";
 import { fail, forbidden, invalid, limit } from "./errors.js";
-import { membershipRow } from "./members.js";
-import { serialized } from "./serialized.js";
+import { membershipRow, ROLE_ROSTER } from "./members.js";
+import { serialized } from "../../processors/shared/index.js";
 import type {
   CreateInviteArgs,
   InvitePreviewRow,
@@ -41,35 +41,6 @@ import type {
 } from "./sharing-types.js";
 
 const DAY_MS = 86_400_000;
-const ROSTER_OF = {
-  OWNER: "owners",
-  ADMIN: "admins",
-  MEMBER: "members",
-  GUEST: "guests",
-} as const;
-
-type ProfileState = {
-  id: string;
-  address: string;
-  handle: string;
-  displayName?: string | null;
-  joinedAt: string;
-};
-type ProjectState = {
-  projectId: string;
-  driveId: string;
-  restricted: boolean;
-  rosterId?: string | null;
-};
-type WorkspaceView = Omit<
-  Awaited<ReturnType<typeof workspaceOf>>["state"],
-  "members" | "projects"
-> & {
-  icon?: string | null;
-  color?: string | null;
-  members: ProfileState[];
-  projects: ProjectState[];
-};
 
 const hashOf = (token: string) =>
   createHash("sha256").update(token).digest("hex");
@@ -139,7 +110,7 @@ async function issueInvite(
 
   const projectIds = [...new Set(input.projectIds ?? [])];
   const restricted = new Set(
-    (state as unknown as WorkspaceView).projects
+    state.projects
       .filter((project) => project.restricted && project.rosterId)
       .map((project) => project.projectId),
   );
@@ -211,9 +182,8 @@ export async function invitePreview(
     .catch(() => undefined);
   if (document?.header.documentType !== "issueyard/workspace")
     return { state: "REVOKED" };
-  const workspace = (
-    document.state as unknown as { global: WorkspaceView & { name: string } }
-  ).global;
+  const workspace = (document.state as unknown as { global: WorkspaceState })
+    .global;
   const inviter = workspace.members.find(
     (member) => member.address.toLowerCase() === invite.createdBy.toLowerCase(),
   );
@@ -229,14 +199,14 @@ export async function invitePreview(
 
 async function membership(
   ctx: AdminContext,
-  workspace: { workspaceId: string; state: WorkspaceView },
+  workspace: { workspaceId: string; state: WorkspaceState },
   role: Role,
 ): Promise<OwnerMembershipRow> {
   return membershipRow(
     ctx,
     workspace.workspaceId,
-    await driveOf(ctx, workspace.workspaceId),
-    workspace.state as unknown as WorkspaceState,
+    await primaryDrive(ctx, workspace.workspaceId),
+    workspace.state,
     role,
     ctx.now().toISOString(),
   );
@@ -269,7 +239,7 @@ export async function acceptInvite(
     const workspace = await workspaceOf(bot, invite.workspaceId).catch(() =>
       fail("INVITE_INVALID", "This invitation link isn't valid."),
     );
-    const state = workspace.state as unknown as WorkspaceView;
+    const { state } = workspace;
     const target = { workspaceId: invite.workspaceId, state };
     const held = await roleOf(bot, state);
     if (held) return membership(ctx, target, held);
@@ -291,10 +261,7 @@ export async function acceptInvite(
     const fresh = await workspaceOf(bot, invite.workspaceId);
     return membership(
       ctx,
-      {
-        workspaceId: invite.workspaceId,
-        state: fresh.state as unknown as WorkspaceView,
-      },
+      { workspaceId: invite.workspaceId, state: fresh.state },
       invite.role,
     );
   });
@@ -303,13 +270,13 @@ export async function acceptInvite(
 async function admit(
   ctx: AdminContext,
   workspace: PHDocument,
-  state: WorkspaceView,
+  state: WorkspaceState,
   invite: InviteRecord,
   displayName: string | null,
 ): Promise<void> {
   const roster = await rosterActions(asBot(ctx));
   const everyProject = invite.role === "OWNER" || invite.role === "ADMIN";
-  const rosters = new Set<string>([state.rosters[ROSTER_OF[invite.role]]]);
+  const rosters = new Set<string>([state.rosters[ROLE_ROSTER[invite.role]]]);
   for (const project of state.projects)
     if (
       project.rosterId &&

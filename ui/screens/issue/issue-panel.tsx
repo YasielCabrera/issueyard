@@ -3,7 +3,7 @@ import { useDispatch } from "../../lib/reactor.js";
 import { useRouterState } from "@tanstack/react-router";
 import { CloudDownload, CloudOff, X } from "lucide-react";
 import { browserProfile } from "../../lib/browser-profile.js";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "../../components/ui/button.js";
 import { useAccountPreferences } from "../../lib/account.js";
 import type { RefResult } from "../../lib/index-api.js";
@@ -17,6 +17,7 @@ import {
 import { useWorkspace } from "../../lib/workspace-context.js";
 import { EmptyState } from "../../shell/empty-state.js";
 import { t } from "../../strings/index.js";
+import { useIsNarrow } from "../views/hooks.js";
 import { useIssueOperations } from "./activity-view.js";
 import { useNewIssue } from "./new-issue-host.js";
 import { keyOf, type IssueScope } from "./scope.js";
@@ -43,7 +44,6 @@ export function useIssueScope(issue: IssueDocument): IssueScope {
     driveId: project
       ? projectDrive(data.driveId, data.workspace.state.global, project)
       : data.driveId,
-    folders: data.folders,
     me: data.me,
     role: data.role,
     roleFor: data.roleFor,
@@ -117,11 +117,7 @@ function UnresolvedIssue({ refText }: { refText: string }) {
 }
 
 /** "Issue not found", or "IY-42 was deleted" (06 "Issue open mode"). */
-export function IssueMissing(props: {
-  refText: string;
-  deleted: boolean;
-  action?: ReactNode;
-}) {
+export function IssueMissing(props: { refText: string; deleted: boolean }) {
   return (
     <EmptyState
       art="lost"
@@ -134,7 +130,6 @@ export function IssueMissing(props: {
       description={
         props.deleted ? t("issue.deleted.body") : t("issue.notFound.body")
       }
-      action={props.action}
     />
   );
 }
@@ -269,22 +264,6 @@ export function IssuePanelHost() {
   );
 }
 
-/** Whether the viewport is at least `px` wide. */
-function useMinWidth(px: number) {
-  const query = `(min-width: ${px}px)`;
-  const [matches, setMatches] = useState(
-    () => typeof window !== "undefined" && window.matchMedia(query).matches,
-  );
-  useEffect(() => {
-    const list = window.matchMedia(query);
-    const change = () => setMatches(list.matches);
-    list.addEventListener("change", change);
-    change();
-    return () => list.removeEventListener("change", change);
-  }, [query]);
-  return matches;
-}
-
 /**
  * The full-page issue (12 §4.3): the same content in a main column; from
  * 1280 px the properties move to a 340 px sidebar. The route accepts a
@@ -293,7 +272,7 @@ function useMinWidth(px: number) {
 export function IssuePage(props: { issueKey: string }) {
   const { issues, projects, slug } = useWorkspace();
   const go = useGo();
-  const wide = useMinWidth(1280);
+  const wide = !useIsNarrow(1280);
   const issue = findIssue(props.issueKey, issues, projects);
   const canonical = issue ? keyOf({ projects }, issue) : undefined;
   useEffect(() => {

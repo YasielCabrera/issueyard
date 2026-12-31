@@ -49,28 +49,14 @@ export function inverseOf(
       return a.setInitiative({ initiativeId: before.initiativeId ?? null, at });
     case "SET_PARENT":
       return a.setParent({ parentId: before.parentId ?? null, at });
-    case "ADD_ASSIGNEE": {
-      const present = before.assignees.some(
-        (x) =>
-          (input.address &&
-            x.address?.toLowerCase() === text(input.address).toLowerCase()) ||
-          (input.githubLogin &&
-            x.githubLogin?.toLowerCase() ===
-              text(input.githubLogin).toLowerCase()),
-      );
-      return present ? null : a.removeAssignee({ ...pickAssignee(input), at });
-    }
-    case "REMOVE_ASSIGNEE": {
-      const present = before.assignees.some(
-        (x) =>
-          (input.address &&
-            x.address?.toLowerCase() === text(input.address).toLowerCase()) ||
-          (input.githubLogin &&
-            x.githubLogin?.toLowerCase() ===
-              text(input.githubLogin).toLowerCase()),
-      );
-      return present ? a.addAssignee({ ...pickAssignee(input), at }) : null;
-    }
+    case "ADD_ASSIGNEE":
+      return hasAssignee(before, input)
+        ? null
+        : a.removeAssignee({ ...pickAssignee(input), at });
+    case "REMOVE_ASSIGNEE":
+      return hasAssignee(before, input)
+        ? a.addAssignee({ ...pickAssignee(input), at })
+        : null;
     case "ADD_LABEL":
       return before.labelIds.includes(String(input.labelId))
         ? null
@@ -130,6 +116,16 @@ export function inverseOf(
     default:
       return null;
   }
+}
+
+function hasAssignee(before: IssueState, input: Input) {
+  return before.assignees.some(
+    (x) =>
+      (input.address &&
+        x.address?.toLowerCase() === text(input.address).toLowerCase()) ||
+      (input.githubLogin &&
+        x.githubLogin?.toLowerCase() === text(input.githubLogin).toLowerCase()),
+  );
 }
 
 function pickAssignee(input: Input) {

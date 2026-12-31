@@ -25,7 +25,6 @@ function inputs(root: string) {
   for (const name of [
     "tests/connect/build-host.ts",
     "tests/connect/host-cache.ts",
-    ".npmrc",
     "package.json",
     "powerhouse.config.json",
     "pnpm-lock.yaml",

@@ -1,7 +1,4 @@
-/**
- * Version 1 of the Account document model (03 "Account"). M1 declares the
- * full state, so later milestones add no state field.
- */
+/** Version 1 of the Account document model (03 "Account"). */
 import { defineDocumentModel, ph } from "document-model";
 import { EPOCH, jsonText } from "../../shared/types.js";
 

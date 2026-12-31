@@ -6,7 +6,7 @@ import { SidebarProvider } from "../../components/ui/sidebar.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type { Role, WorkspaceData } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { ALICE, project, workspace } from "../testing/documents.js";
+import { project, workspace, workspaceData } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
 import {
   settingsLocation,
@@ -30,16 +30,8 @@ afterEach(() => {
 
 function data(role: Role = "owner"): WorkspaceData {
   return {
-    driveId: "drive-1",
-    slug: "acme",
-    workspace: workspace({ name: "Acme", slug: "acme" }),
+    ...workspaceData(workspace(), role),
     projects: [project({ key: "IY", name: "Tracker" })],
-    issues: [],
-    plans: [],
-    me: ALICE,
-    role,
-    roleFor: () => role,
-    folders: new Map(),
   };
 }
 

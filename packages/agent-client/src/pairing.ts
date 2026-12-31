@@ -3,6 +3,7 @@
  * Switchboard and the bridge, and the bridge's calls that need no bearer
  * token.
  */
+import type { AgentWorkspace } from "./store.js";
 import {
   CLIENT_VERSION,
   CLIENT_VERSION_HEADER,
@@ -52,13 +53,7 @@ export type PairPoll =
       status: "approved";
       agentId: string;
       address: string;
-      workspaces: {
-        id: string;
-        name: string;
-        slug: string;
-        access: "read-only" | "issues";
-        projects: { key: string; name: string }[];
-      }[];
+      workspaces: AgentWorkspace[];
     };
 
 /** `POST …/agents/pair`: spends the code. */

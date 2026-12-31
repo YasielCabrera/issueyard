@@ -2,6 +2,7 @@ import { useDriveWrites } from "../../lib/drive-context.js";
 import { Bot, Check, FileText, MessageSquare, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { copyWithToast } from "../../components/copy-button.js";
 import { Badge } from "../../components/ui/badge.js";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -60,11 +61,8 @@ export function useNewPlan(scope: IssueScope) {
 }
 
 /** Copies the prompt that asks an agent for a plan of this issue. */
-export function askAgentToPlan(issueKey: string) {
-  void navigator.clipboard
-    .writeText(t("plan.prompt.ask", { key: issueKey }))
-    .then(() => toast(t("issue.copied")));
-}
+export const askAgentToPlan = (issueKey: string) =>
+  copyWithToast(t("plan.prompt.ask", { key: issueKey }));
 
 /**
  * The issue's Plans section (07 "Plans on the issue"): rows by number in one

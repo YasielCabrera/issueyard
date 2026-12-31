@@ -1,19 +1,22 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectOnlyCopied } from "../testing/failure.js";
 import { WorkspaceProvider } from "../../lib/workspace-context.js";
 import type { WorkspaceData } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import { pinClock } from "../testing/clock.js";
-import { ALICE, project, issue, workspace } from "../testing/documents.js";
+import {
+  project,
+  issue,
+  workspace,
+  workspaceData,
+} from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
 import { noAttachments } from "../testing/issue-harness.js";
 import { journal } from "../issue/journal.js";
 import { AttachmentServiceProvider } from "../issue/attachments.js";
 import { GitHubStateAskProvider } from "../issue/github-state.js";
-import type { IssueScope } from "../issue/scope.js";
 import { InboxDetail } from "./detail.js";
 import { item } from "./testing/fake-inbox-api.js";
 
@@ -72,32 +75,16 @@ describe("the detail pane", () => {
       description: HOSTILE,
     });
     const ws = workspace();
-    const data: WorkspaceData = {
-      driveId: "drive",
-      slug: "acme",
-      workspace: ws,
+    const data = {
+      ...workspaceData(ws),
       projects: [iy],
       issues: [imported],
-      plans: [],
-      me: ALICE,
-      role: "owner",
-      roleFor: () => "member",
-      folders: new Map(),
     };
     scopeOf.current = (doc) => ({
+      ...data,
       issue: doc,
       dispatch: () => undefined,
       project: iy,
-      projects: [iy],
-      issues: [imported],
-      plans: [],
-      workspace: ws,
-      slug: "acme",
-      driveId: "drive",
-      folders: new Map(),
-      me: ALICE,
-      role: "owner",
-      roleFor: () => "member",
       writer: undefined,
       api: undefined,
     });
@@ -131,18 +118,7 @@ describe("the detail pane", () => {
   });
 
   it("says an item is gone when its issue isn't held", async () => {
-    const data = {
-      driveId: "d",
-      slug: "acme",
-      workspace: workspace(),
-      projects: [],
-      issues: [],
-      plans: [],
-      me: ALICE,
-      role: "owner",
-      roleFor: () => "member",
-      folders: new Map(),
-    } as WorkspaceData;
+    const data = workspaceData(workspace());
     renderInRouter(
       <WorkspaceProvider data={data}>
         <InboxDetail item={item({ issueId: "zz" })} />
@@ -152,18 +128,7 @@ describe("the detail pane", () => {
   });
 
   it("shows the sync card, the forged summary and the stuck state", async () => {
-    const data = {
-      driveId: "d",
-      slug: "acme",
-      workspace: workspace(),
-      projects: [],
-      issues: [],
-      plans: [],
-      me: ALICE,
-      role: "owner",
-      roleFor: () => "member",
-      folders: new Map(),
-    } as WorkspaceData;
+    const data = workspaceData(workspace());
     const view = (i: ReturnType<typeof item>) =>
       renderInRouter(
         <WorkspaceProvider data={data}>
@@ -219,31 +184,16 @@ describe("the detail pane", () => {
       const held = issue({ id: "t1", projectId: iy.header.id, number: 1 });
       const ws = workspace();
       const data = {
-        driveId: "d",
-        slug: "acme",
-        workspace: ws,
+        ...workspaceData(ws),
         projects: [iy],
         issues: [held],
         plans: [plan],
-        me: ALICE,
-        role: "owner",
-        roleFor: () => "member",
-        folders: new Map(),
       } as unknown as WorkspaceData;
       scopeOf.current = (doc) => ({
+        ...data,
         issue: doc,
         dispatch: () => undefined,
         project: iy,
-        projects: [iy],
-        issues: [held],
-        plans: [plan],
-        workspace: ws,
-        slug: "acme",
-        driveId: "d",
-        folders: new Map(),
-        me: ALICE,
-        role: "owner",
-        roleFor: () => "member",
         writer: undefined,
         api: undefined,
       });

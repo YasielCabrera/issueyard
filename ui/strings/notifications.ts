@@ -1,7 +1,7 @@
-/** Inbox, watchers and notification settings (11, 12 §5.7, §5.9): this lane's messages only; the shell's stay in en.ts. */
+/** Inbox, watchers and notification settings (11, 12 §5.7, §5.9). */
 export const notificationStrings = {
   "inbox.title": "Inbox",
-  "inbox.unreadCount": "{count, plural, one {# unread} other {# unread}}",
+  "inbox.unreadCount": "{count, number} unread",
   "inbox.count.cap": "99+",
   "inbox.unreadMark": "Unread items",
   "inbox.actor.unknown": "Someone",
@@ -40,7 +40,6 @@ export const notificationStrings = {
   "inbox.action.snooze": "Snooze",
   "inbox.action.unsnooze": "Unsnooze",
   "inbox.action.delete": "Delete",
-  "inbox.action.openPage": "Open page",
   "inbox.snooze.tomorrow": "Tomorrow",
   "inbox.snooze.nextWeek": "Next week",
   "inbox.snooze.pick": "Pick date and time…",

@@ -16,7 +16,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q16   # about 1 minute with the perf snapshot cached, 3 without; needs Docker and postgres:17-alpine for the Postgres half
 ```
 
-It prints each query's numbers and writes [`last-run.json`](last-run.json). Without Docker or the image, the report records the Postgres half as not run, with the error.
+It prints each query's numbers and writes [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q16/last-run.json). Without Docker or the image, the report records the Postgres half as not run, with the error.
 
 ## Setup
 

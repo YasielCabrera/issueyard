@@ -122,14 +122,6 @@ export const TEMPLATE_VERSIONS: TemplateVersions = new Map([
   [POLICY_VERSION, TEMPLATES],
 ]);
 
-export function templateFor(
-  documentType: string,
-  rosters: RosterIds,
-  foundingBotAddress: string,
-): Policy | undefined {
-  return TEMPLATES[documentType]?.(rosters, foundingBotAddress);
-}
-
 /** A grant as the check compares it; an address principal compares without case. */
 const canonical = (grant: unknown) => {
   const { id: grantId, effect, principal, capability } = grant as Grant;

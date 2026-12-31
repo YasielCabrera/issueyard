@@ -52,4 +52,4 @@ Preconditions:
 - Copy-menu items write to the clipboard. Grant clipboard permissions on the context, or the copy fails.
 - Timeline rows for one plan's edits and restores merge into one `changed the plan` row. Expand it before asserting the individual events.
 - The tests run in serial order on one plan. A later step's revision counts assume the earlier steps ran.
-- `t("plan.askAgent")` only copies a prompt for an agent and shows the `t("issue.copied")` toast. It creates no plan. An agent creates plans through MCP (see [agents](./agents.md)).
+- `t("plan.askAgent")` only copies a prompt for an agent and shows the `t("common.copied")` toast. It creates no plan. An agent creates plans through MCP (see [agents](./agents.md)).

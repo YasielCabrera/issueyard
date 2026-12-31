@@ -10,7 +10,7 @@ import {
 } from "react";
 import { MarkdownField } from "../../components/markdown-editor/markdown-field.js";
 import { Button } from "../../components/ui/button.js";
-import { systemClock, type Clock } from "../../lib/clock.js";
+import { systemClock } from "../../lib/clock.js";
 import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf } from "../../lib/errors.js";
 import type { PlanDocument } from "../../lib/workspace.js";
@@ -46,14 +46,12 @@ export function PlanBodyEditor(props: {
   dispatch: Dispatch<PlanAction>;
   /** What the body's chips, mentions and attachments render against. */
   context: MarkdownContext;
-  clock?: Clock;
   handle?: Ref<PlanEditorHandle>;
   onDirty?: (dirty: boolean) => void;
   /** Turns files into Markdown to insert, after adding them to the issue. */
   onFiles?: (files: File[]) => Promise<string[]>;
 }) {
   const journal = useJournal();
-  const clock = props.clock ?? systemClock;
   const remote = props.plan.state.global;
   const planId = props.plan.header.id;
   const dispatch = props.dispatch;
@@ -73,10 +71,10 @@ export function PlanBodyEditor(props: {
     (next: string) => onDirty?.(next !== track.current.saved),
     [onDirty],
   );
-  const raise = (value: boolean) => {
+  const raise = useCallback((value: boolean) => {
     conflicted.current = value;
     setConflict(value);
-  };
+  }, []);
 
   const save = useCallback(
     async function saveNow(): Promise<void> {
@@ -96,7 +94,7 @@ export function PlanBodyEditor(props: {
         expectedRevisionId: base.revisionId,
         revisionId,
         body,
-        at: at(clock),
+        at: at(),
       });
       track.current.own.push(revisionId);
       journal.record(planId, [action]);
@@ -109,17 +107,14 @@ export function PlanBodyEditor(props: {
         (error: unknown) => {
           const code = errorCodeOf(error as Error);
           journal.fail(action.id, code);
-          if (code === "STALE_REVISION") {
-            conflicted.current = true;
-            setConflict(true);
-          }
+          if (code === "STALE_REVISION") raise(true);
         },
       );
       saving.current = run;
       await run;
       saving.current = null;
     },
-    [clock, dispatch, mark, planId, journal],
+    [dispatch, mark, planId, journal, raise],
   );
 
   useImperativeHandle(props.handle, () => ({
@@ -141,22 +136,21 @@ export function PlanBodyEditor(props: {
     )
       return;
     if (latest.current !== current.saved) {
-      conflicted.current = true;
-      setConflict(true);
+      raise(true);
       return;
     }
     current.base = { revision: remote.revision, revisionId: remote.revisionId };
     current.saved = remote.body;
     latest.current = remote.body;
     setText(remote.body);
-  }, [remote.revisionId, remote.revision, remote.body]);
+  }, [remote.revisionId, remote.revision, remote.body, raise]);
 
   const schedule = (next: string) => {
     setText(next);
     latest.current = next;
     mark(next);
     timer.current?.();
-    timer.current = clock.after(AUTOSAVE_MS, () => void save());
+    timer.current = systemClock.after(AUTOSAVE_MS, () => void save());
   };
 
   useEffect(() => {
@@ -177,23 +171,22 @@ export function PlanBodyEditor(props: {
     };
   }, [save]);
 
-  const reload = () => {
+  const adoptRemote = () => {
     track.current.base = {
       revision: remote.revision,
       revisionId: remote.revisionId,
     };
     track.current.saved = remote.body;
+  };
+  const reload = () => {
+    adoptRemote();
     latest.current = remote.body;
     setText(remote.body);
     raise(false);
     mark(remote.body);
   };
   const keepMine = () => {
-    track.current.base = {
-      revision: remote.revision,
-      revisionId: remote.revisionId,
-    };
-    track.current.saved = remote.body;
+    adoptRemote();
     raise(false);
     void save();
   };

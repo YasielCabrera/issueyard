@@ -50,6 +50,7 @@ import {
   type ApplyRemote,
   type MergeContext,
   type RemoteGitHubIssue,
+  type SetConflict,
   type SyncBase,
 } from "./merge.js";
 import type { TokenSources } from "./sources.js";
@@ -162,8 +163,6 @@ export class Engine {
     this.ports = ports;
   }
 
-  // ---- Context ----
-
   /**
    * The documents and the client for one binding. Null when this
    * Switchboard doesn't own the workspace or the binding is gone; a
@@ -223,12 +222,8 @@ export class Engine {
       }
       return { kind: "skipped" };
     }
-    const ids = {
-      workspaceId: binding.workspaceId,
-      projectId: binding.projectId,
-    };
     try {
-      await this.tables.setRun(binding.repositoryId, ids, {
+      await this.tables.setRun(binding, {
         lastRunAt: this.ports.clock.now(),
       });
       const run = await this.tables.run(binding.repositoryId);
@@ -248,7 +243,7 @@ export class Engine {
       const checkedAt = run?.commentsCheckedAt?.getTime() ?? 0;
       if (this.ports.clock.nowMs() - checkedAt >= COMMENTS_DEEP_MS)
         await this.deepComments(context);
-      await this.tables.setRun(binding.repositoryId, ids, {
+      await this.tables.setRun(binding, {
         lastSyncedAt: this.ports.clock.now(),
         lastError: null,
         errorCount: 0,
@@ -276,11 +271,10 @@ export class Engine {
         "error",
       );
     const run = await this.tables.run(binding.repositoryId);
-    await this.tables.setRun(
-      binding.repositoryId,
-      { workspaceId: binding.workspaceId, projectId: binding.projectId },
-      { lastError: message, errorCount: (run?.errorCount ?? 0) + 1 },
-    );
+    await this.tables.setRun(binding, {
+      lastError: message,
+      errorCount: (run?.errorCount ?? 0) + 1,
+    });
     await this.report(binding, message).catch(() => undefined);
     return { kind: "error", message };
   }
@@ -291,12 +285,7 @@ export class Engine {
    * "Idempotency").
    */
   private async report(binding: Binding, error: string | null): Promise<void> {
-    const ids = {
-      workspaceId: binding.workspaceId,
-      projectId: binding.projectId,
-    };
-    if (error)
-      await this.tables.setRun(binding.repositoryId, ids, { lastError: error });
+    if (error) await this.tables.setRun(binding, { lastError: error });
     const run = await this.tables.run(binding.repositoryId);
     if ((run?.reportedError ?? null) === error) return;
     const applied = await this.ports.execute(binding.projectId, [
@@ -308,10 +297,7 @@ export class Engine {
         at: ISO(this.ports.clock.now()),
       }),
     ]);
-    if (applied)
-      await this.tables.setRun(binding.repositoryId, ids, {
-        reportedError: error,
-      });
+    if (applied) await this.tables.setRun(binding, { reportedError: error });
   }
 
   // ---- Initial import ----
@@ -322,15 +308,11 @@ export class Engine {
       issues: binding.boundAt,
       comments: binding.boundAt,
     });
-    await this.tables.setRun(
-      binding.repositoryId,
-      { workspaceId: binding.workspaceId, projectId: binding.projectId },
-      {
-        importState: { phase: "open", page: 1, imported: 0, total: null },
-        // The import reads every comment, so the daily re-list starts now.
-        commentsCheckedAt: binding.boundAt,
-      },
-    );
+    await this.tables.setRun(binding, {
+      importState: { page: 1, imported: 0, total: null },
+      // The import reads every comment, so the daily re-list starts now.
+      commentsCheckedAt: binding.boundAt,
+    });
   }
 
   /**
@@ -343,10 +325,6 @@ export class Engine {
    */
   private async importStep(context: RepoContext): Promise<boolean> {
     const { binding, repository, client } = context;
-    const ids = {
-      workspaceId: binding.workspaceId,
-      projectId: binding.projectId,
-    };
     let state = (await this.tables.run(binding.repositoryId))!.importState!;
     const path = `/repos/${repository.owner}/${repository.name}/issues`;
     const closedSince = repository.importClosedSince
@@ -377,7 +355,7 @@ export class Engine {
         imported: state.imported + githubIssues.length,
       };
       const finished = !response.nextPage;
-      await this.tables.setRun(binding.repositoryId, ids, {
+      await this.tables.setRun(binding, {
         importState: finished ? null : state,
       });
       if (finished) return true;
@@ -519,12 +497,7 @@ export class Engine {
       );
       if (merged.kind === "skip") return true;
       if (merged.kind === "seen") {
-        await this.tables.setSeen(
-          binding.workspaceId,
-          binding.githubRepoId,
-          githubIssue.number,
-          githubIssue.updated_at,
-        );
+        await this.tables.setSeen(binding, githubIssue);
         return true;
       }
       if (merged.kind === "labels") {
@@ -533,14 +506,7 @@ export class Engine {
         const actions: Action[] = [];
         const at = ISO(this.ports.clock.now());
         if (merged.setConflict)
-          actions.push(
-            Issue.actions.setConflict({
-              fields: merged.setConflict.fields,
-              remote: merged.setConflict.remote,
-              detectedAt: at,
-              at,
-            }),
-          );
+          actions.push(conflictAction(merged.setConflict, at));
         if (merged.applyRemote)
           actions.push(
             await this.applyRemoteAction(
@@ -592,12 +558,7 @@ export class Engine {
       );
       if (merged.kind === "skip") return true;
       if (merged.kind === "seen") {
-        await this.tables.setSeen(
-          binding.workspaceId,
-          binding.githubRepoId,
-          githubIssue.number,
-          githubIssue.updated_at,
-        );
+        await this.tables.setSeen(binding, githubIssue);
         return true;
       }
       if (merged.kind === "labels") {
@@ -607,12 +568,7 @@ export class Engine {
       const at = ISO(this.ports.clock.now());
       if (merged.setConflict)
         await this.ports.execute(issueId, [
-          Issue.actions.setConflict({
-            fields: merged.setConflict.fields,
-            remote: merged.setConflict.remote,
-            detectedAt: at,
-            at,
-          }),
+          conflictAction(merged.setConflict, at),
         ]);
       if (!merged.applyRemote) return true;
       await this.ports.execute(issueId, [
@@ -1182,11 +1138,9 @@ export class Engine {
       first = false;
       await this.relistComments(context, issue.id, "background");
     }
-    await this.tables.setRun(
-      binding.repositoryId,
-      { workspaceId: binding.workspaceId, projectId: binding.projectId },
-      { commentsCheckedAt: this.ports.clock.now() },
-    );
+    await this.tables.setRun(binding, {
+      commentsCheckedAt: this.ports.clock.now(),
+    });
   }
 
   /**
@@ -1281,11 +1235,7 @@ export class Engine {
       await this.tables.setEtag(binding.repositoryId, url, response.etag);
       if (!response.nextPage) break;
     }
-    const ids = {
-      workspaceId: binding.workspaceId,
-      projectId: binding.projectId,
-    };
-    await this.tables.setRun(binding.repositoryId, ids, {
+    await this.tables.setRun(binding, {
       vanishedAt: this.ports.clock.now(),
       ...(changed ? { openGitHubIssueCount: count } : {}),
     });
@@ -1481,6 +1431,10 @@ export function mergeIssueOf(issue: IssueView) {
       stateReason: github.stateReason,
     },
   };
+}
+
+function conflictAction(conflict: SetConflict, at: string): Action {
+  return Issue.actions.setConflict({ ...conflict, detectedAt: at, at });
 }
 
 function labelIdsOf(

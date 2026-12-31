@@ -9,12 +9,14 @@
  * restricted project's drive admits its own roster, the owners and the admins.
  * Each admitted address brings its devices' keys (04 "Devices").
  */
-import type {
-  DocumentPermissionService,
-  RequestClients,
-} from "@powerhousedao/reactor-api";
+import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import type { RosterIds } from "../../document-models/shared/policy.js";
-import { signedByBot, type BotKeys } from "../../processors/shared/index.js";
+import {
+  globalOperations,
+  signedByBot,
+  timestampMs,
+  type BotKeys,
+} from "../../processors/shared/index.js";
 import { deviceKeysOf } from "../../processors/sharing/index.js";
 import {
   documentsOf,
@@ -71,11 +73,6 @@ type SyncDeps = Pick<RosterSyncDeps, "operations" | "tables" | "deviceKeys">;
 
 const ROLE_ROSTERS = ["owners", "admins", "members", "guests", "bots"] as const;
 
-function at(operation: RosterOperation): Date {
-  const raw = operation.timestampUtcMs;
-  return new Date(/^\d+$/.test(raw) ? Number(raw) : Date.parse(raw));
-}
-
 /** The roster's members from the bot's applied `ADD_MEMBER` and `REMOVE_MEMBER`. */
 export function rosterMembers(
   operations: readonly RosterOperation[],
@@ -91,7 +88,7 @@ export function rosterMembers(
         appKey: signer?.app?.key ?? null,
       },
       bot,
-      at(operation),
+      new Date(timestampMs(operation.timestampUtcMs)),
     );
     if (!byBot) continue;
     const address = (
@@ -173,29 +170,6 @@ export async function syncWorkspace(
   return result;
 }
 
-/** Every operation of a roster document, oldest first. */
-export async function readRosterOperations(
-  read: RequestClients["read"],
-  rosterId: string,
-): Promise<RosterOperation[]> {
-  const all: RosterOperation[] = [];
-  let cursor = "";
-  for (;;) {
-    const page = (await read.getOperations(
-      rosterId,
-      { branch: "main", scopes: ["global"] },
-      undefined,
-      { cursor, limit: 500 },
-    )) as unknown as {
-      results: RosterOperation[];
-      nextCursor?: string | null;
-    };
-    all.push(...page.results);
-    if (!page.nextCursor || page.results.length === 0) return all;
-    cursor = page.nextCursor;
-  }
-}
-
 /**
  * The owned workspace a workspace document describes, or undefined when this
  * Switchboard's key isn't its `switchboard.appKey`.
@@ -214,12 +188,6 @@ export function ownedWorkspaceOf(
     driveId,
     ...(state.icon ? { icon: state.icon } : {}),
     rosters: state.rosters,
-    restricted: (state.projects ?? [])
-      .filter((entry) => entry.restricted && entry.rosterId)
-      .map((entry) => ({
-        driveId: entry.driveId,
-        rosterId: entry.rosterId!,
-      })),
     bot: { current: host.key, former },
     botAddresses: [
       state.switchboard.address,
@@ -317,7 +285,7 @@ export async function syncOwnedNow(
   await syncWorkspace(
     {
       tables: permissions,
-      operations: (rosterId) => readRosterOperations(context.botRead, rosterId),
+      operations: (rosterId) => globalOperations(context.botRead, rosterId),
     },
     owned,
   );
@@ -355,7 +323,7 @@ export class RosterSync {
   /** The first pass runs at the first roster operation or the first tick. */
   start(intervalMs = ROSTER_SYNC_INTERVAL_MS): void {
     this.timer ??= setInterval(() => void this.request(), intervalMs);
-    this.timer.unref?.();
+    this.timer.unref();
   }
 
   stop(): void {

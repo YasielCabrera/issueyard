@@ -6,6 +6,7 @@ import {
   createIssue,
   checkWorkspace,
   issuePanelAppearance,
+  issueTitle,
   renameIssue,
 } from "./workspace.js";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -17,8 +18,9 @@ import type { DocumentOf } from "document-model";
 import { expect, it } from "vitest";
 import type { Issue } from "../../document-models/issue/index.js";
 import {
+  localActionIds,
   localTitle,
-  localTitleIds,
+  registerMembership,
   signInToApp,
   inviteMember,
 } from "./member.js";
@@ -36,6 +38,7 @@ import {
   serveConnect,
   observe,
   addDrive,
+  inspectRemotes,
   installAndOpen,
   reconnect,
   requireOfflineFiles,
@@ -44,9 +47,6 @@ import {
 const host = process.env.ISSUEYARD_CONNECT_FIXTURE;
 const extended = process.env.ISSUEYARD_CONNECT_SOAK === "1";
 const creations = extended ? 100 : 3;
-const add = `mutation ($input: MembershipInput!) { addMembership(input: $input) { memberships { workspaceId } } }`;
-
-const title = (page: Page) => page.getByLabel("Title", { exact: true }).first();
 
 // Compare the original actions, even when a peer has replayed a signed
 // operation at a second revision while integrating another user's changes.
@@ -182,18 +182,7 @@ it.skipIf(!host)(
         name: ws.slug,
         ownerUrl: home.homeUrl,
       };
-      const register = async (url: string) => {
-        const created = await callIndex(
-          { url },
-          bob,
-          "mutation {createAccount {address}}",
-        );
-        expect(created.errors).toBeUndefined();
-        expect(
-          (await callIndex({ url }, bob, add, { input })).errors,
-        ).toBeUndefined();
-      };
-      await register(home.homeUrl);
+      await registerMembership(home.homeUrl, bob, input);
       const startStack = () =>
         startDesktopStack({
           dataDir: join(tmp, "switchboard"),
@@ -211,7 +200,7 @@ it.skipIf(!host)(
         owner: () => bob,
       });
       await seeded.claimAndDelegate(stack);
-      await register(stack.switchboardUrl);
+      await registerMembership(stack.switchboardUrl, bob, input);
       const attached = await callIndex(
         { url: stack.switchboardUrl },
         bob,
@@ -235,22 +224,12 @@ it.skipIf(!host)(
             "root state",
             await drive.evaluate(
               async (ids) => {
-                const client = (
-                  window as unknown as {
-                    ph: {
-                      reactorClient: {
-                        read: {
-                          get(
-                            id: string,
-                          ): Promise<{ header: { documentType: string } }>;
-                        };
-                      };
-                    };
-                  }
+                const { read } = (
+                  window as unknown as { ph: { reactorClient: IReactorClient } }
                 ).ph.reactorClient;
                 return Promise.all(
                   ids.map((id) =>
-                    client.read
+                    read
                       .get(id)
                       .then((d) => d.header.documentType)
                       .catch((e) => String(e)),
@@ -366,8 +345,8 @@ it.skipIf(!host)(
         (await callIndex(local, bob, DETACH, { driveId: ws.driveId })).data,
       ).toEqual({ detachReplica: true });
       const queued = "Held on desktop";
-      await title(desktop).fill(queued);
-      await title(desktop).press("Enter");
+      await issueTitle(desktop).fill(queued);
+      await issueTitle(desktop).press("Enter");
       await expect
         .poll(() => localTitle(desktop, id), { timeout: 12000 })
         .toBe(queued);
@@ -434,34 +413,37 @@ it.skipIf(!host)(
       // offline until the later one has reached both the desktop and owner.
       const offlineTitle = "Earlier change in Connect";
       const laterTitle = "Later change in standalone";
-      await drive.goto(
-        site.origin +
-          "/d/" +
-          encodeURIComponent(ws.driveId) +
-          "?iyIssue=" +
-          encodeURIComponent(id),
-      );
-      await expect
-        .poll(() => title(drive).inputValue({ timeout: 2000 }), {
-          timeout: 25000,
-        })
-        .toBe(queued);
+      const reopen = async (expected: string) => {
+        await drive.goto(
+          site.origin +
+            "/d/" +
+            encodeURIComponent(ws.driveId) +
+            "?iyIssue=" +
+            encodeURIComponent(id),
+        );
+        await expect
+          .poll(() => issueTitle(drive).inputValue({ timeout: 2000 }), {
+            timeout: 25000,
+          })
+          .toBe(expected);
+      };
+      await reopen(queued);
       await requireOfflineFiles(drive);
       await site.network.setOffline(browsers[0], true);
-      await title(drive).fill(offlineTitle);
-      await title(drive).press("Enter");
+      await issueTitle(drive).fill(offlineTitle);
+      await issueTitle(drive).press("Enter");
       await expect
         .poll(() => localTitle(drive, id), { timeout: 20000 })
         .toBe(offlineTitle);
-      const held = await localTitleIds(drive, id);
+      const held = await localActionIds(drive, id, "SET_TITLE");
       expect(held).toHaveLength(5);
-      await title(cloud).fill(laterTitle);
-      await title(cloud).press("Enter");
+      await issueTitle(cloud).fill(laterTitle);
+      await issueTitle(cloud).press("Enter");
       await expect
         .poll(() => localTitle(desktop, id), { timeout: 60000 })
         .toBe(laterTitle);
       expect((await state(id)).title).toBe(laterTitle);
-      const online = await localTitleIds(cloud, id);
+      const online = await localActionIds(cloud, id, "SET_TITLE");
       expect(online).toHaveLength(5);
       const merged = [...new Set([...held, ...online])].sort();
       expect(merged).toHaveLength(6);
@@ -488,7 +470,7 @@ it.skipIf(!host)(
       await converges(laterTitle);
       for (const page of pages) {
         await expect
-          .poll(() => localTitleIds(page, id), { timeout: 60000 })
+          .poll(() => localActionIds(page, id, "SET_TITLE"), { timeout: 60000 })
           .toEqual(merged);
       }
       const mergedHistory = await history(id);
@@ -520,10 +502,7 @@ it.skipIf(!host)(
           expect(page).toBe(desktop);
           await approve.click();
         }
-        await page
-          .locator(".iy-choice")
-          .getByText("north", { exact: true })
-          .click();
+        await northChoice.click();
         await expect
           .poll(() => localTitle(page, north.id), { timeout: 45000 })
           .toBe("Only in north");
@@ -538,24 +517,13 @@ it.skipIf(!host)(
           .getByText(laterTitle)
           .count(),
       ).toBe(0);
-      await title(drive).fill("North with both drives");
-      await title(drive).press("Enter");
+      await issueTitle(drive).fill("North with both drives");
+      await issueTitle(drive).press("Enter");
       for (const page of pages)
         await expect
           .poll(() => localTitle(page, north.id), { timeout: 60000 })
           .toBe("North with both drives");
-      await drive.goto(
-        site.origin +
-          "/d/" +
-          encodeURIComponent(ws.driveId) +
-          "?iyIssue=" +
-          encodeURIComponent(id),
-      );
-      await expect
-        .poll(() => title(drive).inputValue({ timeout: 2000 }), {
-          timeout: 25000,
-        })
-        .toBe(laterTitle);
+      await reopen(laterTitle);
       expect(
         await drive
           .locator('[data-slot="shell-content"] main')
@@ -565,24 +533,7 @@ it.skipIf(!host)(
       expect((await state(north.id)).number).toBe(1);
       expect(await history(id)).toEqual(mergedHistory);
     } catch (error) {
-      const inspect = await drive
-        .evaluate(async () => {
-          const sync = (
-            window as unknown as {
-              ph: {
-                reactorClientModule: {
-                  reactorModule: {
-                    syncModule: {
-                      syncManager: { inspectRemotes(): Promise<unknown> };
-                    };
-                  };
-                };
-              };
-            }
-          ).ph.reactorClientModule.reactorModule.syncModule.syncManager;
-          return sync.inspectRemotes();
-        })
-        .catch(() => null);
+      const inspect = await inspectRemotes(drive).catch(() => null);
       console.error("sync", JSON.stringify(inspect).slice(0, 2600));
       const remotes = await switchboardSyncManager(tracker.switchboard)
         .inspectRemotes()

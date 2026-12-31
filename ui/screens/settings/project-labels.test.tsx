@@ -5,13 +5,9 @@ import { Project } from "document-models/project";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ProjectAction, ProjectDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { apply, documentStore, project } from "../testing/documents.js";
+import { apply, AT, documentStore, project } from "../testing/documents.js";
 import { ProjectFeatures } from "./project-features.js";
 import { ProjectLabels } from "./project-labels.js";
-
-afterEach(cleanup);
-
-const AT = "2026-12-01T10:00:00.000Z";
 
 function labelled() {
   return apply(Project, project({ key: "IY" }), [

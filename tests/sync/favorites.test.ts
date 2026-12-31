@@ -4,16 +4,6 @@
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Account } from "../../document-models/account/index.js";
-import {
-  AccountV1,
-  AccountV2,
-  AccountV3,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   startTracker,
@@ -21,10 +11,8 @@ import {
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-import {
-  startClientPeer,
-  type ClientPeer,
-} from "../harness/two-reactors/index.js";
+import { trackerDevice } from "../harness/tracker/peer.js";
+import type { ClientPeer } from "../harness/two-reactors/index.js";
 
 let tracker: Tracker;
 let alice: TestIdentity;
@@ -34,34 +22,8 @@ const peers: ClientPeer[] = [];
 
 type Favorite = { id: string; kind: string; position: number };
 
-async function device(name: string) {
-  const [group, drive] = await Promise.all(
-    ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
-      tracker.switchboard.client.read.getDocumentModelModule(type),
-    ),
-  );
-  const peer = await startClientPeer({
-    name,
-    identity: alice,
-    renown: tracker.renown,
-    switchboard: tracker.switchboard,
-    documentModels: [
-      group,
-      drive,
-      AccountV1,
-      AccountV2,
-      AccountV3,
-      ProjectV1,
-      IssueV1,
-      IssueV2,
-      ViewV1,
-      WorkspaceV1,
-    ],
-  });
-  peers.push(peer);
-  const remote = await peer.attachDrive(home.driveId);
-  return { peer, pull: () => peer.syncManager.triggerPull(remote) };
-}
+const device = (name: string) =>
+  trackerDevice(tracker, peers, home.driveId, name, alice);
 
 async function favoritesOn(client: ClientPeer["client"]) {
   const document = await client.read.get(home.documentId).catch(() => null);

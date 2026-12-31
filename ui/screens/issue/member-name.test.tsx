@@ -1,29 +1,23 @@
 // @vitest-environment happy-dom
 // AC 05-36
-import { cleanup, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { Issue } from "document-models/issue";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { t } from "../../strings/index.js";
-import { shortAddress } from "../../lib/short-address.js";
+import {
+  handleOf,
+  shortAddress,
+} from "../../../document-models/shared/handles.js";
 import {
   ALICE,
   apply,
   project,
   issue,
   workspace,
+  AT,
 } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
-import { addressHandle } from "./properties.js";
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
-afterEach(cleanup);
-
-const AT = "2026-12-01T10:00:00.000Z";
 const NOW = new Date("2026-12-01T13:00:00.000Z");
 
 function show(
@@ -71,14 +65,14 @@ describe("a member's name on an issue", () => {
     show([
       {
         address: ALICE,
-        handle: addressHandle(ALICE),
+        handle: handleOf(null, ALICE),
         displayName: "Owner",
       },
     ]);
     const seen = await surfaces();
     const created = t("issue.activity.created");
     expect(seen.activity).toContain(`Owner ${created}`);
-    expect(seen.activity).not.toContain(addressHandle(ALICE));
+    expect(seen.activity).not.toContain(handleOf(null, ALICE));
     expect(seen.author).toBe("Owner");
     expect(seen.created.startsWith("Owner ·")).toBe(true);
   });
@@ -92,11 +86,11 @@ describe("a member's name on an issue", () => {
   });
 
   it("shows the short address when the only handle is the address stand-in", async () => {
-    show([{ address: ALICE, handle: addressHandle(ALICE) }]);
+    show([{ address: ALICE, handle: handleOf(null, ALICE) }]);
     const seen = await surfaces();
     const who = shortAddress(ALICE);
     expect(seen.activity).toContain(`${who} ${t("issue.activity.created")}`);
-    expect(seen.activity).not.toContain(addressHandle(ALICE));
+    expect(seen.activity).not.toContain(handleOf(null, ALICE));
     expect(seen.author).toBe(who);
     expect(seen.created.startsWith(who)).toBe(true);
   });

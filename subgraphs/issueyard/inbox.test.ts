@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Workspace } from "../../document-models/workspace/index.js";
 import { signedBy } from "../../document-models/shared/testing.js";
 import {
-  Notifier,
   setStuckDocumentLister,
   stuckDocuments,
 } from "../../processors/notifier/index.js";
@@ -576,9 +575,9 @@ describe("the inbox mutations", () => {
 });
 
 describe("setAutoWatch", () => {
-  const AT = "2026-01-01T00:00:00.000Z";
   type RealWorkspace = ReturnType<typeof Workspace.utils.createDocument>;
   const bot = { address: BOT_ADDRESS, appKey: BOT_KEY };
+  const alice = { address: ALICE, appKey: "did:key:alice" };
 
   /** A workspace document built by the real reducer, holding BOB with no auto-watch choice. */
   function realWorkspace(id: string, autoWatch: boolean): RealWorkspace {
@@ -590,7 +589,7 @@ describe("setAutoWatch", () => {
         switchboard: { ...bot, url: null },
         rosters: ROSTERS,
         settings: { autoWatch },
-        at: AT,
+        at: T0,
       }),
     );
     for (const [address, handle] of [
@@ -602,7 +601,7 @@ describe("setAutoWatch", () => {
         signedBy(
           Workspace.actions.upsertMemberProfile({
             profile: profile(address, handle),
-            at: AT,
+            at: T0,
           }),
           bot.address,
           bot.appKey,
@@ -619,7 +618,7 @@ describe("setAutoWatch", () => {
         results:
           rosterId === ROSTERS.members
             ? addresses.map((address) => ({
-                timestampUtcMs: AT,
+                timestampUtcMs: T0,
                 action: {
                   type: "ADD_MEMBER",
                   input: { address },
@@ -710,26 +709,7 @@ describe("setAutoWatch", () => {
       }),
     } as never);
     await world.deliver(comment(world, "t1", "c1", "first"));
-    await world.deliver(
-      world.docs.issueOp(
-        "t1",
-        "ADD_COMMENT",
-        (s) =>
-          (s.comments as unknown[]).push({
-            id: "c2",
-            body: "x",
-            deletedAt: null,
-            internal: false,
-            parentId: null,
-            author: { address: ALICE, appKey: "did:key:alice" },
-            reactions: [],
-          }),
-        {
-          input: { id: "c2", body: "x", internal: false },
-          signer: { address: ALICE, appKey: "did:key:alice" },
-        },
-      ),
-    );
+    await world.deliver(comment(world, "t1", "c2", "x", alice));
     expect((await world.rows()).filter((r) => r.address === BOB)).toEqual([]);
     await inbox.setAutoWatch(sub, as(BOB), {
       workspaceId: "w1",
@@ -742,26 +722,7 @@ describe("setAutoWatch", () => {
     expect(autoWatchOf(held.get("w2")!, BOB)).toBeNull();
     world.clock.advance(60 * 1000);
     await world.deliver(comment(world, "t1", "c3", "again"));
-    await world.deliver(
-      world.docs.issueOp(
-        "t1",
-        "ADD_COMMENT",
-        (s) =>
-          (s.comments as unknown[]).push({
-            id: "c4",
-            body: "y",
-            deletedAt: null,
-            internal: false,
-            parentId: null,
-            author: { address: ALICE, appKey: "did:key:alice" },
-            reactions: [],
-          }),
-        {
-          input: { id: "c4", body: "y", internal: false },
-          signer: { address: ALICE, appKey: "did:key:alice" },
-        },
-      ),
-    );
+    await world.deliver(comment(world, "t1", "c4", "y", alice));
     expect(
       (await world.rows()).filter((r) => r.address === BOB).map((r) => r.type),
     ).toEqual(["commented"]);
@@ -919,17 +880,5 @@ describe("inboxChanged", () => {
     const pending = again.next();
     await again.return?.(undefined);
     await pending;
-  });
-});
-
-describe("the notifier's query builder", () => {
-  it("reads through the namespace", async () => {
-    const world = await seeded();
-    expect(
-      await Notifier.query("", world.db)
-        .selectFrom("notifications")
-        .selectAll()
-        .execute(),
-    ).toEqual([]);
   });
 });

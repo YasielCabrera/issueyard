@@ -3,14 +3,9 @@
  * (`hosts/desktop/plugins/tailnet.js`). The gateway runs in Connect too, so
  * it reads the resolver from `globalThis` instead of importing the plugin.
  */
-export type TailnetCaller = { device: string; os: string; dnsName: string };
+import type { TailnetStatus } from "../../packages/agent-client/src/agent-routes.js";
 
-export type TailnetStatus = {
-  state: "unavailable" | "stopped" | "running";
-  dnsName: string | null;
-  serving: string | null;
-  missing: string[];
-};
+export type TailnetCaller = { device: string; os: string; dnsName: string };
 
 export type Tailnet = {
   callerOf(req: {

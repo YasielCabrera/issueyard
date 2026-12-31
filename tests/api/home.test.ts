@@ -3,9 +3,13 @@
 // `removeMembership`, and the NOT_HOME answers of a home the account left.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addV1Home, versionOf } from "../harness/device/accounts.js";
-import { post } from "../harness/device/index.js";
+import { post, registerDevice } from "../harness/device/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
-import { startTracker, type Tracker } from "../harness/tracker/index.js";
+import {
+  codeOf,
+  startTracker,
+  type Tracker,
+} from "../harness/tracker/index.js";
 
 let oldHome: Tracker;
 let newHome: Tracker;
@@ -19,7 +23,6 @@ const ADD = `mutation ($input: MembershipInput!) { addMembership(input: $input) 
 const REMOVE = `mutation ($id: PHID!) { removeMembership(workspaceId: $id) { memberships { workspaceId leftAt } } }`;
 const IMPORT = `mutation ($import: AccountImport) { createAccount(import: $import) { homeUrl memberships { workspaceId slug name } } }`;
 const CHANGE = `mutation ($url: URL!) { changeHome(homeUrl: $url) { homeUrl } }`;
-const REGISTER = `mutation ($input: DeviceInput!) { registerDevice(input: $input) }`;
 
 const membership = (n: number, ownerUrl = "https://owner.example.com") => ({
   workspaceId: `ws-${n}`,
@@ -28,10 +31,6 @@ const membership = (n: number, ownerUrl = "https://owner.example.com") => ({
   slug: `team-${n}`,
   name: `Team ${n}`,
 });
-
-const codeOf = (result: {
-  errors: { extensions?: Record<string, unknown> }[];
-}) => result.errors[0]?.extensions?.code;
 
 beforeAll(async () => {
   oldHome = await startTracker();
@@ -274,18 +273,12 @@ describe("changing home", () => {
     );
     expect(
       codeOf(
-        await oldHome.call(
-          REGISTER,
-          {
-            input: {
-              id: "d1",
-              label: "Laptop",
-              switchboardKey: aliceOld.appKey,
-              clientVersion: "1.0.0",
-            },
-          },
-          aliceOld,
-        ),
+        await registerDevice(oldHome, aliceOld, {
+          id: "d1",
+          label: "Laptop",
+          key: aliceOld.appKey,
+          version: "1.0.0",
+        }),
       ),
     ).toBe("NOT_HOME");
 

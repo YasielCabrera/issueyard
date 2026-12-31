@@ -251,14 +251,6 @@ function RequestDialog(props: {
     }
   }
 
-  const until =
-    days === null
-      ? undefined
-      : formatDate(
-          new Date(props.now().getTime() + days * DAY_MS).toISOString(),
-          props.now(),
-        );
-
   return (
     <Dialog
       open
@@ -322,11 +314,14 @@ function RequestDialog(props: {
                 );
               })
             )}
-            {days !== null && until && (
+            {days !== null && (
               <p className="text-muted-foreground">
                 {t("agentRequest.days", {
                   days: keyDaysLabel(days),
-                  date: until,
+                  date: formatDate(
+                    new Date(props.now().getTime() + days * DAY_MS),
+                    props.now(),
+                  ),
                 })}
               </p>
             )}

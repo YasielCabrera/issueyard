@@ -15,18 +15,13 @@ import { WORKSPACE_TYPE } from "./workspace.js";
 import { originOf, publicOwner, type Owner } from "./organization-owner.js";
 
 /** Resolve exactly once, without permitting a drive response to change hosts. */
-export async function resolveDriveEndpoint(
-  owner: string,
-  driveId: string,
-  token = ambientRenownTokenProvider,
-  fetchFn = fetch,
-) {
+async function resolveDriveEndpoint(owner: string, driveId: string) {
   const origin = originOf(owner);
   if (!driveId || /[./?#:\\]/.test(driveId))
     throw new Error(driveText("drive.attach.invalid"));
-  const credential = await token();
+  const credential = await ambientRenownTokenProvider();
   if (!credential) throw new Error(driveText("drive.attach.signIn"));
-  const response = await fetchFn(`${origin}/d/${encodeURIComponent(driveId)}`, {
+  const response = await fetch(`${origin}/d/${encodeURIComponent(driveId)}`, {
     redirect: "error",
     cache: "no-store",
     credentials: "omit",

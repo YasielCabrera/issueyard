@@ -30,13 +30,12 @@ import { subtreeOf } from "./tree.js";
 /**
  * Move to another project (05): pick a target, preview the status and label
  * mapping and the subtree, then MOVE_TO_PROJECT on each issue, parent
- * first, and each document into the target's issues folder.
+ * first.
  */
 export function MoveDialog(props: {
   scope: IssueScope;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onMoved?: () => void;
 }) {
   const { scope } = props;
   const [targetId, setTargetId] = useState<string>();
@@ -77,15 +76,9 @@ export function MoveDialog(props: {
       if (admin && createMissing && labels && labels.dropped.length > 0) {
         await scope.writer.execute(
           target.header.id,
-          labels.dropped.map((name) => {
-            const label = source.labels.find((l) => l.name === name);
-            return Project.actions.createLabel({
-              id: newId(),
-              name,
-              color: label?.color ?? "#6b7280",
-              at: at(),
-            });
-          }),
+          labels.dropped.map(({ name, color }) =>
+            Project.actions.createLabel({ id: newId(), name, color, at: at() }),
+          ),
         );
       }
       const targetState = { ...target.state.global, id: target.header.id };
@@ -99,7 +92,6 @@ export function MoveDialog(props: {
       ))
         await scope.writer.execute(issueId, [action]);
       props.onOpenChange(false);
-      props.onMoved?.();
     } catch (error) {
       toast.error(errorSentence(errorCodeOf(error as Error)));
     } finally {
@@ -164,7 +156,7 @@ export function MoveDialog(props: {
               <div className="flex flex-col gap-2 text-sm">
                 <p className="text-muted-foreground">
                   {t("issue.move.dropped", {
-                    labels: labels.dropped.join(", "),
+                    labels: labels.dropped.map((l) => l.name).join(", "),
                   })}
                 </p>
                 {admin && (

@@ -1,11 +1,10 @@
 // The callers and the deployment a staging test talks to. Against a real
 // staging deployment the callers are bearer tokens the operator supplies;
 // in a rehearsal they are Renown-double identities (rehearsal/stack.ts).
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.ts";
+import { expect } from "vitest";
+import { postGraphql } from "../harness/graphql.ts";
 import type { RenownDouble, TestIdentity } from "../harness/renown/index.ts";
+import type { Hosted } from "../topology/replica-steps.ts";
 import { rehearsal, stagingUrl } from "./env.ts";
 
 export type Role = "operator" | "allowed" | "other";
@@ -53,20 +52,13 @@ function build(
     ...extra,
     caller: (role) => callers[role],
     async index(caller, query, variables = {}) {
-      const response = await fetch(`${homeUrl}/graphql/issueyard`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-          authorization: `Bearer ${await caller.token()}`,
-        },
-        body: JSON.stringify({ query, variables }),
-      });
-      const body = (await response.json()) as Partial<Answer<never>>;
-      return {
-        data: (body.data ?? null) as never,
-        errors: body.errors ?? [],
-      };
+      const { body } = await postGraphql<never>(
+        `${homeUrl}/graphql/issueyard`,
+        query,
+        variables,
+        { token: await caller.token() },
+      );
+      return { data: body.data ?? null, errors: body.errors ?? [] };
     },
   };
 }
@@ -130,4 +122,36 @@ export function stagingWorld(): Promise<StagingWorld> {
     );
   })();
   return world;
+}
+
+/** A workspace and a project on the deployment, owned by the allowed caller. */
+export async function hostedWorkspace(
+  world: StagingWorld,
+  slug: string,
+  key: string,
+): Promise<Hosted> {
+  const owner = world.caller("allowed");
+  expect(
+    (await world.index(owner, "mutation { createAccount { address } }")).errors,
+  ).toEqual([]);
+  const created = await world.index<{
+    createWorkspace: { workspaceId: string; driveId: string };
+  }>(
+    owner,
+    "mutation ($slug: String!) { createWorkspace(input: { name: $slug, slug: $slug }) { workspaceId driveId } }",
+    { slug },
+  );
+  expect(created.errors).toEqual([]);
+  const { workspaceId, driveId } = created.data!.createWorkspace;
+  const project = await world.index<{ createProject: { projectId: string } }>(
+    owner,
+    "mutation ($workspaceId: PHID!, $key: String!) { createProject(input: { workspaceId: $workspaceId, key: $key, name: $key }) { projectId } }",
+    { workspaceId, key },
+  );
+  expect(project.errors).toEqual([]);
+  return {
+    workspaceId,
+    driveId,
+    projectId: project.data!.createProject.projectId,
+  };
 }

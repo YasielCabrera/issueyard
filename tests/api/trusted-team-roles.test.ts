@@ -4,55 +4,39 @@
 // in. The Switchboard is the project's own package with the hosted auth
 // settings and the flags of `scripts/trusted-team.ts`.
 import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Issue } from "../../document-models/issue/index.js";
-import {
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../packages/agent-client/src/version.js";
 import { trustedTeam } from "../../scripts/trusted-team.ts";
 import {
-  requireAssignableRole,
   roleOf,
   rosterAddresses,
   type AdminContext,
   type WorkspaceState,
 } from "../../subgraphs/issueyard/admin.js";
-import {
-  RenownDouble,
-  testWallet,
-  type TestIdentity,
-} from "../harness/renown/index.js";
+import { download, hashOf, uploadBytes } from "../harness/attachments.js";
+import type { TestIdentity } from "../harness/renown/index.js";
 import {
   projectFeatureFlags,
-  REPO_ROOT,
-  startTestSwitchboard,
   type TestSwitchboard,
 } from "../harness/switchboard/index.js";
-import { until } from "../harness/tracker/index.js";
-import { startClientPeer } from "../harness/two-reactors/index.js";
-
-type Result<T> = {
-  data: T | null;
-  errors: { extensions?: { code?: string } }[];
-};
+import {
+  codeOf as code,
+  expectOk,
+  setRole,
+  startTracker,
+  until,
+  type Tracker,
+} from "../harness/tracker/index.js";
+import { trackerPeer } from "../harness/tracker/peer.js";
 
 const build = trustedTeam({
   featureFlags: projectFeatureFlags(),
   auth: {},
 });
 
-let renown: RenownDouble;
+let tracker: Tracker;
 let switchboard: TestSwitchboard;
 let alice: TestIdentity;
 let bob: TestIdentity;
@@ -61,44 +45,13 @@ let bot: TestIdentity;
 let workspaceId: string;
 let driveId: string;
 
-async function call<T = Record<string, unknown>>(
-  query: string,
-  variables: Record<string, unknown>,
-  caller: TestIdentity,
-): Promise<Result<T>> {
-  const response = await fetch(`${switchboard.url}/graphql/issueyard`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-      authorization: `Bearer ${await caller.bearerToken()}`,
-    },
-    body: JSON.stringify({ query, variables }),
-  });
-  const body = (await response.json()) as Partial<Result<T>>;
-  return { data: body.data ?? null, errors: body.errors ?? [] };
-}
-
-const code = (result: Result<unknown>) => result.errors[0]?.extensions?.code;
-
-const SET_ROLE = `mutation ($input: SetRoleInput!) { setRole(input: $input) }`;
 const CREATE_PROJECT = `mutation ($input: CreateProjectInput!) { createProject(input: $input) { projectId } }`;
 const CLEAR = `mutation { clearDeadLetter(remoteName: "none", id: "none") }`;
 
-const setRole = (caller: TestIdentity, member: TestIdentity, role: string) =>
-  call(
-    SET_ROLE,
-    { input: { workspaceId, address: member.address, role } },
-    caller,
-  );
-
-const hashOf = (bytes: Uint8Array) =>
-  createHash("sha256").update(bytes).digest("hex");
-
 /** An issue that records an attachment, with its bytes uploaded by alice. */
 async function issueWithAttachment(bytes: Uint8Array) {
-  const project = expectData(
-    await call<{ createProject: { projectId: string } }>(
+  const project = expectOk(
+    await tracker.call<{ createProject: { projectId: string } }>(
       CREATE_PROJECT,
       { input: { workspaceId, key: "TT", name: "Team" } },
       alice,
@@ -136,96 +89,38 @@ async function issueWithAttachment(bytes: Uint8Array) {
     }),
   ]);
   await job.readable;
-  const headers = { authorization: `Bearer ${await alice.bearerToken()}` };
-  const reserved = await fetch(`${switchboard.url}/attachments/reservations`, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...headers },
-    body: JSON.stringify({
-      mimeType: "text/plain",
-      fileName: "numbers.txt",
-      clientHash: hashOf(bytes),
-      sizeBytes: bytes.length,
-    }),
-  });
-  const { reservationId } = (await reserved.json()) as {
-    reservationId: string;
-  };
-  await fetch(`${switchboard.url}/attachments/reservations/${reservationId}`, {
-    method: "PUT",
-    headers: { "content-type": "application/octet-stream", ...headers },
-    body: bytes as Uint8Array<ArrayBuffer>,
+  await uploadBytes(switchboard.url, alice, bytes, {
+    mimeType: "text/plain",
+    fileName: "numbers.txt",
   });
   return added.documentId;
 }
 
-function expectData<T>(result: Result<T>): T {
-  expect(result.errors).toEqual([]);
-  return result.data!;
-}
-
-async function download(issueId: string, bytes: Uint8Array, as: TestIdentity) {
-  return fetch(
-    `${switchboard.url}/attachments/${hashOf(bytes)}?documentId=${issueId}`,
-    { headers: { authorization: `Bearer ${await as.bearerToken()}` } },
-  );
-}
-
 beforeAll(async () => {
-  renown = await RenownDouble.start();
-  [alice, bob, mallory, bot] = await Promise.all(
-    ["alice", "bob", "mallory", "bot"].map((name) =>
-      renown.identity(name, "user"),
-    ),
-  );
-  switchboard = await startTestSwitchboard({
-    renown,
-    signInAs: "bot",
+  tracker = await startTracker({
     featureFlags: build.featureFlags,
-    auth: {
-      enabled: true,
-      resolveIdentity: true,
-      requireAuthenticatedCaller: true,
-      requireAuthenticatedCallerExemptPaths: [
-        "/health",
-        "/ready",
-        "/graphql/issueyard-public",
-      ],
-      documentPermissions: { enabled: true },
-      defaultProtection: false,
-      admins: [testWallet("alice").address],
-    },
-    package: {
-      documentModels: `${REPO_ROOT}/document-models/index.ts`,
-      processors: `${REPO_ROOT}/processors/index.ts`,
-      subgraphs: `${REPO_ROOT}/subgraphs/index.ts`,
-    },
     plugins: {
       "./hosts/switchboard/plugins/attachment-guard.js": attachmentGuard,
       "@powerhousedao/switchboard/plugins/attachments": attachmentsPlugin,
     },
   });
-  await call(`mutation { createAccount { address } }`, {}, alice);
-  const created = expectData(
-    await call<{ createWorkspace: { workspaceId: string; driveId: string } }>(
-      `mutation { createWorkspace(input: { name: "crew", slug: "crew" }) { workspaceId driveId } }`,
-      {},
-      alice,
-    ),
-  ).createWorkspace;
-  ({ workspaceId, driveId } = created);
-  expectData(await setRole(alice, bob, "MEMBER"));
+  ({ switchboard } = tracker);
+  [alice, bob, mallory, bot] = await Promise.all(
+    ["alice", "bob", "mallory", "bot"].map((name) => tracker.identity(name)),
+  );
+  ({ workspaceId, driveId } = await tracker.createWorkspace(alice, "crew"));
+  expectOk(await setRole(tracker, alice, { workspaceId }, bob, "MEMBER"));
 }, 180_000);
 
 afterAll(async () => {
-  await switchboard?.stop();
-  await renown?.stop();
+  await tracker?.stop();
 });
 
 describe("trusted-team build", () => {
   // AC 04-14, AC 12-14
   it("reports trusted-team mode, and refuses restricted projects and guests while an unrestricted project and the other roles work", async () => {
-    const info = expectData(
-      await call<{ serverInfo: { trustedTeamMode: boolean } }>(
+    const info = expectOk(
+      await tracker.call<{ serverInfo: { trustedTeamMode: boolean } }>(
         `query { serverInfo { trustedTeamMode } }`,
         {},
         alice,
@@ -235,7 +130,7 @@ describe("trusted-team build", () => {
 
     expect(
       code(
-        await call(
+        await tracker.call(
           CREATE_PROJECT,
           {
             input: {
@@ -249,63 +144,34 @@ describe("trusted-team build", () => {
         ),
       ),
     ).toBe("RESTRICTED_UNAVAILABLE");
-    expect(code(await setRole(alice, mallory, "GUEST"))).toBe(
-      "ROLE_UNAVAILABLE",
-    );
-    expectData(await setRole(alice, mallory, "MEMBER"));
-    expectData(await setRole(alice, mallory, "ADMIN"));
+    expect(
+      code(await setRole(tracker, alice, { workspaceId }, mallory, "GUEST")),
+    ).toBe("ROLE_UNAVAILABLE");
+    expectOk(await setRole(tracker, alice, { workspaceId }, mallory, "MEMBER"));
+    expectOk(await setRole(tracker, alice, { workspaceId }, mallory, "ADMIN"));
   }, 60_000);
 
   // AC 04-14
   it("refuses a guest invite from createInvite, and creates a member one", async () => {
     const create = (role: string) =>
-      call(
+      tracker.call(
         `mutation ($input: CreateInviteInput!) { createInvite(input: $input) { id } }`,
         { input: { workspaceId, role, expiresInDays: 7, maxUses: 1 } },
         alice,
       );
     expect(code(await create("GUEST"))).toBe("ROLE_UNAVAILABLE");
-    expectData(await create("MEMBER"));
+    expectOk(await create("MEMBER"));
   }, 60_000);
 
   // AC 04-14
-  it("gives no guest role to the invite flow either", async () => {
-    const context = (disabled: boolean) =>
-      ({
-        host: { key: `probe-${disabled}` },
-        clients: {
-          write: {
-            evaluateActions: () =>
-              disabled
-                ? Promise.reject(
-                    Object.assign(new Error("off"), {
-                      name: "AuthEnforcementDisabledError",
-                    }),
-                  )
-                : Promise.reject(new Error("no such document")),
-          },
-        },
-      }) as unknown as AdminContext;
-    await expect(
-      requireAssignableRole(context(true), "GUEST"),
-    ).rejects.toMatchObject({
-      extensions: { code: "ROLE_UNAVAILABLE" },
-    });
-    await expect(
-      requireAssignableRole(context(true), "MEMBER"),
-    ).resolves.toBeUndefined();
-    await expect(
-      requireAssignableRole(context(false), "GUEST"),
-    ).resolves.toBeUndefined();
-  });
-
-  // AC 04-14
   it("still refuses admin-only mutations to a member", async () => {
-    const outsider = await renown.identity("carol", "user");
-    expect(code(await setRole(bob, outsider, "MEMBER"))).toBe("FORBIDDEN");
+    const outsider = await tracker.identity("carol");
+    expect(
+      code(await setRole(tracker, bob, { workspaceId }, outsider, "MEMBER")),
+    ).toBe("FORBIDDEN");
     expect(
       code(
-        await call(
+        await tracker.call(
           `mutation ($workspaceId: PHID!, $address: EthereumAddress!) { removeMember(workspaceId: $workspaceId, address: $address) }`,
           { workspaceId, address: alice.address },
           bob,
@@ -314,7 +180,7 @@ describe("trusted-team build", () => {
     ).toBe("FORBIDDEN");
     expect(
       code(
-        await call(
+        await tracker.call(
           CREATE_PROJECT,
           { input: { workspaceId, key: "BOB", name: "Bob" } },
           bob,
@@ -328,32 +194,18 @@ describe("trusted-team build", () => {
     expect(bot.address.toLowerCase()).toBe(
       switchboard.identity.address?.toLowerCase(),
     );
-    expect(code(await call(CLEAR, {}, alice))).toBe("DEAD_LETTER_NOT_FOUND");
+    expect(code(await tracker.call(CLEAR, {}, alice))).toBe(
+      "DEAD_LETTER_NOT_FOUND",
+    );
     for (const caller of [bot, bob, mallory])
-      expect(code(await call(CLEAR, {}, caller))).toBe("FORBIDDEN");
+      expect(code(await tracker.call(CLEAR, {}, caller))).toBe("FORBIDDEN");
   }, 30_000);
 
   // AC 14-6
   it("lets no non-member sync the workspace drive", async () => {
-    const outsider = await renown.identity("nobody", "user");
-    const group = await switchboard.client.read.getDocumentModelModule(
-      "powerhouse/reactor-group",
-    );
+    const outsider = await tracker.identity("nobody");
     const peerFor = (identity: TestIdentity) =>
-      startClientPeer({
-        name: identity.name,
-        identity,
-        renown,
-        switchboard,
-        documentModels: [
-          group,
-          AccountV1,
-          ProjectV1,
-          IssueV1,
-          IssueV2,
-          ViewV1,
-          WorkspaceV1,
-        ],
+      trackerPeer(tracker, identity.name, identity, {
         featureFlags: build.featureFlags,
       });
     const member = await peerFor(bob);
@@ -440,19 +292,24 @@ describe("trusted-team build", () => {
 
   // AC 14-6. Reactor drive/child edges must inherit protection on byte reads.
   it("lets no non-member read an attachment", async () => {
-    const outsider = await renown.identity("nobody", "user");
+    const outsider = await tracker.identity("nobody");
     const bytes = new TextEncoder().encode("quarterly numbers");
     const issueId = await issueWithAttachment(bytes);
     expect(
       (
         await until(
-          () => download(issueId, bytes, bob),
+          () => download(switchboard.url, bob, bytes, issueId),
           (r) => r.status === 200,
           10_000,
         )
       ).status,
     ).toBe(200);
-    const refusedRead = await download(issueId, bytes, outsider);
+    const refusedRead = await download(
+      switchboard.url,
+      outsider,
+      bytes,
+      issueId,
+    );
     expect(refusedRead.status).toBe(404);
     expect(await refusedRead.text()).not.toContain("quarterly");
   }, 60_000);

@@ -1,5 +1,5 @@
 /**
- * Owner: lane L7b. Moving a workspace to a cloud home (02 "Moving a workspace
+ * Moving a workspace to a cloud home (02 "Moving a workspace
  * to a cloud home"; 18 `moveWorkspace`). One phase per call; the owner's
  * Connect makes the calls, and the desktop's Switchboard carries the drives.
  *
@@ -25,6 +25,7 @@ import {
 } from "../../processors/allocator/index.js";
 import {
   rosterPolicy,
+  serialized,
   setWorkspaceMoving,
   type Policy,
 } from "../../processors/shared/index.js";
@@ -36,7 +37,7 @@ import {
 } from "../../processors/sharing/index.js";
 import {
   accountInfo,
-  driveOf,
+  requireAllowed,
   requireBot,
   rosterActions,
   rosterAddresses,
@@ -46,12 +47,12 @@ import {
   type WorkspaceState,
 } from "./admin.js";
 import { fail, forbidden, invalid, notFound } from "./errors.js";
-import { registeredProjectDrive } from "./drive-graph.js";
-import { serialized } from "./serialized.js";
+import { primaryDrive, registeredProjectDrive } from "./drive-graph.js";
 import { forgetWorkspace } from "./move-forget.js";
 import { attachReplica, collectionOf } from "./replicas.js";
 import { syncOwnedNow } from "./roster-sync.js";
-import { requireOwnedWorkspace } from "./owner-guard.js";
+import { LOOPBACK } from "./origins.js";
+import { heldWorkspace, requireOwnedWorkspace } from "./owner-guard.js";
 import type {
   MovePhase,
   MoveStatusRow,
@@ -59,8 +60,6 @@ import type {
 } from "./sharing-types.js";
 
 type Args = { workspaceId: string; phase: MovePhase; peerUrl: string };
-
-const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /**
  * The origin of the other Switchboard. The desktop's own calls need `https` or
@@ -107,14 +106,6 @@ function requireSameMove(
     );
 }
 
-function requireAllowed(context: AdminContext) {
-  if (
-    context.allowedAccounts.length &&
-    !context.allowedAccounts.includes(context.caller)
-  )
-    fail("ACCOUNT_NOT_ALLOWED", "This Switchboard doesn't admit this account.");
-}
-
 const identityOf = (context: AdminContext) => ({
   address: context.host.address,
   appKey: context.host.key,
@@ -144,22 +135,13 @@ async function requireOwner(
   notFound("workspace");
 }
 
-/** The workspace document this Switchboard holds, read as the bot; undefined before it arrives. */
-async function heldWorkspace(context: AdminContext, workspaceId: string) {
-  const document = await context.botRead
-    .get(workspaceId)
-    .catch(() => undefined);
-  if (document?.header.documentType !== "issueyard/workspace") return undefined;
-  return (document.state as unknown as { global: WorkspaceState }).global;
-}
-
 /** The drives of a workspace: its own and each restricted project's. */
 async function drivesOf(
   context: AdminContext,
   workspaceId: string,
   state: WorkspaceState,
 ) {
-  const own = await driveOf(context, workspaceId);
+  const own = await primaryDrive(context, workspaceId);
   const restricted = new Set<string>();
   for (const project of state.projects) {
     if (
@@ -202,12 +184,7 @@ async function admitOwner(
   }
 }
 
-async function reserveArrivedSlug(
-  context: AdminContext,
-  workspaceId: string,
-  slug: string,
-) {
-  void context;
+async function reserveArrivedSlug(workspaceId: string, slug: string) {
   try {
     await reserveSlug(slug, workspaceId);
   } catch (error) {
@@ -244,7 +221,7 @@ async function prepare(
   requireSameMove(known, "preparing", origin);
   if (state) {
     const drives = await drivesOf(context, args.workspaceId, state);
-    await reserveArrivedSlug(context, args.workspaceId, state.slug);
+    await reserveArrivedSlug(args.workspaceId, state.slug);
     await admitOwner(context, drives);
   }
   await saveMove(db, {
@@ -507,15 +484,13 @@ async function takeOver(
       "The change of bot hasn't reached this Switchboard yet.",
     );
   const drives = await drivesOf(context, args.workspaceId, state);
-  await reserveArrivedSlug(context, args.workspaceId, state.slug);
+  await reserveArrivedSlug(args.workspaceId, state.slug);
   await admitOwner(context, drives);
   await syncOwnedNow(context, args.workspaceId, drives.workspace);
   await numberWaitingIssues({ rebuild: true });
   const home = await accountInfo(context);
   const membership = home?.memberships.find(
-    (m) =>
-      (m as { workspaceId: string; leftAt?: string | null }).workspaceId ===
-        args.workspaceId && !(m as { leftAt?: string | null }).leftAt,
+    (m) => m.workspaceId === args.workspaceId && !m.leftAt,
   );
   if (home && membership)
     await run(context, home.documentId, [

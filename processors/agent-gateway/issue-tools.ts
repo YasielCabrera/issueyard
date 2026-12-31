@@ -38,7 +38,7 @@ import {
   isDay,
 } from "./external-refs.js";
 import { accessName, grantDenial, ownedWorkspaces } from "./grants.js";
-import { linkTarget } from "./links.js";
+import { linkTarget, type LinkTarget } from "./links.js";
 import {
   activeCycles,
   cycleLines,
@@ -1052,18 +1052,7 @@ export async function issueCreate(
       actorLabel: ctx.session.label ?? null,
       at,
     }),
-    ...links.map((link) =>
-      Issue.actions.addLink({
-        id: generateId(),
-        kind: link.kind,
-        key: link.key,
-        url: link.url,
-        title: link.title,
-        source: "AGENT",
-        closing: link.kind === "PULL_REQUEST" ? true : null,
-        at,
-      }),
-    ),
+    ...links.map((link) => addLink(link, at)),
     ...[...relations.values()]
       .filter((stored) => stored.documentId === id)
       .map((stored) => addRelation(stored, at)),
@@ -1330,14 +1319,18 @@ async function issueUpdate(ctx: Ctx, args: Args): Promise<Perform> {
     status,
   });
   if (posting) return fail(posting);
-  if (actions.length === 0)
-    return ok({
-      issue: await summarize(ctx, context),
-      applied: [],
-      failed: [],
-    });
+  if (actions.length === 0) return unchanged(ctx, context);
   return prepare(ctx, "iy_issue_update", args, onDocument(issue.id, actions), {
     extra: { issueId: issue.id },
+  });
+}
+
+/** The result of a write that finds nothing to change. */
+async function unchanged(ctx: Ctx, context: IssueContext): Promise<Perform> {
+  return ok({
+    issue: await summarize(ctx, context),
+    applied: [],
+    failed: [],
   });
 }
 
@@ -1378,13 +1371,6 @@ async function issueMove(ctx: Ctx, args: Args): Promise<Perform> {
     return fail(invalid("project", `The issue is already in ${target.key}.`));
   if (target.archivedAt)
     return fail(denied("archived", "That project is archived."));
-  const posting = postingDenial({
-    tool: "iy_issue_move",
-    agent: ctx.session.agent,
-    issue: context.issue,
-    project: context.project,
-  });
-  if (posting) return fail(posting);
   // The issue first, then its sub-issues, each after its parent.
   const order: IssueRecord[] = [context.issue];
   for (let index = 0; index < order.length; index++) {
@@ -1448,31 +1434,11 @@ async function issueLink(ctx: Ctx, args: Args): Promise<Perform> {
   if (isToolError(context)) return fail(context);
   const link = linkTarget(args.target as Record<string, unknown>, hostsOf(ctx));
   if (isToolError(link)) return fail(link);
-  const posting = postingDenial({
-    tool: "iy_issue_link",
-    agent: ctx.session.agent,
-    ...context,
-  });
-  if (posting) return fail(posting);
   const exists = context.issue.state.links.some(
     (entry) => entry.kind === link.kind && entry.key === link.key,
   );
-  if (exists)
-    return ok({
-      issue: await summarize(ctx, context),
-      applied: [],
-      failed: [],
-    });
-  const action = Issue.actions.addLink({
-    id: generateId(),
-    kind: link.kind,
-    key: link.key,
-    url: link.url,
-    title: link.title,
-    source: "AGENT",
-    closing: link.kind === "PULL_REQUEST" ? true : null,
-    at: now(),
-  });
+  if (exists) return unchanged(ctx, context);
+  const action = addLink(link, now());
   return prepare(
     ctx,
     "iy_issue_link",
@@ -1492,12 +1458,7 @@ async function issueUnlink(ctx: Ctx, args: Args): Promise<Perform> {
   const link = context.issue.state.links.find(
     (entry) => entry.kind === kind && entry.key.toLowerCase() === key,
   );
-  if (!link)
-    return ok({
-      issue: await summarize(ctx, context),
-      applied: [],
-      failed: [],
-    });
+  if (!link) return unchanged(ctx, context);
   return prepare(
     ctx,
     "iy_issue_unlink",
@@ -1565,6 +1526,19 @@ function archivedTarget({
   return undefined;
 }
 
+function addLink(link: LinkTarget, at: string): Action {
+  return Issue.actions.addLink({
+    id: generateId(),
+    kind: link.kind,
+    key: link.key,
+    url: link.url,
+    title: link.title,
+    source: "AGENT",
+    closing: link.kind === "PULL_REQUEST" ? true : null,
+    at,
+  });
+}
+
 function addRelation(stored: StoredRelation, at: string): Action {
   return Issue.actions.addRelation({
     id: generateId(),
@@ -1604,12 +1578,7 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
   } else if (!existing) {
     action = addRelation(stored, at);
   }
-  if (!action)
-    return ok({
-      issue: await summarize(ctx, context),
-      applied: [],
-      failed: [],
-    });
+  if (!action) return unchanged(ctx, context);
   return prepare(
     ctx,
     "iy_issue_relate",
@@ -1619,15 +1588,6 @@ async function issueRelate(ctx: Ctx, args: Args): Promise<Perform> {
       extra: { issueId: context.issue.id },
     },
   );
-}
-
-/** A link as the URL parser writes it, or as sent when it doesn't parse. */
-function normalizedUrl(raw: string): string {
-  try {
-    return new URL(raw).href;
-  } catch {
-    return raw;
-  }
 }
 
 /**
@@ -1657,7 +1617,8 @@ function agentSessionOf(
     known(sessionId) ??
     normalizeTool(ctx.session.origin?.client);
   const raw = str(session.url)?.trim() || null;
-  const url = raw === null ? null : normalizedUrl(raw);
+  // As the URL parser writes it, or as sent when it doesn't parse.
+  const url = raw === null ? null : (URL.parse(raw)?.href ?? raw);
   if (url !== null && !isSessionUrl(url, tool))
     return invalid(
       "session.url",
@@ -1669,7 +1630,7 @@ function agentSessionOf(
 /** The keepalive's answer for a session that isn't stored working: the bridge stops keeping it. */
 const notWorking = () =>
   toolError(
-    "not_found",
+    "NOT_FOUND",
     { kind: "agent_session" },
     "This session isn't working on the issue, so there is nothing to keep live.",
   );
@@ -1687,12 +1648,6 @@ const notWorking = () =>
 async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
   const context = await writableIssue(ctx, args);
   if (isToolError(context)) return fail(context);
-  const posting = postingDenial({
-    tool: "iy_issue_set_agent",
-    agent: ctx.session.agent,
-    ...context,
-  });
-  if (posting) return fail(posting);
   const state = context.issue.state;
   const agentId = ctx.session.agent.id;
   const rowOf = (sessionId: string | null) =>
@@ -1704,9 +1659,7 @@ async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
   const note = str(args.note)?.trim().slice(0, 200) || null;
   const { host = null, cwd = null } = ctx.session.origin ?? {};
   const keepalive = ctx.session.keepalive === true;
-  const unchanged = async () =>
-    ok({ issue: await summarize(ctx, context), applied: [], failed: [] });
-  if (keepalive && args.working !== true) return unchanged();
+  if (keepalive && args.working !== true) return unchanged(ctx, context);
   const at = now();
   const live = <T extends Pick<AgentSessionRow, "state" | "updatedAt">>(
     row: T | undefined,
@@ -1797,7 +1750,7 @@ async function issueSetAgent(ctx: Ctx, args: Args): Promise<Perform> {
         );
     }
   }
-  if (actions.length === 0) return unchanged();
+  if (actions.length === 0) return unchanged(ctx, context);
   return prepare(
     ctx,
     "iy_issue_set_agent",

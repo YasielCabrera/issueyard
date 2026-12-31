@@ -1,4 +1,4 @@
-// Owner: lane L2. The `invites` table (03 "Switchboard-private tables").
+// The `invites` table (03 "Switchboard-private tables").
 import { sql, type Kysely, type Selectable } from "kysely";
 import type { DB, InvitesTable } from "./schema.js";
 
@@ -16,46 +16,27 @@ export type InviteRecord = {
   revokedAt: Date | null;
 };
 
-export type InvitesDb = Kysely<DB>;
 export type InviteRow = Selectable<InvitesTable>;
 
-const COLUMNS = [
-  "id",
-  "workspace_id",
-  "token_hash",
-  "role",
-  "project_ids",
-  "expires_at",
-  "max_uses",
-  "uses",
-  "created_by",
-  "created_at",
-  "revoked_at",
-] as const;
-
 function record(row: InviteRow): InviteRecord {
-  const projectIds =
-    typeof row.project_ids === "string"
-      ? (JSON.parse(row.project_ids) as string[])
-      : (row.project_ids as string[]);
   return {
     id: row.id,
     workspaceId: row.workspace_id,
     tokenHash: row.token_hash,
     role: row.role as InviteRecord["role"],
-    projectIds,
-    expiresAt: new Date(row.expires_at),
+    projectIds: row.project_ids as string[],
+    expiresAt: row.expires_at,
     maxUses: row.max_uses,
     uses: row.uses,
     createdBy: row.created_by,
-    createdAt: new Date(row.created_at),
-    revokedAt: row.revoked_at ? new Date(row.revoked_at) : null,
+    createdAt: row.created_at,
+    revokedAt: row.revoked_at,
   };
 }
 
 /** Stores a new invite; only the token's hash is kept. */
 export async function insertInvite(
-  db: InvitesDb,
+  db: Kysely<DB>,
   invite: InviteRecord,
 ): Promise<void> {
   await db
@@ -78,12 +59,12 @@ export async function insertInvite(
 
 /** The invite whose token hashes to `tokenHash`, whatever its state. */
 export async function inviteByHash(
-  db: InvitesDb,
+  db: Kysely<DB>,
   tokenHash: string,
 ): Promise<InviteRecord | undefined> {
   const row = await db
     .selectFrom("invites")
-    .select(COLUMNS)
+    .selectAll()
     .where("token_hash", "=", tokenHash)
     .executeTakeFirst();
   return row ? record(row) : undefined;
@@ -91,12 +72,12 @@ export async function inviteByHash(
 
 /** Every invite of a workspace, newest first. */
 export async function invitesOf(
-  db: InvitesDb,
+  db: Kysely<DB>,
   workspaceId: string,
 ): Promise<InviteRecord[]> {
   const rows = await db
     .selectFrom("invites")
-    .select(COLUMNS)
+    .selectAll()
     .where("workspace_id", "=", workspaceId)
     .orderBy("created_at", "desc")
     .orderBy("id", "desc")
@@ -109,7 +90,7 @@ export async function invitesOf(
  * the workspace has no such invite.
  */
 export async function revokeInviteRow(
-  db: InvitesDb,
+  db: Kysely<DB>,
   workspaceId: string,
   id: string,
   at: Date,
@@ -126,7 +107,7 @@ export async function revokeInviteRow(
 
 /** Revokes every live invite of a workspace, keeping earlier revocation times. */
 export async function revokeInvitesOf(
-  db: InvitesDb,
+  db: Kysely<DB>,
   workspaceId: string,
   at: Date,
 ): Promise<void> {
@@ -144,7 +125,7 @@ export async function revokeInvitesOf(
  * longer vouch for.
  */
 export async function revokeInvitesBy(
-  db: InvitesDb,
+  db: Kysely<DB>,
   workspaceId: string,
   createdBy: string,
   at: Date,
@@ -165,7 +146,7 @@ export async function revokeInvitesBy(
  * the invite was revoked in the meantime.
  */
 export async function spendInviteUse(
-  db: InvitesDb,
+  db: Kysely<DB>,
   id: string,
 ): Promise<boolean> {
   const result = await db
@@ -181,7 +162,7 @@ export async function spendInviteUse(
 
 /** Gives back a use that `spendInviteUse` counted for an accept that then failed. */
 export async function refundInviteUse(
-  db: InvitesDb,
+  db: Kysely<DB>,
   id: string,
 ): Promise<void> {
   await db

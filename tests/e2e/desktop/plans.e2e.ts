@@ -5,7 +5,7 @@
 // from the index.
 import type { Locator, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { expect, test } from "./fixture.js";
+import { expect, openDesktopPage, test } from "./fixture.js";
 import { seedWorld, type World } from "./world.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "plans" } });
@@ -105,13 +105,8 @@ function highlighted(name = "plan-comment") {
 }
 
 test.beforeAll(async ({ browser, desktop }) => {
-  const context = await browser.newContext({
-    baseURL: desktop.stack.connectUrl,
-    viewport: { width: 1440, height: 900 },
-    serviceWorkers: "block",
-  });
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  page = await context.newPage();
+  page = await openDesktopPage(browser, desktop);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   world = await seedWorld(page, desktop, {
     name: "Acme",
     slug: "acme",
@@ -133,10 +128,6 @@ test.afterAll(async () => {
 test("a new plan opens in edit mode and gets its number from the Switchboard", async () => {
   await page.goto(`/acme/issue/${key()}`);
   await page.getByRole("button", { name: t("plan.new"), exact: true }).click();
-  await expect(plan()).toHaveAttribute(
-    "data-plan-page",
-    new RegExp(`^${key()}/P(·[0-9a-zA-Z]{4}|1)$`),
-  );
   await expect(plan()).toHaveAttribute("data-plan-page", `${key()}/P1`);
   await expect(page).toHaveURL(new RegExp(`/acme/issue/${key()}/plans/1$`));
   await expect(editor()).toBeVisible();

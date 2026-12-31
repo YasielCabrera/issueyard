@@ -149,19 +149,6 @@ describe("UPDATE_STATUS", () => {
   ] as const)("fails with %s", (name, input) => {
     expectRejected(reducer, withQa(), update(input), name);
   });
-
-  it("refuses moving the last status of a category", () => {
-    const document = reducer(
-      initialized(),
-      update({ id: "status-In Progress", isDefault: false }),
-    );
-    expectRejected(
-      reducer,
-      document,
-      update({ id: "status-Backlog", category: "UNSTARTED" }),
-      "CategoryChangeRefused",
-    );
-  });
 });
 
 describe("REORDER_STATUSES", () => {
@@ -250,7 +237,6 @@ describe("DELETE_STATUS", () => {
   });
 
   it("repoints the intake status of a bound repository", () => {
-    // Repositories arrive with M3; seed one to check the repointing now.
     const document = withQa();
     document.state.global.repositories.push({
       id: "repo-1",

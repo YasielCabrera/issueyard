@@ -7,12 +7,11 @@
 // Switchboard in this process with the document models only: two Switchboards
 // in one process share the processors' modules, and with them the host's
 // identity, so the cloud's own phases run in tests/topology/move.test.ts.
-import type { HostPlugin } from "@powerhousedao/host-core";
 import { rmSync } from "node:fs";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Workspace } from "../../document-models/workspace/index.js";
+import { REPLICA_PLUGIN, replicaPlugin } from "../harness/device/index.js";
+import { LIST_ISSUES } from "../harness/graphql.js";
 import {
   RenownDouble,
   testWallet,
@@ -25,9 +24,9 @@ import {
   type TestSwitchboard,
 } from "../harness/switchboard/index.js";
 import {
+  codeOf as code,
   startTracker,
   until,
-  type GraphQLResult,
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
@@ -35,12 +34,6 @@ import {
 const MOVE = `mutation ($workspaceId: PHID!, $phase: MovePhase!, $peerUrl: URL!) {
   moveWorkspace(workspaceId: $workspaceId, phase: $phase, peerUrl: $peerUrl) { phase pendingOperations }
 }`;
-const LIST = `query ($workspaceId: PHID!, $projectId: PHID) {
-  listIssues(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
-    rows { id key }
-  }
-}`;
-const REPLICA_PLUGIN = "./hosts/desktop/plugins/replica-reactor.js";
 
 const dataDir = freshDataDir("move-freeze");
 let renown: RenownDouble;
@@ -55,9 +48,6 @@ let mallory: TestIdentity;
 let team: TrackerWorkspace;
 let projectId: string;
 let firstIssue: string;
-
-const code = (result: GraphQLResult) =>
-  result.errors[0]?.extensions?.code as string | undefined;
 
 /** A phase on the desktop, with the cloud as the peer. */
 const phase = (
@@ -79,7 +69,7 @@ const rows = async () =>
   (
     await tracker.call<{
       listIssues: { rows: { id: string; key: string | null }[] };
-    }>(LIST, { workspaceId: team.workspaceId, projectId }, alice)
+    }>(LIST_ISSUES, { workspaceId: team.workspaceId, projectId }, alice)
   ).data?.listIssues.rows ?? [];
 
 const keysOf = async () =>
@@ -98,15 +88,12 @@ async function identities() {
 
 /** The desktop shape: the replica plugin's reactor, signed in as Alice. */
 async function startDesktop() {
-  const module = (await import(
-    pathToFileURL(join(REPO_ROOT, REPLICA_PLUGIN)).href
-  )) as { default: () => HostPlugin };
   return startTracker({
     renown,
     signInAs: "alice",
     dataDir,
     keepData: true,
-    plugins: { [REPLICA_PLUGIN]: module.default() },
+    plugins: { [REPLICA_PLUGIN]: await replicaPlugin() },
   });
 }
 

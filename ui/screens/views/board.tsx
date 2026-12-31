@@ -34,7 +34,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "../../components/ui/dropdown-menu.js";
-import { PriorityIcon, StatusIcon } from "./marks.js";
+import { PriorityIcon } from "../../components/priority-icon.js";
+import { StatusIcon } from "../../components/status-icon.js";
 import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { t } from "../../strings/index.js";

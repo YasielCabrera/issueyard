@@ -1,15 +1,8 @@
 import type { PlanCommentThread } from "@issueyard/plan-anchors";
 import { useState, type KeyboardEvent } from "react";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { Badge } from "../../components/ui/badge.js";
 import { Button } from "../../components/ui/button.js";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog.js";
 import { Textarea } from "../../components/ui/textarea.js";
 import { cn } from "../../lib/utils.js";
 import type { PlanDocument } from "../../lib/workspace.js";
@@ -102,10 +95,7 @@ function Author(props: { scope: IssueScope; comment: PlanComment; now: Date }) {
   return (
     <p className="flex flex-wrap items-baseline gap-1 text-xs">
       <span className="font-medium">
-        {actorLabel(props.scope, {
-          address: comment.author.address,
-          appKey: comment.author.appKey,
-        })}
+        {actorLabel(props.scope, comment.author)}
       </span>
       {comment.author.label && (
         <span data-author-label="" className="text-muted-foreground">
@@ -237,36 +227,19 @@ export function ThreadCard(props: {
           />
         </div>
       )}
-      <Dialog
-        open={deleting !== null}
-        onOpenChange={(open) => !open && setDeleting(null)}
-      >
-        <DialogContent
-          className="sm:max-w-[440px]"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <DialogHeader>
-            <DialogTitle>{t("plan.thread.delete.title")}</DialogTitle>
-            <DialogDescription>
-              {t("plan.thread.delete.body")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setDeleting(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (deleting) props.onDelete(deleting);
-                setDeleting(null);
-              }}
-            >
-              {t("plan.thread.delete")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <div className="contents" onClick={(event) => event.stopPropagation()}>
+        <ConfirmDialog
+          open={deleting !== null}
+          title={t("plan.thread.delete.title")}
+          body={t("plan.thread.delete.body")}
+          confirm={t("plan.thread.delete")}
+          onClose={() => setDeleting(null)}
+          onConfirm={() => {
+            if (deleting) props.onDelete(deleting);
+            setDeleting(null);
+          }}
+        />
+      </div>
     </article>
   );
 }

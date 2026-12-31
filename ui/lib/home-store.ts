@@ -3,29 +3,13 @@
 // component state, and a later start needs the choice again.
 
 import { browserProfile, sessionAddress, userKey } from "./browser-profile.js";
+import { readStored, writeStored } from "./storage.js";
 const HOME_KEY = "issueyard:home";
 const DEVICE_KEY = "issueyard:device-id";
 
-function read(key: string): string | undefined {
-  try {
-    return localStorage.getItem(key) ?? undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function write(key: string, value: string | undefined) {
-  try {
-    if (value === undefined) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-    // Without storage the next start asks again.
-  }
-}
-
 /** The home URL the user chose, or undefined for "This device only". */
 export function chosenHome() {
-  const chosen = read(userKey(HOME_KEY));
+  const chosen = readStored(userKey(HOME_KEY));
   if (chosen || !browserProfile()) return chosen;
   try {
     return sessionStorage.getItem(HOME_KEY) ?? undefined;
@@ -43,7 +27,7 @@ export function chooseHome(url: string | undefined) {
     }
     if (!sessionAddress()) return;
   }
-  write(userKey(HOME_KEY), url);
+  writeStored(userKey(HOME_KEY), url);
 }
 export function finishHomeSelection() {
   if (!browserProfile() || !sessionAddress()) return;
@@ -56,10 +40,10 @@ export function finishHomeSelection() {
 
 /** The id this device gives itself in the registry, kept across starts. */
 export function thisDeviceId(): string {
-  const known = read(userKey(DEVICE_KEY));
+  const known = readStored(userKey(DEVICE_KEY));
   if (known) return known;
   const id = crypto.randomUUID();
-  write(userKey(DEVICE_KEY), id);
+  writeStored(userKey(DEVICE_KEY), id);
   return id;
 }
 
@@ -99,12 +83,13 @@ export function sameHome(a: string, b: string): boolean {
 
 const accountKey = (address: string) =>
   `issueyard:account-document:${address.toLowerCase()}`;
-export const accountDocument = (address: string) => read(accountKey(address));
+export const accountDocument = (address: string) =>
+  readStored(accountKey(address));
 /** Only a signed-in response from the selected home can select among old copies. */
 export function rememberAccount(account: {
   address: string;
   documentId: string;
 }) {
   if (account.address && account.documentId)
-    write(accountKey(account.address), account.documentId);
+    writeStored(accountKey(account.address), account.documentId);
 }

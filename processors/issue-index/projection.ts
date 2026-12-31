@@ -40,11 +40,11 @@ import {
   operationTime,
   signedByBot,
   signerOf,
+  onTemplate,
   type BotKeys,
   type Signer,
+  type StoredDocument,
 } from "../shared/index.js";
-import { onTemplate } from "../shared/index.js";
-import type { StoredDocument } from "../shared/index.js";
 import { agentOfKey, syncAgents } from "./agents.js";
 import type { DB } from "./schema.js";
 
@@ -141,7 +141,6 @@ export type IssueGlobal = {
     redactedAt?: string | null;
   }[];
   attachments: { id: string; name: string }[];
-  watchers: { address: string; subscribed: boolean }[];
   plans: { planId: string; deletedAt?: string | null }[];
   github?: {
     owner: string;
@@ -546,6 +545,20 @@ export class Projection {
       .executeTakeFirst();
   }
 
+  private async ownersOf(projectId: string) {
+    const project = await this.projectRow(projectId);
+    if (!project)
+      throw new IndexDependencyPending(
+        `The project ${projectId} isn't indexed yet.`,
+      );
+    const workspace = await this.workspaceRow(project.workspace_id);
+    if (!workspace)
+      throw new IndexDependencyPending(
+        `The workspace ${project.workspace_id} isn't indexed yet.`,
+      );
+    return { project, workspace };
+  }
+
   // ---- Issues ----
 
   private async issue(entry: OperationWithContext): Promise<void> {
@@ -558,16 +571,7 @@ export class Projection {
     if (before && entry.operation.index <= before.head_operation_index) return;
     const state = globalStateOf<IssueGlobal>(entry);
     if (!state?.projectId) return;
-    const project = await this.projectRow(state.projectId);
-    if (!project)
-      throw new IndexDependencyPending(
-        `The project ${state.projectId} isn't indexed yet.`,
-      );
-    const workspace = await this.workspaceRow(project.workspace_id);
-    if (!workspace)
-      throw new IndexDependencyPending(
-        `The workspace ${project.workspace_id} isn't indexed yet.`,
-      );
+    const { project, workspace } = await this.ownersOf(state.projectId);
     const driveId = project.drive_id;
     if (!(await this.admit(entry, workspace, driveId))) return;
     if (await this.forged(entry, workspace, driveId)) return;
@@ -602,7 +606,10 @@ export class Projection {
             .select(["key", "kind", "state"])
             .where("issue_id", "=", id)
             .execute(),
-          agents: storedSessions(before.agent_sessions),
+          agents:
+            before.agent_sessions == null
+              ? undefined
+              : parseJson<AgentSessionRow[]>(before.agent_sessions),
         }
       : null;
     const isBot = signedByBot(signer, workspace.bot, at);
@@ -789,7 +796,6 @@ export class Projection {
       "issue_labels",
       "issue_relations",
       "issue_links",
-      "issue_watchers",
     ] as const)
       await this.db.deleteFrom(table).where("issue_id", "=", id).execute();
     if (state.assignees.length)
@@ -845,19 +851,6 @@ export class Projection {
           })),
         )
         .onConflict((oc) => oc.columns(["issue_id", "kind", "key"]).doNothing())
-        .execute();
-    if (state.watchers.length)
-      await this.db
-        .insertInto("issue_watchers")
-        .values(
-          state.watchers.map((watcher) => ({
-            issue_id: id,
-            address: watcher.address.toLowerCase(),
-            drive_id: driveId,
-            subscribed: watcher.subscribed,
-          })),
-        )
-        .onConflict((oc) => oc.columns(["issue_id", "address"]).doNothing())
         .execute();
   }
 
@@ -1005,16 +998,7 @@ export class Projection {
       throw new IndexDependencyPending(
         `The issue ${issueId} of this plan isn't indexed yet.`,
       );
-    const project = await this.projectRow(projectId);
-    if (!project)
-      throw new IndexDependencyPending(
-        `The project ${projectId} isn't indexed yet.`,
-      );
-    const workspace = await this.workspaceRow(project.workspace_id);
-    if (!workspace)
-      throw new IndexDependencyPending(
-        `The workspace ${project.workspace_id} isn't indexed yet.`,
-      );
+    const { project, workspace } = await this.ownersOf(projectId);
     const driveId = project.drive_id;
     if (!(await this.admit(entry, workspace, driveId))) return;
     if (await this.forged(entry, workspace, driveId)) return;
@@ -1027,16 +1011,8 @@ export class Projection {
           .filter((attachment) => wanted.has(attachment.ref))
           .map((attachment) => attachment.id);
       },
-      agentId: async (appKey) => {
-        if (!appKey) return null;
-        const agent = await this.db
-          .selectFrom("agents")
-          .select("agent_id")
-          .where("app_key", "=", appKey)
-          .where("workspace_id", "=", workspace.id)
-          .executeTakeFirst();
-        return agent?.agent_id ?? null;
-      },
+      agentId: async (appKey) =>
+        (await agentOfKey(this.db, workspace.id, appKey)) ?? null,
     });
     await this.change(driveId, "plan", entry.context.documentId, projectId);
   }
@@ -1120,7 +1096,6 @@ export class Projection {
         "issue_labels",
         "issue_relations",
         "issue_links",
-        "issue_watchers",
         "issue_search_text",
         "status_history",
         "issue_cycles",
@@ -1167,14 +1142,6 @@ export class Projection {
   }
 }
 
-/** The sessions an index row kept, for the next operation's activity. */
-function storedSessions(value: unknown): AgentSessionRow[] | undefined {
-  if (value == null) return undefined;
-  return (
-    typeof value === "string" ? JSON.parse(value) : value
-  ) as AgentSessionRow[];
-}
-
 function fieldsOf(state: IssueGlobal): IssueFields {
   return {
     projectId: state.projectId,
@@ -1215,13 +1182,7 @@ function creatorOf(
   isBot: boolean,
   at: Date,
 ) {
-  if (type === "INIT_ISSUE" && isBot)
-    return {
-      created_by: state.createdBy?.address?.toLowerCase() ?? null,
-      created_by_kind: creatorKind(state, type) ?? "BOT",
-      created_at: state.createdAt || at.toISOString(),
-    };
-  if (type === "INIT_ISSUE")
+  if (type === "INIT_ISSUE" && !isBot)
     return {
       created_by: signer.address,
       created_by_kind: "HUMAN",
@@ -1229,7 +1190,8 @@ function creatorOf(
     };
   return {
     created_by: state.createdBy?.address?.toLowerCase() ?? null,
-    created_by_kind: "HUMAN",
+    created_by_kind:
+      type === "INIT_ISSUE" ? (creatorKind(state, type) ?? "BOT") : "HUMAN",
     created_at: state.createdAt || at.toISOString(),
   };
 }

@@ -3,15 +3,10 @@
 // subscriber that comes back with a cursor from before the pruned rows is
 // told to reload with `reset: true` rather than sent a feed with a hole.
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  CHANGE_RETENTION_MS,
-  IssueIndex,
-  type DB,
-} from "../../processors/issue-index/index.js";
-import { documents } from "../../tests/harness/operations/documents.js";
+import { CHANGE_RETENTION_MS } from "../../processors/issue-index/index.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
+import { openIndex } from "../../tests/harness/operations/open-index.js";
 import * as reads from "./reads.js";
 
 let db: IRelationalDb | undefined;
@@ -28,17 +23,8 @@ describe("indexChanges cursors", () => {
     // Only Date is faked: PGlite and the processor keep their real timers.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-01T08:00:00.000Z"));
-    db = createTestRelationalDb();
-    const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
-    const docs = documents();
-    const index = new IssueIndex(
-      IssueIndex.getNamespace("d"),
-      {},
-      store,
-      "d",
-      docs.resolver,
-    );
-    await index.initAndUpgrade();
+    const { db: opened, store, docs, index } = await openIndex();
+    db = opened;
     await index.onOperations([
       docs.initWorkspace(),
       docs.initProject("p1", "IY"),

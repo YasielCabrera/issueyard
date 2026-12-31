@@ -21,7 +21,8 @@ export async function issueAcrossDesktops(world: World) {
   for (const desktop of [a, b]) {
     expect((await appKeyOf(desktop)).length).toBeGreaterThan(0);
   }
-  const hostedInfo = await world.hosted<{ serverInfo: { appKey: string } }>(
+  const hostedInfo = await callIndex<{ serverInfo: { appKey: string } }>(
+    world.homeUrl,
     alice,
     "{ serverInfo { appKey } }",
   );
@@ -59,9 +60,6 @@ export async function issueAcrossDesktops(world: World) {
     );
     expect(onDesktopB.id).toBe(issueId);
     expect(listed.id).toBe(issueId);
-    expect(
-      (await callIndex(b.url, alice, "{ serverInfo { appKey } }")).errors,
-    ).toBeUndefined();
   } finally {
     await desktopA.peer.stop();
   }

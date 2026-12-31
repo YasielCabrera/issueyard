@@ -27,22 +27,46 @@ const created = (body = init.body) =>
     signedBy(actions.initPlan({ ...init, body }), ALICE, "did:key:alice"),
   );
 
-const update = (
-  document: ReturnType<typeof created>,
+type PlanDocument = ReturnType<typeof created>;
+
+const updateAction = (
+  document: PlanDocument,
   input: Record<string, unknown>,
+  signer = ALICE,
+) =>
+  signedBy(
+    actions.updatePlan({
+      expectedRevision: document.state.global.revision,
+      expectedRevisionId: document.state.global.revisionId,
+      at: LATER,
+      ...input,
+    }),
+    signer,
+  );
+
+const update = (
+  document: PlanDocument,
+  input: Record<string, unknown>,
+  signer?: string,
+) => reducer(document, updateAction(document, input, signer));
+
+const refuses = (
+  document: PlanDocument,
+  input: Record<string, unknown>,
+  errorName: string,
+) =>
+  expectRejected(reducer, document, updateAction(document, input), errorName);
+
+type CommentInput = Parameters<typeof actions.addPlanComment>[0];
+
+const comment = (
+  document: PlanDocument,
+  input: Omit<CommentInput, "at"> & { at?: string },
   signer = ALICE,
 ) =>
   reducer(
     document,
-    signedBy(
-      actions.updatePlan({
-        expectedRevision: document.state.global.revision,
-        expectedRevisionId: document.state.global.revisionId,
-        at: LATER,
-        ...input,
-      }),
-      signer,
-    ),
+    signedBy(actions.addPlanComment({ at: AT, ...input }), signer),
   );
 
 describe("INIT_PLAN", () => {
@@ -162,19 +186,9 @@ describe("UPDATE_PLAN", () => {
 
   it("refuses a body over 100,000 characters", () => {
     const plan = created();
-    expectRejected(
-      reducer,
+    refuses(
       plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          revisionId: "rev-2",
-          body: "x".repeat(100_001),
-          at: LATER,
-        }),
-        ALICE,
-      ),
+      { revisionId: "rev-2", body: "x".repeat(100_001) },
       "BodyTooLong",
     );
   });
@@ -189,13 +203,7 @@ describe("UPDATE_PLAN", () => {
   // AC 07-3
   it("refuses a content change against an old revision and changes nothing else", () => {
     const plan = created();
-    const commented = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({ id: "c1", body: "look", at: AT }),
-        ALICE,
-      ),
-    );
+    const commented = comment(plan, { id: "c1", body: "look" });
     const stale = update(commented, {
       expectedRevision: 0,
       body: "replacement",
@@ -212,18 +220,13 @@ describe("UPDATE_PLAN", () => {
   // AC 07-4
   it("with a stale revision, blocks Draft to Ready and allows the other markers", () => {
     const plan = created();
-    expectRejected(
-      reducer,
+    refuses(
       plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 0,
-          expectedRevisionId: "old",
-          reviewStatus: "READY",
-          at: LATER,
-        }),
-        ALICE,
-      ),
+      {
+        expectedRevision: 0,
+        expectedRevisionId: "old",
+        reviewStatus: "READY",
+      },
       "StaleRevision",
     );
     const ready = update(plan, { reviewStatus: "READY" });
@@ -290,20 +293,13 @@ describe("UPDATE_PLAN", () => {
       "Edit 1 matched more than once: add surrounding text to its find text so it matches once.",
     );
 
-    expectRejected(
-      reducer,
+    refuses(
       plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          revisionId: "rev-2",
-          body: "whole",
-          edits: [{ find: "one", replace: "1" }],
-          at: LATER,
-        }),
-        ALICE,
-      ),
+      {
+        revisionId: "rev-2",
+        body: "whole",
+        edits: [{ find: "one", replace: "1" }],
+      },
       "InvalidInput",
     );
   });
@@ -332,40 +328,13 @@ describe("UPDATE_PLAN", () => {
       [{ find: "x".repeat(100_001), replace: "y" }],
       [{ find: "hi", replace: "y".repeat(100_001) }],
     ]) {
-      expectRejected(
-        reducer,
-        plan,
-        signedBy(
-          actions.updatePlan({
-            expectedRevision: 1,
-            expectedRevisionId: "rev-1",
-            revisionId: "rev-2",
-            edits,
-            at: LATER,
-          }),
-          ALICE,
-        ),
-        "InvalidInput",
-      );
+      refuses(plan, { revisionId: "rev-2", edits }, "InvalidInput");
     }
   });
 
   it("requires a new revision id only when the content changes", () => {
     const plan = created();
-    expectRejected(
-      reducer,
-      plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          title: "Other",
-          at: LATER,
-        }),
-        ALICE,
-      ),
-      "InvalidInput",
-    );
+    refuses(plan, { title: "Other" }, "InvalidInput");
     const marked = update(plan, { reviewStatus: "READY" });
     expect(marked.state.global.revisionId).toBe("rev-1");
   });
@@ -390,50 +359,9 @@ describe("UPDATE_PLAN", () => {
   // AC 07-14
   it("locks an archived plan until the same operation restores it", () => {
     const plan = update(created(), { status: "ARCHIVED" });
-    expectRejected(
-      reducer,
-      plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          title: "Nope",
-          revisionId: "rev-2",
-          at: LATER,
-        }),
-        ALICE,
-      ),
-      "PlanArchived",
-    );
-    expectRejected(
-      reducer,
-      plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          body: "nope",
-          revisionId: "rev-2",
-          at: LATER,
-        }),
-        ALICE,
-      ),
-      "PlanArchived",
-    );
-    expectRejected(
-      reducer,
-      plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          edits: [{ find: "alpha", replace: "a" }],
-          at: LATER,
-        }),
-        ALICE,
-      ),
-      "PlanArchived",
-    );
+    refuses(plan, { title: "Nope", revisionId: "rev-2" }, "PlanArchived");
+    refuses(plan, { body: "nope", revisionId: "rev-2" }, "PlanArchived");
+    refuses(plan, { edits: [{ find: "alpha", replace: "a" }] }, "PlanArchived");
     const restored = update(plan, {
       status: "ACTIVE",
       title: "Open again",
@@ -452,25 +380,8 @@ describe("UPDATE_PLAN", () => {
   // AC 07-12
   it("resolves a top-level comment and keeps the first resolver", () => {
     let plan = created();
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({ id: "c1", body: "here", at: AT }),
-        ALICE,
-      ),
-    );
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({
-          id: "r1",
-          parentId: "c1",
-          body: "reply",
-          at: AT,
-        }),
-        BOB,
-      ),
-    );
+    plan = comment(plan, { id: "c1", body: "here" });
+    plan = comment(plan, { id: "r1", parentId: "c1", body: "reply" }, BOB);
     const resolved = update(plan, { resolveCommentIds: ["c1"] }, ALICE);
     expect(resolved.state.global.comments[0]).toMatchObject({
       resolvedAt: LATER,
@@ -482,75 +393,21 @@ describe("UPDATE_PLAN", () => {
     expect(again.state.global.comments[0].resolvedBy).toMatchObject({
       address: ALICE.toLowerCase(),
     });
-    expectRejected(
-      reducer,
-      plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          resolveCommentIds: ["r1"],
-          at: LATER,
-        }),
-        ALICE,
-      ),
-      "CommentIsReply",
-    );
-    expectRejected(
-      reducer,
-      plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          resolveCommentIds: ["missing"],
-          at: LATER,
-        }),
-        ALICE,
-      ),
-      "CommentNotFound",
-    );
+    refuses(plan, { resolveCommentIds: ["r1"] }, "CommentIsReply");
+    refuses(plan, { resolveCommentIds: ["missing"] }, "CommentNotFound");
   });
 
   it("refuses more than 100 resolves and a resolve of a deleted comment", () => {
     let plan = created();
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({ id: "c1", body: "here", at: AT }),
-        ALICE,
-      ),
-    );
+    plan = comment(plan, { id: "c1", body: "here" });
     plan = reducer(
       plan,
       signedBy(actions.deletePlanComment({ id: "c1", at: AT }), ALICE),
     );
-    expectRejected(
-      reducer,
-      plan,
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          resolveCommentIds: ["c1"],
-          at: LATER,
-        }),
-        ALICE,
-      ),
-      "CommentNotFound",
-    );
-    expectRejected(
-      reducer,
+    refuses(plan, { resolveCommentIds: ["c1"] }, "CommentNotFound");
+    refuses(
       created(),
-      signedBy(
-        actions.updatePlan({
-          expectedRevision: 1,
-          expectedRevisionId: "rev-1",
-          resolveCommentIds: Array.from({ length: 101 }, (_, i) => `c${i}`),
-          at: LATER,
-        }),
-        ALICE,
-      ),
+      { resolveCommentIds: Array.from({ length: 101 }, (_, i) => `c${i}`) },
       "InvalidInput",
     );
   });
@@ -558,13 +415,7 @@ describe("UPDATE_PLAN", () => {
   // AC 07-4
   it("resolves comments even when the expected revision is stale", () => {
     let plan = created();
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({ id: "c1", body: "here", at: AT }),
-        ALICE,
-      ),
-    );
+    plan = comment(plan, { id: "c1", body: "here" });
     const resolved = update(plan, {
       expectedRevision: 0,
       expectedRevisionId: "old",
@@ -722,37 +573,9 @@ describe("plan comments", () => {
   // AC 07-11
   it("joins a reply to a reply onto the top-level thread and refuses its anchor", () => {
     let plan = created();
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({ id: "c1", body: "top", at: AT }),
-        ALICE,
-      ),
-    );
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({
-          id: "r1",
-          parentId: "c1",
-          body: "reply",
-          at: AT,
-        }),
-        BOB,
-      ),
-    );
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({
-          id: "r2",
-          parentId: "r1",
-          body: "deeper",
-          at: AT,
-        }),
-        ALICE,
-      ),
-    );
+    plan = comment(plan, { id: "c1", body: "top" });
+    plan = comment(plan, { id: "r1", parentId: "c1", body: "reply" }, BOB);
+    plan = comment(plan, { id: "r2", parentId: "r1", body: "deeper" });
     expect(plan.state.global.comments[2].parentId).toBe("c1");
     expectRejected(
       reducer,
@@ -786,13 +609,7 @@ describe("plan comments", () => {
   });
 
   it("ignores a repeated comment id", () => {
-    const plan = reducer(
-      created(),
-      signedBy(
-        actions.addPlanComment({ id: "c1", body: "top", at: AT }),
-        ALICE,
-      ),
-    );
+    const plan = comment(created(), { id: "c1", body: "top" });
     expectNoOp(
       reducer,
       plan,
@@ -817,25 +634,8 @@ describe("plan comments", () => {
   // AC 07-12
   it("reopens a thread, including one that is already open", () => {
     let plan = created();
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({ id: "c1", body: "top", at: AT }),
-        ALICE,
-      ),
-    );
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({
-          id: "r1",
-          parentId: "c1",
-          body: "reply",
-          at: AT,
-        }),
-        BOB,
-      ),
-    );
+    plan = comment(plan, { id: "c1", body: "top" });
+    plan = comment(plan, { id: "r1", parentId: "c1", body: "reply" }, BOB);
     expectNoOp(
       reducer,
       plan,
@@ -867,37 +667,9 @@ describe("plan comments", () => {
   // AC 07-12
   it("deletes a comment for its author only, and hides the replies", () => {
     let plan = created();
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({ id: "c1", body: "top", at: AT }),
-        ALICE,
-      ),
-    );
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({
-          id: "r1",
-          parentId: "c1",
-          body: "reply",
-          at: AT,
-        }),
-        BOB,
-      ),
-    );
-    plan = reducer(
-      plan,
-      signedBy(
-        actions.addPlanComment({
-          id: "r2",
-          parentId: "c1",
-          body: "two",
-          at: AT,
-        }),
-        ALICE,
-      ),
-    );
+    plan = comment(plan, { id: "c1", body: "top" });
+    plan = comment(plan, { id: "r1", parentId: "c1", body: "reply" }, BOB);
+    plan = comment(plan, { id: "r2", parentId: "c1", body: "two" });
     const replyGone = reducer(
       plan,
       signedBy(actions.deletePlanComment({ id: "r2", at: AT }), ALICE),
@@ -939,12 +711,10 @@ describe("plan comments", () => {
 
   it("allows a comment on an archived plan", () => {
     const plan = update(created(), { status: "ARCHIVED" });
-    const commented = reducer(
+    const commented = comment(
       plan,
-      signedBy(
-        actions.addPlanComment({ id: "c1", body: "still", at: LATER }),
-        BOB,
-      ),
+      { id: "c1", body: "still", at: LATER },
+      BOB,
     );
     expect(lastOperation(commented).error).toBeUndefined();
     expect(commented.state.global.comments).toHaveLength(1);

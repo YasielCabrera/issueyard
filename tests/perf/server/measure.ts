@@ -65,7 +65,7 @@ export async function withinBudget(
   budgetMs: number,
   stat: Verdict["stat"],
   run: () => Promise<number[]>,
-): Promise<Verdict> {
+): Promise<void> {
   const runs: Stats[] = [];
   for (let attempt = 0; attempt < RUNS; attempt += 1) {
     const measured = stats(await run());
@@ -81,7 +81,7 @@ export async function withinBudget(
     pass: runs.at(-1)![stat] <= budgetMs,
   };
   report(verdict);
-  return verdict;
+  expectWithinBudget(verdict);
 }
 
 /**
@@ -89,7 +89,7 @@ export async function withinBudget(
  * reference runner, an overrun warns instead of failing (the product owner,
  * 2026-12-08); ISSUEYARD_ENFORCE_BUDGETS=1 makes it fail.
  */
-export function expectWithinBudget(verdict: Verdict) {
+function expectWithinBudget(verdict: Verdict) {
   const value = verdict.runs.at(-1)![verdict.stat];
   if (process.env.ISSUEYARD_ENFORCE_BUDGETS === "1")
     expect(value).toBeLessThanOrEqual(verdict.budgetMs);

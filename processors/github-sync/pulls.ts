@@ -239,7 +239,6 @@ export class PullRequests {
     const first = await client.get<PullJson[]>(path, query(1), {
       etag: continuing ? null : await this.tables.etag(repositoryId, firstKey),
     });
-    if (first.notModified) return;
     if (first.status !== 200) return;
     const baseline = first.etag;
     let passStart = cursor.passStart;
@@ -383,8 +382,7 @@ export class PullRequests {
     }
     const state = snapshotState(pr);
     const intoDefault =
-      pr.base.ref ===
-      (pr.base.repo?.default_branch ?? binding.defaultBranch ?? "main");
+      pr.base.ref === (pr.base.repo?.default_branch ?? "main");
     const linked = await this.ports.issuesWithLink("PULL_REQUEST", key);
     const at = this.ports.clock.now().toISOString();
     for (const issueId of new Set([...referenced.keys(), ...linked])) {
@@ -395,17 +393,14 @@ export class PullRequests {
       const link = issue.links.find(
         (item) => item.kind === "PULL_REQUEST" && item.key === key,
       );
+      const removeAuto = (id: string) =>
+        this.ports.execute(issueId, [
+          Issue.actions.removeLink({ id, source: "AUTOMATION", at }),
+        ]);
       const kind = referenced.get(issueId);
       if (kind === "skip") {
         await this.ports.suppressPr(issueId, key);
-        if (link?.source === "AUTOMATION")
-          await this.ports.execute(issueId, [
-            Issue.actions.removeLink({
-              id: link.id,
-              source: "AUTOMATION",
-              at,
-            }),
-          ]);
+        if (link?.source === "AUTOMATION") await removeAuto(link.id);
         else if (link && link.closing !== false)
           await this.ports.execute(issueId, [
             Issue.actions.updateLinkSnapshot({
@@ -417,14 +412,7 @@ export class PullRequests {
         continue;
       }
       if (!kind) {
-        if (link?.source === "AUTOMATION")
-          await this.ports.execute(issueId, [
-            Issue.actions.removeLink({
-              id: link.id,
-              source: "AUTOMATION",
-              at,
-            }),
-          ]);
+        if (link?.source === "AUTOMATION") await removeAuto(link.id);
         else if (link) await this.snapshot(issueId, link, pr, intoDefault);
         continue;
       }
@@ -544,20 +532,25 @@ export class PullRequests {
     owner: string,
     name: string,
   ): Promise<number | null> {
+    for await (const { binding, repository } of this.reposOf(workspaceId))
+      if (
+        repository.owner.toLowerCase() === owner.toLowerCase() &&
+        repository.name.toLowerCase() === name.toLowerCase()
+      )
+        return binding.githubRepoId;
+    return null;
+  }
+
+  /** The repositories the workspace's projects bind. */
+  private async *reposOf(workspaceId: string) {
     for (const binding of await this.tables.bindings()) {
       if (binding.workspaceId !== workspaceId) continue;
       const project = projectOf(await this.ports.read(binding.projectId));
       const repository = project?.repositories.find(
         (item) => item.id === binding.repositoryId,
       );
-      if (
-        repository &&
-        repository.owner.toLowerCase() === owner.toLowerCase() &&
-        repository.name.toLowerCase() === name.toLowerCase()
-      )
-        return binding.githubRepoId;
+      if (repository) yield { binding, repository };
     }
-    return null;
   }
 
   // ---- Linked PRs in repositories no project binds ----
@@ -596,20 +589,13 @@ export class PullRequests {
       name: string;
       connectionId: string;
     }[] = [];
-    for (const binding of await this.tables.bindings()) {
-      if (binding.workspaceId !== workspaceId) continue;
-      const project = projectOf(await this.ports.read(binding.projectId));
-      const repository = project?.repositories.find(
-        (item) => item.id === binding.repositoryId,
-      );
-      if (repository)
-        repos.push({
-          host: repository.host,
-          owner: repository.owner.toLowerCase(),
-          name: repository.name.toLowerCase(),
-          connectionId: repository.connectionId,
-        });
-    }
+    for await (const { repository } of this.reposOf(workspaceId))
+      repos.push({
+        host: repository.host,
+        owner: repository.owner.toLowerCase(),
+        name: repository.name.toLowerCase(),
+        connectionId: repository.connectionId,
+      });
     const now = this.ports.clock.nowMs();
     const candidates = [];
     for (const row of await this.ports.openPullLinks(workspaceId)) {

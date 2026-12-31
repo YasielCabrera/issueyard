@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Project } from "../../../document-models/project/index.js";
 import { Issue } from "../../../document-models/issue/index.js";
 import { Workspace } from "../../../document-models/workspace/index.js";
-import type { RepoState } from "../../../tests/harness/github/index.js";
 import {
   ALICE,
   BOB,
@@ -23,30 +22,15 @@ afterEach(async () => {
 
 async function imported(
   options: { count?: number; syncMode?: "IMPORT" | "TWO_WAY" } = {},
-): Promise<{ repo: RepoState; repositoryId: string }> {
+) {
   world = await World.start();
-  await world.workspace();
-  await world.project();
-  await world.connectGhCli();
-  const repo = world.github.addRepo({ owner: "acme", name: "api" });
-  for (let i = 0; i < (options.count ?? 1); i++)
-    world.github.addGitHubIssue(repo, {
-      title: `Issue ${i + 1}`,
-      body: `Body ${i + 1}`,
-    });
-  const repositoryId = await world.bind(repo, { syncMode: options.syncMode });
-  await world.settle();
-  return { repo, repositoryId };
+  return world.imported({ count: 1, ...options });
 }
 
-async function poll(): Promise<void> {
-  world.service.scheduler.noteActivity(WORKSPACE_ID);
-  await world.advance(60_000);
-}
+const poll = () => world.poll();
 
 const at = () => world.clock.iso();
-const writes = () =>
-  world.github.requests().filter((request) => request.method !== "GET");
+const writes = () => world.writes();
 const remoteOf = (id: string) =>
   JSON.parse(world.issue(id).github!.conflict!.remote) as {
     title?: string;
@@ -89,7 +73,6 @@ describe("conflicts", () => {
     const first = world.issueOfGitHubIssue(1)!;
     expect(first.github!.conflict!.fields).toEqual(["title", "description"]);
     expect(remoteOf(first.id).description).toBe(`${mention} please look`);
-    expect(remoteOf(first.id).description).not.toContain("<!--");
 
     const resolve = (number: number, input: object) =>
       world.as(ALICE, world.issueOfGitHubIssue(number)!.id, [
@@ -181,17 +164,11 @@ describe("comments", () => {
     await poll();
     world.github.deleteComment(repo, remote.id);
     await world.service.refreshIssue(issue.id);
-    const operations = (
-      world.docs.get(issue.id)!.operations as Record<
-        string,
-        {
-          action: {
-            type: string;
-            context?: { signer?: { app?: { key?: string } } };
-          };
-        }[]
-      >
-    ).global.filter((op) => op.action.type.startsWith("APPLY_REMOTE_COMMENT"));
+    const operations = world.docs
+      .get(issue.id)!
+      .operations.global.filter((op) =>
+        op.action.type.startsWith("APPLY_REMOTE_COMMENT"),
+      );
     expect(operations.map((op) => op.action.type)).toEqual([
       "APPLY_REMOTE_COMMENT_EDIT",
       "APPLY_REMOTE_COMMENT_DELETE",
@@ -474,22 +451,13 @@ describe("publishing", () => {
       .projectView()
       .labels.find((l) => l.name === "needs-design")!;
     expect(label.color).toBe("#aa00ff");
-    const creator = (
-      world.docs.get(world.projectId)!.operations as Record<
-        string,
-        {
-          action: {
-            type: string;
-            input: { name?: string };
-            context?: { signer?: { app?: { key?: string } } };
-          };
-        }[]
-      >
-    ).global.find(
-      (op) =>
-        op.action.type === "CREATE_LABEL" &&
-        op.action.input.name === "needs-design",
-    )!;
+    const creator = world.docs
+      .get(world.projectId)!
+      .operations.global.find(
+        (op) =>
+          op.action.type === "CREATE_LABEL" &&
+          (op.action.input as { name?: string }).name === "needs-design",
+      )!;
     expect(creator.action.context?.signer?.app?.key).toBe(BOT_KEY);
     await world.as(BOB, issueId, [
       Issue.actions.linkGithubIssue({

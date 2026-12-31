@@ -37,8 +37,6 @@ import { NOTIFICATION_TYPE_KEYS } from "./types.js";
 import { PromptBanner } from "./prompt-banner.js";
 import { SnoozeMenu } from "./snooze-menu.js";
 
-const TYPES = NOTIFICATION_TYPE_KEYS;
-
 /** The item's own page: its issue or plan, or the repository settings of a sync error. */
 function pageOf(item: InboxItem, slug: string): string | undefined {
   if (item.issueKey && item.planId)
@@ -63,7 +61,6 @@ export function InboxPage(props: {
   /** `?item=` of the URL. */
   selected: string | undefined;
   onSelect: (id: string | undefined) => void;
-  now?: () => Date;
 }) {
   const api = useInboxApi();
   const data = useWorkspace();
@@ -87,7 +84,6 @@ export function InboxPage(props: {
   const [offline, setOffline] = useState(false);
   const [snoozing, setSnoozing] = useState(false);
   const anchor = useRef<string | null>(null);
-  const now = props.now ?? (() => new Date());
   const source = useMemo(
     () => ({
       members: data.workspace.state.global.members,
@@ -107,7 +103,7 @@ export function InboxPage(props: {
         setOffline(false);
         setStatus("ready");
         if (!after && isDefaultFilter(filter))
-          void saveInbox(me, workspaceId, page, new Date());
+          void saveInbox(me, workspaceId, page);
       } catch (error) {
         if ((error as { code?: string }).code !== "NETWORK")
           return setStatus(explained(error, t("inbox.error.text")));
@@ -343,7 +339,7 @@ export function InboxPage(props: {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>{t("inbox.filter.type")}</DropdownMenuLabel>
-                {TYPES.map((type) => (
+                {NOTIFICATION_TYPE_KEYS.map((type) => (
                   <DropdownMenuCheckboxItem
                     key={type}
                     checked={filter.types?.includes(type) ?? false}
@@ -439,10 +435,7 @@ export function InboxPage(props: {
               >
                 {t("inbox.action.markUnread")}
               </Button>
-              <SnoozeMenu
-                now={now}
-                onSnooze={(until) => void snooze([...picked], until)}
-              >
+              <SnoozeMenu onSnooze={(until) => void snooze([...picked], until)}>
                 <Button size="sm" variant="ghost">
                   {t("inbox.action.snooze")}
                 </Button>
@@ -500,12 +493,11 @@ export function InboxPage(props: {
                 source={source}
                 project={multi ? item.projectKey : null}
                 readOnly={offline}
-                now={now()}
+                now={new Date()}
                 onClick={(e) => click(item, e)}
                 onRead={() => void setRead(ids(item), !item.readAt)}
                 onSnooze={(until) => void snooze(ids(item), until)}
                 onDelete={() => void remove(ids(item))}
-                clock={now}
               />
             ))}
             {cursor.more && (
@@ -538,7 +530,6 @@ export function InboxPage(props: {
                   {t("inbox.back")}
                 </Button>
                 <SnoozeMenu
-                  now={now}
                   open={snoozing}
                   onOpenChange={setSnoozing}
                   onSnooze={(until) => void snooze(ids(selected), until)}
@@ -577,7 +568,6 @@ function Row(props: {
   source: Parameters<typeof lineOf>[1];
   project: string | null;
   now: Date;
-  clock: () => Date;
   onClick: (event: React.MouseEvent) => void;
   onRead: () => void;
   onSnooze: (until: Date | null) => void;
@@ -670,7 +660,7 @@ function Row(props: {
         >
           <Check />
         </Button>
-        <SnoozeMenu now={props.clock} onSnooze={props.onSnooze}>
+        <SnoozeMenu onSnooze={props.onSnooze}>
           <Button
             variant="ghost"
             size="icon-sm"

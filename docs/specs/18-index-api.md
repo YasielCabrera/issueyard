@@ -45,8 +45,6 @@ enum ActorKind { HUMAN AGENT BOT GITHUB }
 enum IssueSource { NATIVE GITHUB }
 enum AgentAccess { READ_ONLY ISSUES }
 enum GitHubAuthKind { APP_USER APP_INSTALLATION PERSONAL_TOKEN GH_CLI }
-enum ReviewStatus { DRAFT READY }
-enum PlanStatus { ACTIVE ARCHIVED }
 enum InitiativeStatus { PROPOSED PLANNED ACTIVE COMPLETED CANCELED }
 
 # ---- Issue lists (06) ----
@@ -136,10 +134,6 @@ type RelationRow { id: OID! kind: RelationKind! source: IssueRef! target: IssueR
 type IssueCycles { stretches: [CycleStretch!]! cycleIds: [OID!]! carriedOver: Int! }   # cycleIds and carriedOver follow 09 Carry-over history
 type CycleStretch { cycleId: OID! enteredAt: DateTime! leftAt: DateTime }
 type StatusStretch { statusId: OID! category: StatusCategory! enteredAt: DateTime! leftAt: DateTime }
-type PlanRow {
-  id: PHID! issueId: PHID! number: Int title: String! reviewStatus: ReviewStatus! status: PlanStatus!
-  revision: Int! openCommentCount: Int! updatedAt: DateTime! attachmentIds: [OID!]!
-}
 type PlanRevision {
   revision: Int! revisionId: OID! title: String! body: String      # body only with withBody
   charsAdded: Int! charsRemoved: Int!                              # against the previous revision
@@ -302,7 +296,6 @@ type Query {
   issueRelations(workspaceId: PHID!, issueIds: [PHID!]!): [RelationRow!]!                   # ≤ 500 ids; rows where an id is the source or the target
   issueCycles(workspaceId: PHID!, issueId: PHID!): IssueCycles!
   statusHistory(workspaceId: PHID!, issueId: PHID!): [StatusStretch!]!                       # oldest first
-  issuePlans(workspaceId: PHID!, issueId: PHID!, includeArchived: Boolean! = false): [PlanRow!]!
   planRevisions(workspaceId: PHID!, planId: PHID!, revision: Int, withBody: Boolean! = false, first: Int! = 50, after: String): PlanRevisionPage!   # newest first; first ≤ 50
   planActivity(workspaceId: PHID!, issueId: PHID, planId: PHID, first: Int! = 50, after: String): ActivityPage!   # one of issueId, planId; newest first; first ≤ 100
 
@@ -398,7 +391,7 @@ A module's read function runs in the same process as the subgraph, like the writ
 | M1 | `listIssues` (one project, no filters, search or grouping), `resolveRef`, `firstSortKey`, `issueChildren`, `issueRelations`, `issueCounts`, `indexStatus`, `account`, `serverInfo` |
 | M2 | `issueGroups`, the full `listIssues`, `listIssueIds`, `issuesByIds`, `searchIssues`, `indexChanges` |
 | M3 | `githubConflictCounts` |
-| M4 | `issuePlans`, `planRevisions`, `planActivity`, `agents` |
+| M4 | `planRevisions`, `planActivity`, `agents` |
 | M5 | `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `issueCycles`, `burnup`, `initiatives`, `initiative`, `activityFeed` (the initiative Progress tab reads it, [09](09-planning.md)) |
 | M6 | `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, `issueCount`, `issueBreakdown`, `throughput`, `throughputDays`, `pulse`, `statusHistory` |
 | M8 | `myMemberships`, `membershipStatus`, `myDevices`, `invites`, `invite` |
@@ -570,7 +563,7 @@ The account registry gives Connect three kinds of URL: the **local** Switchboard
 | Field group | Endpoint | Offline from that endpoint | UI message |
 |---|---|---|---|
 | Lists, counts and search (`issueGroups`, `listIssues`, `listIssueIds`, `issuesByIds`, `searchIssues`, `resolveRef`, `firstSortKey`, `issueCounts`, `indexStatus`, `indexChanges`) | Local Switchboard on desktop. The verified owner in a browser. | Desktop retains its index. Web clients list, search and filter documents already in the local Reactor. | Indicate the local scope. An authorized issue still arriving opens automatically when present. |
-| Issue side data: `issueChildren`, `issueRelations`, `issueCycles`, `statusHistory`, `issuePlans`, `planRevisions`, `planActivity` | As lists | As lists; the section shows the last data it loaded | "Sub-issues need a connection" and the same form per section |
+| Issue side data: `issueChildren`, `issueRelations`, `issueCycles`, `statusHistory`, `planRevisions`, `planActivity` | As lists | As lists; the section shows the last data it loaded | "Sub-issues need a connection" and the same form per section |
 | Cycles, initiatives and dashboards: `cycles`, `cycle`, `unfinishedIssueIds`, `cycleAssignees`, `burnup`, `initiatives`, `initiative`, `issueCount`, `issueBreakdown`, `throughput`, `throughputDays`, `pulse`, `activityFeed`, `githubConflictCounts` | As lists | Desktop: works. Browser-only: widgets keep their last data; a first load needs the connection. | "Offline · updated 10:42" |
 | Inbox: `inbox`, `inboxItem`, `inboxCount`, `notifierStatus`, `inboxChanged`, the notification mutations and `retryNotifier` | Owner | The last loaded list, read-only; the badge keeps its last count | "Offline. The inbox shows what was loaded last." |
 | `agents` | Owner (a replica answers without `lastUsedAt`) | The workspace document's agent list, without last use | — |

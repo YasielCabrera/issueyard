@@ -12,11 +12,8 @@ import { readSpec } from "./specs.ts";
 
 export const ERRORS_JSON = "packages/agent-client/src/errors.json";
 
-/** errors.json arrives with the M1 contracts (17 criterion 5 is tagged M1). */
-export const ERRORS_JSON_FROM = 1;
-
 const REDUCER_SPECS = ["03", "05", "07", "09"];
-const PASCAL = /^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$/;
+export const PASCAL = /^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]*)*$/;
 const SCREAMING = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$|^[A-Z]{3,}$/;
 const SNAKE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
 
@@ -29,6 +26,11 @@ export type SpecErrors = {
 
 export function screamingCase(pascal: string): string {
   return pascal.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toUpperCase();
+}
+
+/** `EditNotFound {index}` names the error EditNotFound. */
+export function errorToken(span: string): string {
+  return span.replace(/\s*\{[^}]*\}\s*$/, "");
 }
 
 function columnSpans(
@@ -65,7 +67,7 @@ export function specErrors(root: string): SpecErrors {
       isErrorsColumn,
     )) {
       const where = `${spec.file}:${line}`;
-      const name = span.replace(/\s*\{[^}]*\}\s*$/, "");
+      const name = errorToken(span);
       if (PASCAL.test(name)) result.codes.set(screamingCase(name), where);
       else if (number === "18" && SCREAMING.test(span))
         result.codes.set(span, where);
@@ -101,26 +103,16 @@ export function specErrors(root: string): SpecErrors {
 
 export type CatalogEntry = { code: string; mcp?: string };
 
-/** Entries are an array, or `{ "errors": [...] }`; each has a `code` and may name an `mcp` code. */
+/** `{ "errors": [...] }`; each entry has a `code` and may name an `mcp.code`. */
 export function parseCatalog(json: unknown): CatalogEntry[] | string {
-  const list: unknown = Array.isArray(json)
-    ? json
-    : (json as { errors?: unknown } | null)?.errors;
-  if (!Array.isArray(list))
-    return "expected an array of entries, or an object with an errors array";
+  const list = (json as { errors?: unknown } | null)?.errors;
+  if (!Array.isArray(list)) return "expected an object with an errors array";
   const entries: CatalogEntry[] = [];
   for (const [index, item] of list.entries()) {
-    const entry = item as { code?: unknown; mcp?: unknown } | null;
+    const entry = item as { code?: unknown; mcp?: { code?: string } } | null;
     if (typeof entry?.code !== "string")
       return `entry ${index} has no string code`;
-    const mcp =
-      typeof entry.mcp === "string"
-        ? entry.mcp
-        : typeof (entry.mcp as { code?: unknown } | undefined)?.code ===
-            "string"
-          ? (entry.mcp as { code: string }).code
-          : undefined;
-    entries.push({ code: entry.code, mcp });
+    entries.push({ code: entry.code, mcp: entry.mcp?.code });
   }
   return entries;
 }
@@ -160,10 +152,7 @@ export function compareCatalog(
   return failures;
 }
 
-export function checkErrorCatalog(
-  root: string,
-  milestone: number,
-): CheckResult {
+export function checkErrorCatalog(root: string): CheckResult {
   const result: CheckResult = {
     name: "Error catalog",
     failures: [],
@@ -171,15 +160,7 @@ export function checkErrorCatalog(
   };
   const path = join(root, ERRORS_JSON);
   if (!existsSync(path)) {
-    if (milestone < ERRORS_JSON_FROM) {
-      result.notes.push(
-        `${ERRORS_JSON} doesn't exist yet; it is required from M${ERRORS_JSON_FROM}`,
-      );
-    } else {
-      result.failures.push(
-        `${ERRORS_JSON} doesn't exist; it is required from M${ERRORS_JSON_FROM}`,
-      );
-    }
+    result.failures.push(`${ERRORS_JSON} doesn't exist`);
     return result;
   }
   let entries: CatalogEntry[] | string;

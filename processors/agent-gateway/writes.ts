@@ -97,33 +97,27 @@ type PrepareInput = {
   now: Date;
 };
 
-/** Stores a batch for the bridge to sign. */
+/**
+ * Stores a batch for the bridge to sign and, in the same transaction, the
+ * `pending` row that claims a create batch's ref; `refTaken` when another
+ * row holds the ref.
+ */
 export async function prepareBatch(
   db: Kysely<DB>,
   read: ReadApi,
-  input: PrepareInput,
-): Promise<Prepared> {
-  return (await storeBatch(db, read, input)) as Prepared;
-}
-
-/**
- * Stores a create batch and, in the same transaction, the `pending` row
- * that claims its ref; `refTaken` when another row holds the ref.
- */
-export async function prepareClaimed(
+  input: PrepareInput & { claim?: undefined },
+): Promise<Prepared>;
+export async function prepareBatch(
   db: Kysely<DB>,
   read: ReadApi,
-  input: PrepareInput & { claim: RefClaim },
-): Promise<Prepared | { refTaken: true }> {
-  return storeBatch(db, read, input, input.claim);
-}
-
-async function storeBatch(
+  input: PrepareInput & { claim?: RefClaim },
+): Promise<Prepared | { refTaken: true }>;
+export async function prepareBatch(
   db: Kysely<DB>,
   read: ReadApi,
-  input: PrepareInput,
-  claim?: RefClaim,
+  input: PrepareInput & { claim?: RefClaim },
 ): Promise<Prepared | { refTaken: true }> {
+  const { claim } = input;
   const created = new Set(
     input.body.created.map((entry) => entry.document.header.id),
   );
@@ -259,7 +253,7 @@ async function settleRefs(
   await release.execute();
 }
 
-function parsed<T>(value: unknown): T {
+export function parsed<T>(value: unknown): T {
   return (typeof value === "string" ? JSON.parse(value) : value) as T;
 }
 

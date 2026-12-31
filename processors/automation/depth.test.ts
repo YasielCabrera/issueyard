@@ -4,27 +4,13 @@
 // other, later, sets X under S4: 9 levels together. The index knows no
 // children here, so the check that arrives second finds X through the
 // parents the bot recorded itself.
-import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
-import type { Action } from "document-model";
-import { afterEach, describe, expect, it } from "vitest";
-import { ROSTERS } from "../../tests/harness/operations/documents.js";
+import { describe, expect, it } from "vitest";
+import { automationService } from "../../tests/harness/operations/automation-world.js";
 import {
   ALICE,
   ALICE_KEY,
-  BOT_ADDRESS,
-  BOT_KEY,
   fixture,
 } from "../../tests/harness/operations/fixtures.js";
-import { up } from "./processor.js";
-import { AutomationService, type AutomationDB } from "./service.js";
-
-let db: IRelationalDb | undefined;
-
-afterEach(async () => {
-  await db?.destroy();
-  db = undefined;
-});
 
 async function setup() {
   const parents = new Map<string, string | null>([
@@ -53,46 +39,12 @@ async function setup() {
       },
     ]),
   );
-  const sent: { documentId: string; type: string; input: unknown }[] = [];
-  db ??= createTestRelationalDb();
-  const store = await db.createNamespace<AutomationDB>("Automation");
-  await up(store);
-  const service = new AutomationService(
-    store,
-    {
-      execute: (documentId: string, _branch: string, actions: Action[]) => {
-        for (const action of actions)
-          sent.push({ documentId, type: action.type, input: action.input });
-        return Promise.resolve();
-      },
-    },
-    {
-      hostKey: BOT_KEY,
-      workspaceOfProject: () => Promise.resolve("w1"),
-      info: () =>
-        Promise.resolve({
-          bot: { current: BOT_KEY, former: [] },
-          botAddresses: [BOT_ADDRESS.toLowerCase()],
-          rosters: ROSTERS,
-          agentKeys: [],
-        }),
-    },
-    {
-      issuesInStatus: () => Promise.resolve([]),
-      issuesWithLabel: () => Promise.resolve([]),
-      relationsTo: () => Promise.resolve([]),
-      childrenOf: () => Promise.resolve([]),
-      archiveCandidates: () => Promise.resolve([]),
-      issuesInCycle: () => Promise.resolve([]),
-      issuesInInitiative: () => Promise.resolve([]),
-    },
-    {
-      project: () => Promise.resolve(undefined),
+  const { sent, service } = await automationService({
+    documents: {
       parentOf: (id) => Promise.resolve(parents.get(id)),
       lastParentChange: (id) => Promise.resolve(changes.get(id)),
-      agentWasSet: () => Promise.resolve(false),
     },
-  );
+  });
   /** A SET_PARENT as the owner stores it: the documents show it at once. */
   const setParent = (id: string, parentId: string, at: string) => {
     parents.set(id, parentId);

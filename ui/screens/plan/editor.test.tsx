@@ -9,8 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PlanDocument } from "../../lib/workspace.js";
 import { typeAtEnd } from "../../components/markdown-editor/testing.js";
 import { t } from "../../strings/index.js";
-import type { MarkdownContext } from "../issue/markdown.js";
-import { BOB, signed } from "../testing/documents.js";
+import { BOB, signed, markdownContext } from "../testing/documents.js";
 import { plan } from "../testing/plan-harness.js";
 import {
   AUTOSAVE_MS,
@@ -24,14 +23,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const context: MarkdownContext = {
-  slug: "acme",
-  issueId: "t",
-  projects: [],
-  issues: [],
-  attachments: [],
-  keyOf: () => "IY-1",
-};
+const context = markdownContext();
 
 function bodyEditor(initial: PlanDocument) {
   let doc = initial;

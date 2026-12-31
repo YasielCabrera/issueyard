@@ -20,7 +20,7 @@ pnpm e2e --project=desktop offline-bot-write  # the bot's write, on the real Con
 pnpm spike:q23                             # the Node-peer runs, about ten minutes
 ```
 
-`ISSUEYARD_TEST_SWITCHBOARD_PORT`, `ISSUEYARD_TEST_CONNECT_PORT` and, for `pnpm e2e`, `ISSUEYARD_TEST_STANDALONE_PORT` move the stack off 17879, 16879 and 6879. The spike prints its report and writes it to [`last-run.json`](last-run.json).
+`ISSUEYARD_TEST_SWITCHBOARD_PORT`, `ISSUEYARD_TEST_CONNECT_PORT` and, for `pnpm e2e`, `ISSUEYARD_TEST_STANDALONE_PORT` move the stack off 17879, 16879 and 6879. The spike prints its report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q23/last-run.json).
 
 ## Setup
 
@@ -59,7 +59,7 @@ pnpm spike:q23                             # the Node-peer runs, about ten minut
 
 ### With the read model, the spike's Node peer (2026-12-02)
 
-`pnpm spike:q23`, [`last-run.json`](last-run.json). In each run the peer made one edit online first. `auth.offlineCredentials` changed nothing: with the read model the Switchboard doesn't use the token keep it controls.
+`pnpm spike:q23`, [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q23/last-run.json). In each run the peer made one edit online first. `auth.offlineCredentials` changed nothing: with the read model the Switchboard doesn't use the token keep it controls.
 
 | Run                         | Start offline | Connect after reload          | Owner's token offline | Offline edit                                                                   | After the network returns     |
 | --------------------------- | ------------- | ----------------------------- | --------------------- | ------------------------------------------------------------------------------ | ----------------------------- |

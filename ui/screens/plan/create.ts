@@ -16,8 +16,6 @@ export async function createPlan(input: {
   workspace: WorkspaceState;
   issueId: string;
   title: string;
-  body?: string;
-  beforeWrite?: (documentId: string, actionId: string) => void;
 }) {
   const client = getFullReactorClient(input.writes);
   if (!client) throw new Error("The reactor isn't open.");
@@ -34,11 +32,10 @@ export async function createPlan(input: {
   const init = Plan.actions.initPlan({
     issueId: input.issueId,
     title: input.title,
-    body: input.body ?? "",
+    body: "",
     revisionId: newId(),
     at: at(),
   });
-  input.beforeWrite?.(added.documentId, init.id);
   const handle = await client.write.execute(added.documentId, "main", [init]);
   checkIssueWrite(await handle.readable);
   notifyDriveChanged(input.driveId);

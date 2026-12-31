@@ -8,6 +8,7 @@ import {
   type AgentSessionRow,
 } from "../../../../packages/agent-sessions/src/index.js";
 import type { RowSession } from "../../../lib/agent-sessions.js";
+import type { IssueRow } from "../../../lib/index-api.js";
 import {
   atLeast,
   type ProjectState,
@@ -18,7 +19,6 @@ import {
 
 export type StatusInfo = ProjectState["statuses"][number];
 export type LabelInfo = ProjectState["labels"][number];
-export type { Role };
 
 export type ProjectInfo = {
   id: string;
@@ -43,7 +43,7 @@ export type MemberInfo = {
   githubLogin: string | null;
 };
 
-export type AgentInfo = { id: string; label: string; onBehalfOf: string };
+export type AgentInfo = { id: string; label: string };
 
 export type InitiativeInfo = { title: string; status: string };
 
@@ -166,18 +166,29 @@ export function membersOf(state: WorkspaceState): MemberInfo[] {
 export function agentsOf(state: WorkspaceState): AgentInfo[] {
   return state.agents
     .filter((a) => a.revokedAt == null)
-    .map((a) => ({
-      id: a.id,
-      label: a.label,
-      onBehalfOf: a.onBehalfOf.toLowerCase(),
-    }));
+    .map((a) => ({ id: a.id, label: a.label }));
 }
 
-export const memberName = (member: MemberInfo | undefined, address: string) =>
+type NamedMember = Parameters<typeof memberLabel>[0];
+
+export const memberName = (member: NamedMember | undefined, address: string) =>
   member ? memberLabel(member) : shortAddress(address);
+
+export const memberNameOf = (
+  members: readonly NamedMember[],
+  address: string,
+) =>
+  memberName(
+    members.find((m) => m.address.toLowerCase() === address.toLowerCase()),
+    address,
+  );
 
 export const shortAddress = (address: string) =>
   address.length > 12 ? `${address.slice(0, 6)}…${address.slice(-4)}` : address;
+
+/** An assignee's address, or `gh:<login>` for one known only on GitHub. */
+export const assigneeKey = (a: IssueRow["assignees"][number]) =>
+  a.address ?? `gh:${a.githubLogin}`;
 
 export const canWrite = (role: Role | null) => atLeast(role, "member");
 export const isAdmin = (role: Role | null) => atLeast(role, "admin");

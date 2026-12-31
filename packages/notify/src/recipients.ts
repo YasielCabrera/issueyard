@@ -1,37 +1,21 @@
 /** Recipient rules of 11 "Recipient rules": pure, so the notifier and its tests share them. */
-export const NOTIFICATION_TYPES = [
+/** A person who qualifies for several types gets the first (rule 5). */
+const PRECEDENCE = [
   "assigned",
   "mentioned",
-  "commented",
-  "status_changed",
-  "reacted",
   "plan_ready",
-  "plan_commented",
-  "agent_started",
   "github_conflict",
+  "agent_started",
+  "status_changed",
+  "plan_commented",
+  "commented",
+  "reacted",
   "sync_error",
   "edit_not_applied",
   "forged_operation",
   "sync_stuck",
 ] as const;
-export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
-
-/** A person who qualifies for several types gets the first (rule 5). */
-export const PRECEDENCE: readonly NotificationType[] = [
-  "assigned",
-  "mentioned",
-  "plan_ready",
-  "github_conflict",
-  "agent_started",
-  "status_changed",
-  "plan_commented",
-  "commented",
-  "reacted",
-  "sync_error",
-  "edit_not_applied",
-  "forged_operation",
-  "sync_stuck",
-];
+export type NotificationType = (typeof PRECEDENCE)[number];
 
 /** The types that name the actor themselves or the system, so no actor is removed. */
 const KEEPS_ACTOR = new Set<NotificationType>([

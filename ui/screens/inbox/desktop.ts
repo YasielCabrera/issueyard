@@ -95,30 +95,17 @@ export function showNotification(
   };
 }
 
+const readShown = () =>
+  JSON.parse(store()?.getItem(SHOWN_KEY) ?? "{}") as Record<string, string>;
+
 const shownAt = (workspaceId: string): number => {
   try {
-    const all = JSON.parse(store()?.getItem(SHOWN_KEY) ?? "{}") as Record<
-      string,
-      string
-    >;
-    return all[workspaceId] ? Date.parse(all[workspaceId]) : 0;
+    const shown = readShown()[workspaceId];
+    return shown ? Date.parse(shown) : 0;
   } catch {
     return 0;
   }
 };
-
-function markShown(workspaceId: string, createdAt: string) {
-  try {
-    const all = JSON.parse(store()?.getItem(SHOWN_KEY) ?? "{}") as Record<
-      string,
-      string
-    >;
-    all[workspaceId] = createdAt;
-    store()?.setItem(SHOWN_KEY, JSON.stringify(all));
-  } catch {
-    // The next change may show the item again.
-  }
-}
 
 /** Which of `items` this device should show now (11 "When"). */
 export function toShow(
@@ -150,7 +137,14 @@ export const isBurst = (items: readonly InboxItem[]) => {
 };
 
 export function remember(workspaceId: string, newest: string | null) {
-  if (newest) markShown(workspaceId, newest);
+  if (!newest) return;
+  try {
+    const all = readShown();
+    all[workspaceId] = newest;
+    store()?.setItem(SHOWN_KEY, JSON.stringify(all));
+  } catch {
+    // The next change may show the item again.
+  }
 }
 
 // One open tab shows each item: tabs announce themselves on a BroadcastChannel

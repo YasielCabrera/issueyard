@@ -1,8 +1,6 @@
-// Owner: lane L7a. The `replicas` table: the drives this Switchboard replicates, so a detach knows which drive is a copy and never deletes one it owns (Q26).
+// The `replicas` table: the drives this Switchboard replicates, so a detach knows which drive is a copy and never deletes one it owns (Q26).
 import type { Kysely } from "kysely";
 import type { DB } from "./schema.js";
-
-export type ReplicasDb = Kysely<DB>;
 
 export type ReplicaRecord = {
   driveId: string;
@@ -13,7 +11,7 @@ export type ReplicaRecord = {
 
 /** Records a replica; a known drive keeps its row except for the owner URL, which a move changes. */
 export async function saveReplica(
-  db: ReplicasDb,
+  db: Kysely<DB>,
   replica: ReplicaRecord,
 ): Promise<void> {
   await db
@@ -31,19 +29,19 @@ export async function saveReplica(
 }
 
 /** Every recorded replica. */
-export async function listReplicas(db: ReplicasDb): Promise<ReplicaRecord[]> {
+export async function listReplicas(db: Kysely<DB>): Promise<ReplicaRecord[]> {
   const rows = await db.selectFrom("replicas").selectAll().execute();
   return rows.map((row) => ({
     driveId: row.drive_id,
     ownerUrl: row.owner_url,
     membershipId: row.membership_id,
-    createdAt: new Date(row.created_at),
+    createdAt: row.created_at,
   }));
 }
 
 /** Deletes the record of a drive; false when it held none. */
 export async function deleteReplica(
-  db: ReplicasDb,
+  db: Kysely<DB>,
   driveId: string,
 ): Promise<boolean> {
   const result = await db

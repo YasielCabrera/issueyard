@@ -24,7 +24,7 @@ import {
   myAgents,
   ownedWorkspaces,
 } from "./grants.js";
-import { handleMcp } from "./mcp.js";
+import { handleMcp, readBody } from "./mcp.js";
 import {
   bridgeView,
   claimCode,
@@ -103,18 +103,8 @@ function readApi(module: IProcessorHostModule): ReadApi {
         () => [],
       );
       return operations.map((operation) => ({
-        index: operation.index,
-        id: operation.id,
-        actionId: operation.action.id,
-        type: operation.action.type,
         error: (operation as { error?: string | null }).error ?? null,
-        signer: operation.action.context?.signer
-          ? {
-              address: operation.action.context.signer.user.address,
-              appKey: operation.action.context.signer.app.key,
-            }
-          : null,
-        input: operation.action.input,
+        appKey: operation.action.context?.signer?.app.key,
         timestampUtcMs: operation.timestampUtcMs,
       }));
     },
@@ -143,14 +133,9 @@ function json(res: ServerResponse, status: number, body: unknown) {
 }
 
 async function bodyOf(req: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += (chunk as Buffer).length;
-    if (size > 64 * 1024) throw new Error("body too large");
-    chunks.push(Buffer.from(chunk as Buffer));
-  }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  const text = await readBody(req, 64 * 1024);
+  if (text === undefined) throw new Error("body too large");
+  return JSON.parse(text || "{}");
 }
 
 const unauthenticated = () =>
@@ -176,6 +161,16 @@ const tooOld = (
         { status: 426 },
       )
     : undefined;
+
+function refusedTooOld(
+  req: IncomingMessage,
+  res: ServerResponse,
+  requireHeader = true,
+): boolean {
+  if (!clientTooOld(req.headers, requireHeader)) return false;
+  json(res, 426, { error: CLIENT_TOO_OLD_MESSAGE, ...tooOldDetails() });
+  return true;
+}
 
 /**
  * A pairing route that answers 426 `CLIENT_TOO_OLD` to a client below the
@@ -257,13 +252,7 @@ function register(
       const { deps } = await ready;
       if (!(await ownsAWorkspace(deps.index, hostKey()))) {
         // The version gate holds on every Switchboard, owner or replica (15-9).
-        if (clientTooOld(req.headers, false)) {
-          json(res, 426, {
-            error: CLIENT_TOO_OLD_MESSAGE,
-            ...tooOldDetails(),
-          });
-          return;
-        }
+        if (refusedTooOld(req, res, false)) return;
         json(res, 404, { error: "This Switchboard serves no MCP route." });
         return;
       }
@@ -370,13 +359,17 @@ function register(
       const member = ctx.user.address.toLowerCase();
       const { refusal } = await notOwner(deps, hostKey(), member);
       if (refusal) return refusal;
-      const outcome = await claimStarted(
-        db,
-        wrongClaims,
-        { member, body: await req.json().catch(() => ({})) },
-        new Date(),
-      );
-      return Response.json(outcome.body, { status: outcome.status });
+      try {
+        const outcome = await claimStarted(
+          db,
+          wrongClaims,
+          { member, body: await req.json().catch(() => ({})) },
+          new Date(),
+        );
+        return Response.json(outcome.body, { status: outcome.status });
+      } catch (error) {
+        return pairingFailure(error);
+      }
     }, true),
   );
 
@@ -444,10 +437,7 @@ function register(
     path: "agents/pair",
     auth: "public",
     handler: async (req, res) => {
-      if (clientTooOld(req.headers)) {
-        json(res, 426, { error: CLIENT_TOO_OLD_MESSAGE, ...tooOldDetails() });
-        return;
-      }
+      if (refusedTooOld(req, res)) return;
       const { db } = await ready;
       const read = await nodeBody(req, res);
       if (!read) return;
@@ -468,10 +458,7 @@ function register(
     path: "agents/pair/start",
     auth: "public",
     handler: async (req, res) => {
-      if (clientTooOld(req.headers)) {
-        json(res, 426, { error: CLIENT_TOO_OLD_MESSAGE, ...tooOldDetails() });
-        return;
-      }
+      if (refusedTooOld(req, res)) return;
       const { db } = await ready;
       const read = await nodeBody(req, res);
       if (!read) return;

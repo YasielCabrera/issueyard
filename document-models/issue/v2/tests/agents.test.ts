@@ -203,37 +203,6 @@ describe("Issue v2 agent sessions (05 Agent sessions)", () => {
     ]);
   });
 
-  it("resumes a quiet session that reports again, keeping its start", () => {
-    const document = apply(
-      created(),
-      start("row-1"),
-      start("x", { at: hours(2), note: "back" }),
-    );
-    expect(document.state.global.agents).toStrictEqual([
-      expect.objectContaining({
-        id: "row-1",
-        state: "WORKING",
-        note: "back",
-        startedAt: AT,
-        updatedAt: hours(2),
-      }),
-    ]);
-  });
-
-  it("finishes a quiet session when it says it finished, then, with its note", () => {
-    const document = apply(
-      created(),
-      start("row-1"),
-      finish({ at: hours(2), note: "done" }),
-    );
-    expect(document.state.global.agents[0]).toMatchObject({
-      state: "FINISHED",
-      note: "done",
-      updatedAt: hours(2),
-      finishedAt: hours(2),
-    });
-  });
-
   it("gives a session id to the agent's working session that had none", () => {
     const document = apply(
       created(),

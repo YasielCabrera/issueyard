@@ -46,6 +46,7 @@ import {
   signerOf,
   systemClock,
   TEMPLATE_VERSIONS,
+  timestampMs,
   workspaceMoving,
   type Clock,
   type TemplateVersions,
@@ -180,12 +181,6 @@ export type PushQueueHook = (
 /** The operations that can set an issue's parent. */
 const PARENT_SETTERS = new Set(["INIT_ISSUE", "SET_PARENT", "MOVE_TO_PROJECT"]);
 
-function timeOf(timestampUtcMs: string): number {
-  return /^\d+$/.test(timestampUtcMs)
-    ? Number(timestampUtcMs)
-    : Date.parse(timestampUtcMs);
-}
-
 export class AutomationService {
   private readonly db: Kysely<AutomationDB>;
   private readonly dispatcher: Dispatcher;
@@ -233,9 +228,7 @@ export class AutomationService {
       noteHeldMove: (issueId, statusId) => this.noteHeldMove(issueId, statusId),
     });
     this.planning = {
-      dispatcher,
       index,
-      workspaces,
       clock,
       owned: (projectId) => this.owned(projectId),
       claim: (key) => this.claim(key),
@@ -311,7 +304,14 @@ export class AutomationService {
 
   /** The workspace of a project when this Switchboard owns it. */
   private async owned(projectId: string): Promise<WorkspaceInfo | undefined> {
-    const workspaceId = await this.workspaces.workspaceOfProject(projectId);
+    return this.ownedWorkspace(
+      await this.workspaces.workspaceOfProject(projectId),
+    );
+  }
+
+  private async ownedWorkspace(
+    workspaceId: string | undefined,
+  ): Promise<WorkspaceInfo | undefined> {
     if (workspaceId && workspaceMoving(workspaceId)) return undefined;
     const info = workspaceId
       ? await this.workspaces.info(workspaceId)
@@ -584,7 +584,7 @@ export class AutomationService {
       // The documents trail their operations: a member moved since is the
       // check of the operation that moved it.
       if (change.parentId !== members[(index + 1) % members.length]) return;
-      const at = timeOf(change.timestampUtcMs);
+      const at = timestampMs(change.timestampUtcMs);
       if (
         !latest ||
         at > latest.at ||
@@ -636,7 +636,7 @@ export class AutomationService {
       if (!change) continue;
       // As in breakLoop: a member moved since is its own operation's check.
       if (change.parentId !== chain[index - 1]) return;
-      const at = timeOf(change.timestampUtcMs);
+      const at = timestampMs(change.timestampUtcMs);
       if (
         !latest ||
         at > latest.at ||
@@ -795,9 +795,12 @@ export class AutomationService {
             )
           : globalStateOf<{ projectId?: string }>(entry)?.projectId;
     if (!projectId) return;
+    // A project's own state names its workspace, before any index or cache has it.
     const workspace =
       documentType === DOCUMENT_TYPES.project
-        ? await this.ownedProjectDocument(entry)
+        ? await this.ownedWorkspace(
+            globalStateOf<{ workspaceId?: string }>(entry)?.workspaceId,
+          )
         : await this.owned(projectId);
     if (!workspace) return;
     const match = matchTemplate(
@@ -864,20 +867,6 @@ export class AutomationService {
       .returning("document_id")
       .executeTakeFirst();
     return row !== undefined;
-  }
-
-  /** A project's own state names its workspace, before any index or cache has it. */
-  private async ownedProjectDocument(entry: OperationWithContext) {
-    const workspaceId = globalStateOf<{ workspaceId?: string }>(
-      entry,
-    )?.workspaceId;
-    if (workspaceId && workspaceMoving(workspaceId)) return undefined;
-    const info = workspaceId
-      ? await this.workspaces.info(workspaceId)
-      : undefined;
-    return info && info.bot.current === this.workspaces.hostKey
-      ? info
-      : undefined;
   }
 }
 

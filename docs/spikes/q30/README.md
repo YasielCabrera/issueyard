@@ -14,7 +14,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q30
 ```
 
-It takes about a minute, prints the report and writes it to [`last-run.json`](last-run.json). The Postgres half starts a throwaway container from the `postgres:16-alpine` image already cached on this machine (`docker run --pull never`, loopback port 37301) and stops it at the end. Without Docker or the image, the report records the Postgres half as not run, with the error.
+It takes about a minute, prints the report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q30/last-run.json). The Postgres half starts a throwaway container from the `postgres:16-alpine` image already cached on this machine (`docker run --pull never`, loopback port 37301) and stops it at the end. Without Docker or the image, the report records the Postgres half as not run, with the error.
 
 ## Setup
 

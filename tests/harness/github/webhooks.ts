@@ -22,13 +22,12 @@ export type WebhookTarget = {
   installationId?: number | null;
   issue?: number;
   commentId?: number;
-  title?: string;
   owner?: string;
   name?: string;
 };
 
 type Payload = {
-  issue?: { number: number; title: string };
+  issue?: { number: number };
   comment?: { id: number };
   repository: { id: number; name: string; owner: { login: string } };
   installation?: { id: number };
@@ -50,7 +49,6 @@ export function fixtureDelivery(
     payload.installation = { id: target.installationId };
   if (payload.issue && target.issue != null)
     payload.issue.number = target.issue;
-  if (payload.issue && target.title) payload.issue.title = target.title;
   if (payload.comment && target.commentId != null)
     payload.comment.id = target.commentId;
   return { event: file.event, payload };

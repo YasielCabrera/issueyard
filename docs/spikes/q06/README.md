@@ -14,7 +14,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q06
 ```
 
-It takes about a minute, prints the report and writes it to [`last-run.json`](last-run.json).
+It takes about a minute, prints the report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q06/last-run.json).
 
 ## Setup
 

@@ -11,7 +11,7 @@ import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import { formatRelative, t } from "../../strings/index.js";
 import { Markdown, type MarkdownContext } from "../issue/markdown.js";
 import type { ViewsWorkspace } from "../views/model/workspace.js";
-import { memberName } from "../views/model/workspace.js";
+import { memberNameOf } from "../views/model/workspace.js";
 import type { InitiativeAction, InitiativeDocument } from "./documents.js";
 
 const BODY_MAX = 10_000;
@@ -163,10 +163,7 @@ function UpdateItem(props: {
   const { update } = props;
   const [body, setBody] = useState(update.body);
   const address = update.author.address ?? "";
-  const author = memberName(
-    props.data.members.find((m) => m.address === address.toLowerCase()),
-    address,
-  );
+  const author = memberNameOf(props.data.members, address);
   return (
     <article
       className="flex flex-col gap-1 rounded-md border p-3"

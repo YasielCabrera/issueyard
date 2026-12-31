@@ -9,9 +9,10 @@ This is the one repository layout; [02](02-architecture.md#repository-layout) po
 ```text
 document-models/    workspace/, project/, issue/, plan/, initiative/, view/, dashboard/, account/
 scalars/            json-text/, calendar-date/
-processors/         issue-index/, allocator/, github-sync/, notifier/, automation/, agent-gateway/
-subgraphs/          issueyard/, issueyard-public/
-editors/            issue/, plan/, workspace-app/
+processors/         issue-index/, allocator/, github-sync/, notifier/, automation/, agent-gateway/,
+                    sharing/, shared/
+subgraphs/          issueyard/
+editors/            workspace-app/
 ui/                 routes/ (shell, pages, Connect overrides, tsconfig.json), style.css (the host theme),
                     components/ (shadcn), shell/, screens/, strings/
 hosts/              connect/ (host.js), switchboard/ (host.js, plugins/reactor-writes.js,
@@ -23,11 +24,15 @@ packages/
   plan-anchors/     @issueyard/plan-anchors
   filters/          @issueyard/filters (filter schema, SQL builder, client matcher)
   activity/         @issueyard/activity (operation to activity-entry mapping)
-tests/              sync/, e2e/, perf/, topology/
+  agent-sessions/   @issueyard/agent-sessions (which tool a session runs in, how to reopen it)
+  notify/           @issueyard/notify (mentions, watchers, notification lines and recipients)
+  planning/         @issueyard/planning (cycles, health, progress and forecast)
+tests/              access/, api/, connect/, desktop/, duration/, e2e/, fixtures/, harness/, perf/, routes/,
+                    staging/, strings/, sync/, tokens/, topology/, ui/, views/
 scripts/            criteria/ (the criteria job and its checks), seed/ (the seed generator)
 deploy/             Dockerfile and entrypoints of the two hosted images
 docs/specs/         these specs
-docs/spikes/        qNN/ (one README per spike, with its recorded output)
+docs/spikes/        qNN/ (one README per spike)
 ```
 
 | Folder | Holds | May import from |
@@ -35,13 +40,12 @@ docs/spikes/        qNN/ (one README per spike, with its recorded output)
 | `document-models/` | The code-first models of [03](03-domain-model.md) | `scalars/`, `packages/*`. Never `ui/`, `processors/` or `subgraphs/`: reducers are pure |
 | `scalars/` | `JSONText` and `CalendarDate` | Nothing of ours |
 | `processors/` | One folder per processor factory, with its tables and the functions other code may call | `document-models/`, `scalars/`, `packages/*`. Another processor only through the functions its module exports (the allocator's `reserveKey`, `reserveSlug`, `reserveNumbers`) |
-| `subgraphs/issueyard/`, `subgraphs/issueyard-public/` | The index subgraph of [18](18-index-api.md), one `Subgraph` class, `IssueyardSubgraph`; and `IssueyardPublicSubgraph`, which serves only `serverInfo` and `invite`, as `publicServerInfo` and `publicInvite`, on the one path exempt from sign-in ([14 §2](14-security.md#callers-without-a-token)) | `document-models/`, `packages/*`, and the exported functions of processor modules for writes to private tables ([02](02-architecture.md#read-path)) |
+| `subgraphs/issueyard/` | Two `Subgraph` classes: `IssueyardSubgraph`, the index subgraph of [18](18-index-api.md), and `IssueyardPublicSubgraph`, served as `issueyard-public`, which serves only `serverInfo` and `invite`, as `publicServerInfo` and `publicInvite`, on the one path exempt from sign-in ([14 §2](14-security.md#callers-without-a-token)) | `document-models/`, `packages/*`, and the exported functions of processor modules for writes to private tables ([02](02-architecture.md#read-path)) |
 | `editors/workspace-app/` | The drive app. It is the `preferredEditor` of every workspace drive, so a Connect link to `/d/<drive>` lands inside our routes. Every Connect that opens a workspace loads it | `ui/` |
-| `editors/issue/`, `editors/plan/` | Editor modules for one issue or plan document. The `dev` host opens documents in them; our own routes render issues and plans from `ui/screens/` | `ui/`, `document-models/` |
 | `ui/` | Everything the product shows. `ui/routes/` is what the `connect` host's `runner.routes` points at | `document-models/`, `packages/*` |
 | `hosts/` | One folder per host. `hosts/connect/routes/` does not exist, because `ph build` offers every file in it to other Connects, and the package must not add pages or navigation to a Connect it shares with other packages. Keep the custom shell, global theme, startup and desktop integrations in the standalone tree | A host file imports only `powerhouse.config.json` and sibling host files, and never reads `process` |
 | `packages/*` | Logic shared by client and server, the agent client and the bridge | Each other. Never the root |
-| `tests/` | The layers of [16](16-testing-and-verification.md) that span folders; reducer and processor tests sit beside their code. `tests/harness/spike-model/` holds the throwaway model of [16 "Spikes"](16-testing-and-verification.md#spikes), and `tests/spikes/qNN/` a spike's script until its result is recorded | Anything; nothing outside `tests/` imports the throwaway model |
+| `tests/` | The layers of [16](16-testing-and-verification.md) that span folders; reducer and processor tests sit beside their code. `tests/harness/spike-model/` holds the throwaway model of [16 "Spikes"](16-testing-and-verification.md#spikes) | Anything; nothing outside `tests/` imports the throwaway model |
 | `scripts/` | CI checks and the seed generator (`pnpm seed`) | Anything |
 | `deploy/` | `Dockerfile`, the two entrypoints and the web server config for the hosted Connect | Nothing; it copies the build |
 
@@ -229,7 +233,7 @@ Nothing from this repository is embedded in another product (D24). The bridge (`
 7. [M0] The `criteria` check fails on an environment variable or config key the code reads that the tables under [Configuration keys](#configuration-keys) don't list.
 8. [M0] The `criteria` check fails on a numbered acceptance criterion that doesn't start with a milestone tag.
 9. [M0] No file under `document-models/` imports from `ui/`, `processors/` or `subgraphs/`, and no file under `packages/` imports from the root (a script in the `criteria` check).
-10. [M4] `tools/list` from the MCP server equals `tools.json`.
+10. [M4] `tools/list` from the MCP server equals `tools.json` with its `$defs` expanded.
 
 ## Later
 

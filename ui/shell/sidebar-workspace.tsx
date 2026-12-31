@@ -59,6 +59,7 @@ import {
 } from "../components/ui/tooltip.js";
 import { useProjectListEditor } from "../lib/account.js";
 import { paths, useGo } from "../lib/links.js";
+import { readJson, writeStored } from "../lib/storage.js";
 import { cn } from "../lib/utils.js";
 import { atLeast } from "../lib/workspace.js";
 import { InboxCountBadge } from "../screens/inbox/sidebar-badge.js";
@@ -72,25 +73,15 @@ import { SidebarFavorites } from "./sidebar-favorites.js";
 const EXPANDED = "issueyard:expanded-projects";
 
 function useExpanded() {
-  const [expanded, setExpanded] = useState<string[]>(() => {
-    try {
-      return JSON.parse(
-        localStorage.getItem(userKey(EXPANDED)) ?? "[]",
-      ) as string[];
-    } catch {
-      return [];
-    }
-  });
+  const [expanded, setExpanded] = useState<string[]>(
+    () => (readJson(userKey(EXPANDED)) as string[] | undefined) ?? [],
+  );
   const toggle = (id: string) =>
     setExpanded((current) => {
       const next = current.includes(id)
         ? current.filter((x) => x !== id)
         : [...current, id];
-      try {
-        localStorage.setItem(userKey(EXPANDED), JSON.stringify(next));
-      } catch {
-        // Per-device convenience only.
-      }
+      writeStored(userKey(EXPANDED), JSON.stringify(next));
       return next;
     });
   return { expanded, toggle };

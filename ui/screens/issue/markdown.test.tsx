@@ -7,8 +7,6 @@ import { project, issue } from "../testing/documents.js";
 import { renderInRouter } from "../testing/render.js";
 import { Markdown, type MarkdownContext } from "./markdown.js";
 
-afterEach(cleanup);
-
 function context(): MarkdownContext {
   const iy = project({ key: "IY" });
   const issues = [

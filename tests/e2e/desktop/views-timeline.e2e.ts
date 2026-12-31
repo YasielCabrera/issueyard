@@ -1,63 +1,9 @@
 // The timeline and calendar layouts of 06 on the real reactor: one bar drag
 // and one calendar drop, each a single SET_DATES that survives a reload.
-import type { Action } from "document-model";
 import { Issue } from "../../../document-models/issue/index.js";
 import { formatRange, t } from "../../../ui/strings/index.js";
-import type { Desktop } from "./fixture.js";
 import { expect, openWorkspace, test } from "./views-world.js";
-
-async function reactor(desktop: Desktop, body: object) {
-  const owner = await desktop.renown.identity("owner");
-  const response = await fetch(`${desktop.stack.switchboardUrl}/graphql/r`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${await owner.bearerToken()}`,
-    },
-    body: JSON.stringify(body),
-  });
-  return (await response.json()) as {
-    data?: Record<string, unknown>;
-    errors?: unknown[];
-  };
-}
-
-/** The dates the Switchboard holds, which are what a reload reads back. */
-async function datesOnSwitchboard(desktop: Desktop, id: string) {
-  const body = await reactor(desktop, {
-    query: `query ($id: String!) { document(identifier: $id) { document { state } } }`,
-    variables: { id },
-  });
-  const state = (
-    body.data as {
-      document: {
-        document: {
-          state: {
-            global: { startDate: string | null; dueDate: string | null };
-          };
-        };
-      };
-    }
-  ).document.document.state.global;
-  return `${state.startDate}..${state.dueDate}`;
-}
-
-async function execute(desktop: Desktop, id: string, actions: Action[]) {
-  const body = await reactor(desktop, {
-    query: `mutation ($id: String!, $actions: [ActionInput!]!) { execute(documentIdOrSlug: $id, actions: $actions) { id } }`,
-    variables: {
-      id,
-      actions: actions.map((a) => ({
-        id: a.id,
-        type: a.type,
-        timestampUtcMs: a.timestampUtcMs,
-        input: a.input,
-        scope: a.scope,
-      })),
-    },
-  });
-  if (body.errors?.length) throw new Error(JSON.stringify(body.errors));
-}
+import { ownerReactor } from "./world.js";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const local = (offset: number) => {
@@ -77,15 +23,24 @@ test(
     test.setTimeout(240_000);
     const bar = world.issues["Fix label sync"];
     const dated = world.issues["Polish the board cards"];
+    const { execute, read } = await ownerReactor(desktop);
+    /** The dates the Switchboard holds, which are what a reload reads back. */
+    const datesOnSwitchboard = async (id: string) => {
+      const { startDate, dueDate } = await read<{
+        startDate: string | null;
+        dueDate: string | null;
+      }>(id);
+      return `${startDate}..${dueDate}`;
+    };
     const at = () => new Date().toISOString();
-    await execute(desktop, bar.id, [
+    await execute(bar.id, [
       Issue.actions.setDates({
         startDate: local(-1),
         dueDate: local(2),
         at: at(),
       }),
     ]);
-    await execute(desktop, dated.id, [
+    await execute(dated.id, [
       Issue.actions.setDates({
         startDate: null,
         dueDate: inMonth(10),
@@ -121,7 +76,7 @@ test(
     ).toBeVisible();
 
     await expect
-      .poll(() => datesOnSwitchboard(desktop, bar.id), { timeout: 60_000 })
+      .poll(() => datesOnSwitchboard(bar.id), { timeout: 60_000 })
       .toBe(`${local(2)}..${local(5)}`);
     await expect(async () => {
       await page.reload();
@@ -148,7 +103,7 @@ test(
         .getByTestId(`calendar-issue-${dated.id}`),
     ).toBeVisible();
     await expect
-      .poll(() => datesOnSwitchboard(desktop, dated.id), { timeout: 60_000 })
+      .poll(() => datesOnSwitchboard(dated.id), { timeout: 60_000 })
       .toBe(`null..${inMonth(12)}`);
     await expect(async () => {
       await page.reload();

@@ -402,17 +402,17 @@ export async function recordStoredNumber(
 
     // The issue carries this number now, so no other number of it in this
     // project is its active one.
-    const retireOthers = (issue: string) =>
+    const retireOthers = () =>
       trx
         .updateTable("issue_numbers")
         .set({ state: "MOVED_OUT", dispatched_at: now })
-        .where("issue_id", "=", issue)
+        .where("issue_id", "=", issueId)
         .where("project_id", "=", projectId)
         .where("state", "=", "ACTIVE")
         .execute();
 
     if (!row) {
-      await retireOthers(issueId);
+      await retireOthers();
       await trx
         .insertInto("issue_numbers")
         .values({
@@ -442,7 +442,7 @@ export async function recordStoredNumber(
       .executeTakeFirst();
     if (repairing) return null;
     if (keeper === issueId) {
-      await retireOthers(issueId);
+      await retireOthers();
       await trx
         .updateTable("issue_numbers")
         .set({

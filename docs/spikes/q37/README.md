@@ -17,7 +17,7 @@ pnpm spike:q37          # all signers, about six minutes
 pnpm spike:q37 bot      # one signer: user, device or bot
 ```
 
-It prints one line per run and writes [`last-run.json`](last-run.json).
+It prints one line per run and writes [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q37/last-run.json).
 
 ## Setup
 

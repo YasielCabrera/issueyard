@@ -3,44 +3,14 @@ import {
   ALICE,
   AT,
   BOB,
-  BOT,
   expectRejected,
   lastOperation,
 } from "../../../shared/testing.js";
 import { WorkspaceV1 } from "../../index.js";
+import { initialized, withAlice } from "./helpers.js";
 
-const { actions, reducer, utils } = WorkspaceV1;
+const { actions, reducer } = WorkspaceV1;
 const at = AT;
-const rosters = {
-  owners: "roster-owners",
-  admins: "roster-admins",
-  members: "roster-members",
-  guests: "roster-guests",
-  bots: "roster-bots",
-};
-const initialized = () =>
-  reducer(
-    utils.createDocument(),
-    actions.initWorkspace({
-      name: "Acme",
-      slug: "acme",
-      switchboard: { address: BOT, appKey: "did:key:bot", url: null },
-      rosters,
-      settings: { autoWatch: true },
-      at,
-    }),
-  );
-const profile = (address: string, handle: string) => ({
-  id: `member-${handle}`,
-  address,
-  handle,
-  joinedAt: at,
-});
-const withAlice = () =>
-  reducer(
-    initialized(),
-    actions.upsertMemberProfile({ profile: profile(ALICE, "alice"), at }),
-  );
 const connection = {
   id: "conn-1",
   host: "github.com",

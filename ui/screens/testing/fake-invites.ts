@@ -1,9 +1,8 @@
-// Owner: lane L2. Invitations for component tests (18 `createInvite` to `acceptInvite`).
+// Invitations for component tests (18 `createInvite` to `acceptInvite`).
 import {
   IndexApiError,
   type Invite,
   type InvitePreview,
-  type OwnerMembership,
 } from "../../lib/index-api.js";
 import type { FakeIndexApi } from "./fake-index-api.js";
 import type { FakeMethod } from "./fake-types.js";
@@ -21,8 +20,6 @@ export class FakeInvites {
   connectUrl = "https://app.test";
   /** The time the fake reads; a test moves it past an invite's expiry. */
   now = () => new Date();
-  /** What `acceptInvite` returns for each workspace. */
-  memberships = new Map<string, OwnerMembership>();
   /** Addresses the fake counts as members already: they spend no use. */
   members = new Map<string, Set<string>>();
   private stored: Stored[] = [];
@@ -46,8 +43,6 @@ export class FakeInvites {
       workspaceId,
       preview: {
         workspaceName: "Acme",
-        workspaceIcon: null,
-        workspaceColor: null,
         inviterName: "alice",
         ...preview,
       },
@@ -148,16 +143,14 @@ export class FakeInvites {
         new Set([...(held ?? []), this.api.address]),
       );
     }
-    return (
-      this.memberships.get(entry.workspaceId) ?? {
-        workspaceId: entry.workspaceId,
-        driveId: `drive-${entry.workspaceId}`,
-        slug: "acme",
-        name: entry.preview.workspaceName ?? "Acme",
-        role: entry.invite.role,
-        joinedAt: this.now().toISOString(),
-        restrictedDriveIds: [],
-      }
-    );
+    return {
+      workspaceId: entry.workspaceId,
+      driveId: `drive-${entry.workspaceId}`,
+      slug: "acme",
+      name: entry.preview.workspaceName ?? "Acme",
+      role: entry.invite.role,
+      joinedAt: this.now().toISOString(),
+      restrictedDriveIds: [],
+    };
   };
 }

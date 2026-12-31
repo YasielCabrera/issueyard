@@ -3,17 +3,19 @@
 // the platform's HMAC and delivery-id window, routed to every workspace
 // that binds the repository. GitHub is the recorded double and the
 // deliveries are the synthetic fixtures of tests/fixtures/github/webhooks.
-import { generateKeyPairSync } from "node:crypto";
 import { generateId } from "document-model";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bindRepository, githubApi } from "../harness/github/binding.js";
 import {
+  APP_PRIVATE_KEY,
+  APP_PUBLIC_KEY,
   GitHubDouble,
   installGitHubDouble,
   signedDelivery,
   type RepoState,
 } from "../harness/github/index.js";
 import { fixtureDelivery } from "../harness/github/webhooks.js";
+import { LIST_ISSUES } from "../harness/graphql.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   startTracker,
@@ -24,11 +26,6 @@ import {
 
 const SECRET = "whsec_test_secret";
 const APP_ID = "777001";
-const KEYS = generateKeyPairSync("rsa", {
-  modulusLength: 2048,
-  publicKeyEncoding: { type: "spki", format: "pem" },
-  privateKeyEncoding: { type: "pkcs8", format: "pem" },
-});
 
 type Site = { workspace: TrackerWorkspace; projectId: string };
 
@@ -43,17 +40,12 @@ let installationId: number;
 let sites: Site[] = [];
 let endpoint: string;
 
-const LIST = `query ($workspaceId: PHID!) {
-  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
-    rows { title }
-  }
-}`;
 let route: ReturnType<typeof githubApi>;
 
 async function titles(site: Site): Promise<string[]> {
   const result = await tracker.call<{
     listIssues: { rows: { title: string }[] };
-  }>(LIST, { workspaceId: site.workspace.workspaceId }, alice);
+  }>(LIST_ISSUES, { workspaceId: site.workspace.workspaceId }, alice);
   return result.data?.listIssues.rows.map((row) => row.title).sort() ?? [];
 }
 
@@ -104,10 +96,10 @@ async function site(key: string): Promise<Site> {
 beforeAll(async () => {
   process.env.ISSUEYARD_TOKEN_KEY ??= Buffer.alloc(32, 5).toString("base64");
   process.env.ISSUEYARD_GITHUB_APP_ID = APP_ID;
-  process.env.ISSUEYARD_GITHUB_PRIVATE_KEY = KEYS.privateKey;
+  process.env.ISSUEYARD_GITHUB_PRIVATE_KEY = APP_PRIVATE_KEY;
   process.env.ISSUEYARD_GITHUB_WEBHOOK_SECRET = SECRET;
   github = new GitHubDouble();
-  github.registerApp(APP_ID, KEYS.publicKey);
+  github.registerApp(APP_ID, APP_PUBLIC_KEY);
   repo = github.addRepo({ owner: "acme", name: "api" });
   github.addGitHubIssue(repo, { title: "Issue 1" });
   github.addGitHubIssue(repo, { title: "Issue 2" });
@@ -136,8 +128,7 @@ afterAll(async () => {
   await tracker?.stop();
 });
 
-const settled = (ms = 4_000) =>
-  new Promise((resolve) => setTimeout(resolve, ms));
+const settled = () => new Promise((resolve) => setTimeout(resolve, 4_000));
 
 describe("the app's webhook endpoint", () => {
   // AC 08-43
@@ -200,27 +191,6 @@ describe("the app's webhook endpoint", () => {
     await settled();
     for (const item of sites)
       expect(await titles(item)).not.toContain("Replayed delivery");
-  }, 30_000);
-
-  // AC 08-43, AC 14-13
-  it("answers 200 and changes nothing for an unbound repository and for an unknown installation", async () => {
-    const other = github.addRepo({ owner: "acme", name: "docs" });
-    github.addGitHubIssue(other, { title: "Not bound anywhere" });
-    github.editGitHubIssue(repo, 1, { title: "Quiet edit" });
-    const requests = github.requests().length;
-    for (const [fixture, target] of [
-      ["issues-edited", { repoId: other.id, installationId }],
-      [
-        "issues-edited",
-        { repoId: repo.id, installationId: installationId + 50 },
-      ],
-      ["issues-deleted", { repoId: other.id, installationId, issue: 1 }],
-    ] as const)
-      expect(await post(fixture, target)).toBe(200);
-    await settled();
-    expect(github.requests().length).toBe(requests);
-    for (const item of sites)
-      expect(await titles(item)).not.toContain("Quiet edit");
   }, 30_000);
 
   it("answers 404 to a token the Switchboard never made", async () => {

@@ -1,12 +1,11 @@
 // My issues (06 "Where issues are listed"): each tab's fixed filter, as the
 // screen builds its query, run through the index reads over a seeded index.
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
+import type { DB } from "../../processors/issue-index/index.js";
 import * as reads from "../../subgraphs/issueyard/reads.js";
-import { documents } from "../harness/operations/documents.js";
 import { ALICE } from "../harness/operations/fixtures.js";
+import { openIndex } from "../harness/operations/open-index.js";
 import { buildQuery } from "../../ui/screens/views/model/query.js";
 import { myIssuesTabs } from "../../ui/screens/views/screens.js";
 
@@ -22,20 +21,32 @@ afterEach(async () => {
   db = undefined;
 });
 
+/** The keys the tab `id` lists for Alice, sorted. */
+async function tabKeys(store: IRelationalDb<DB>, id: string) {
+  const scope = await reads.scopeOf(store, "w1", ALICE, () =>
+    Promise.resolve({ kind: "all" as const }),
+  );
+  const fixed = myIssuesTabs().find((t) => t.id === id)!;
+  const query = buildQuery({
+    workspaceId: "w1",
+    scope: { kind: "workspace" },
+    filterSets: [...fixed.fixedFilters, fixed.base.filters],
+    search: "",
+    display: fixed.base.display,
+    layout: "table",
+    now: new Date("2026-06-01T12:00:00Z"),
+  });
+  const page = await reads.listIssues(store, scope, query, { first: 50 });
+  return page.rows
+    .map((row) => String(row.key))
+    .sort((a, b) => a.localeCompare(b));
+}
+
 describe("My issues", () => {
   // AC 06-2
   it("returns exactly the issues each tab's fixed filter defines", async () => {
-    db = createTestRelationalDb();
-    const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
-    const docs = documents();
-    const index = new IssueIndex(
-      IssueIndex.getNamespace("d"),
-      {},
-      store,
-      "d",
-      docs.resolver,
-    );
-    await index.initAndUpgrade();
+    const { db: opened, store, docs, index } = await openIndex();
+    db = opened;
     await index.onOperations([
       docs.initWorkspace(),
       docs.initProject("p1", "IY"),
@@ -65,46 +76,17 @@ describe("My issues", () => {
       ),
       docs.assignNumber("t4", 4),
     ]);
-    const scope = await reads.scopeOf(store, "w1", ALICE, () =>
-      Promise.resolve({ kind: "all" as const }),
-    );
-    const tab = async (id: string) => {
-      const fixed = myIssuesTabs().find((t) => t.id === id)!;
-      const query = buildQuery({
-        workspaceId: "w1",
-        scope: { kind: "workspace" },
-        filterSets: [...fixed.fixedFilters, fixed.base.filters],
-        search: "",
-        display: fixed.base.display,
-        layout: "table",
-        now: new Date("2026-06-01T12:00:00Z"),
-      });
-      const page = await reads.listIssues(store, scope, query, { first: 50 });
-      return page.rows
-        .map((row) => String(row.key))
-        .sort((a, b) => a.localeCompare(b));
-    };
-    expect(await tab("assigned")).toEqual(["IY-4", "OPS-1"]);
-    expect(await tab("created")).toEqual(["IY-2", "IY-4"]);
-    // No agent works for anyone before agents arrive (M4), so the tab is empty.
-    expect(await tab("agent")).toEqual([]);
+    expect(await tabKeys(store, "assigned")).toEqual(["IY-4", "OPS-1"]);
+    expect(await tabKeys(store, "created")).toEqual(["IY-2", "IY-4"]);
+    expect(await tabKeys(store, "agent")).toEqual([]);
   });
 
   // AC 06-27
   it("includes in Assigned to me the issues assigned to the viewer's mapped GitHub login", async () => {
-    db = createTestRelationalDb();
-    const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
-    const docs = documents();
+    const { db: opened, store, docs, index } = await openIndex();
+    db = opened;
     (docs.workspace.members[0] as { githubLogin: string | null }).githubLogin =
       "alice-gh";
-    const index = new IssueIndex(
-      IssueIndex.getNamespace("d"),
-      {},
-      store,
-      "d",
-      docs.resolver,
-    );
-    await index.initAndUpgrade();
     await index.onOperations([
       docs.initWorkspace(),
       docs.initProject("p1", "IY"),
@@ -119,20 +101,6 @@ describe("My issues", () => {
       ),
       docs.assignNumber("t2", 2),
     ]);
-    const scope = await reads.scopeOf(store, "w1", ALICE, () =>
-      Promise.resolve({ kind: "all" as const }),
-    );
-    const fixed = myIssuesTabs().find((t) => t.id === "assigned")!;
-    const query = buildQuery({
-      workspaceId: "w1",
-      scope: { kind: "workspace" },
-      filterSets: [...fixed.fixedFilters, fixed.base.filters],
-      search: "",
-      display: fixed.base.display,
-      layout: "table",
-      now: new Date("2026-06-01T12:00:00Z"),
-    });
-    const page = await reads.listIssues(store, scope, query, { first: 50 });
-    expect(page.rows.map((row) => String(row.key))).toEqual(["IY-1"]);
+    expect(await tabKeys(store, "assigned")).toEqual(["IY-1"]);
   });
 });

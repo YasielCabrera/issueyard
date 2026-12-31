@@ -2,7 +2,11 @@
 // tests. Like the real index it lags: cycle rows show the document as of the
 // last `settle()`, which then announces itself on the change feed. A test
 // calls `documentChanged()` after a dispatch, as the processor would.
-import { cycleState, utcDay } from "../../../../packages/planning/src/index.js";
+import {
+  cycleState,
+  utcDay,
+  type Progress,
+} from "../../../../packages/planning/src/index.js";
 import type { ChangeBatch } from "../../../lib/index-api.js";
 import type {
   AssigneeProgress,
@@ -10,7 +14,6 @@ import type {
   CyclePage,
   CycleRow,
   CyclesApi,
-  Progress,
   IssueCycles,
 } from "../api.js";
 
@@ -20,7 +23,6 @@ export type FakeCycleIssue = {
   cycleId: string | null;
   category: "BACKLOG" | "UNSTARTED" | "STARTED" | "COMPLETED" | "CANCELED";
   archived?: boolean;
-  estimate?: number | null;
 };
 
 type CycleDoc = {
@@ -34,10 +36,8 @@ type CycleDoc = {
 const UNFINISHED = ["BACKLOG", "UNSTARTED", "STARTED"];
 
 export class FakeCyclesApi implements CyclesApi {
-  calls: string[] = [];
   history = new Map<string, IssueCycles>();
   assignees: AssigneeProgress[] = [];
-  failWith: Error | null = null;
   /** Where `settle()` announces a change; a test wires it to its FakeIndexApi. */
   feed: ((batch: ChangeBatch) => void) | null = null;
   private indexed: CycleDoc[];
@@ -125,8 +125,6 @@ export class FakeCyclesApi implements CyclesApi {
     _projectId: string,
     group: "PLANNED" | "COMPLETED",
   ): Promise<CyclePage> {
-    this.calls.push(`cycles:${group}`);
-    if (this.failWith) throw this.failWith;
     const rows = this.indexed
       .map((c) => this.row(c))
       .filter((r) => (r.state === "COMPLETED") === (group === "COMPLETED"))
@@ -144,12 +142,11 @@ export class FakeCyclesApi implements CyclesApi {
   }
 
   async cycle(_projectId: string, id: string): Promise<CycleDetail | null> {
-    this.calls.push(`cycle:${id}`);
     const found = this.indexed.find((c) => c.id === id);
     if (!found) return null;
     const row = this.row(found);
-    const numbers = (value: number) => ({
-      scope: row.progress.total - row.progress.canceled || value,
+    const numbers = {
+      scope: row.progress.total - row.progress.canceled,
       started: row.progress.started,
       completed: row.progress.completed,
       canceled: row.progress.canceled,
@@ -157,12 +154,11 @@ export class FakeCyclesApi implements CyclesApi {
       removed: 0,
       carriedOverIn: 0,
       leftUnfinished: row.state === "COMPLETED" ? row.unfinished : null,
-    });
-    return { cycle: row, count: numbers(0), points: numbers(0) };
+    };
+    return { cycle: row, count: numbers, points: numbers };
   }
 
   async unfinishedIssueIds(_projectId: string, cycleId: string) {
-    this.calls.push(`unfinished:${cycleId}`);
     return this.issues
       .filter(
         (t) =>
@@ -188,7 +184,6 @@ export class FakeCyclesApi implements CyclesApi {
   async issueCycles(issueId: string) {
     return (
       this.history.get(issueId) ?? {
-        stretches: [],
         cycleIds: [],
         carriedOver: 0,
       }

@@ -4,40 +4,21 @@
 // (02 "Drives"). An address in ADMINS reads that drive, which shows the
 // change was indexed and only withheld.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { LIST_ISSUES } from "../harness/graphql.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
   restrictedProject,
   type RestrictedProject,
 } from "../harness/restricted/index.js";
 import {
+  batchOf,
+  CHANGES,
   openSubscriptions,
   startTracker,
   until,
   type Tracker,
   type TrackerWorkspace,
-  type WsMessage,
 } from "../harness/tracker/index.js";
-
-const CHANGES = `subscription ($workspaceId: PHID!, $cursor: String) {
-  indexChanges(workspaceId: $workspaceId, cursor: $cursor) {
-    cursor reset changes { kind id projectId }
-  }
-}`;
-
-const LIST = `query ($workspaceId: PHID!) {
-  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
-    rows { id }
-  }
-}`;
-
-type Batch = {
-  cursor: string;
-  reset: boolean;
-  changes: { kind: string; id: string; projectId: string | null }[];
-};
-
-const batchOf = (message: WsMessage) =>
-  (message.payload?.data as { indexChanges?: Batch } | undefined)?.indexChanges;
 
 let tracker: Tracker;
 let alice: TestIdentity;
@@ -56,7 +37,8 @@ beforeAll(async () => {
   restricted = await restrictedProject(tracker, workspace);
   // Bob reads the workspace once roster sync has given him its drive.
   await until(
-    () => tracker.call(LIST, { workspaceId: workspace.workspaceId }, bob),
+    () =>
+      tracker.call(LIST_ISSUES, { workspaceId: workspace.workspaceId }, bob),
     (result) => result.errors.length === 0,
     10_000,
   );
@@ -133,21 +115,4 @@ describe("indexChanges by what the subscriber reads", () => {
       admin.close();
     }
   }, 60_000);
-
-  // AC 18-9
-  it("refuses a member's second indexChanges on one connection", async () => {
-    const connection = await openSubscriptions(tracker.switchboard.url, bob);
-    try {
-      const variables = { workspaceId: workspace.workspaceId, cursor: "0" };
-      connection.subscribe("first", CHANGES, variables);
-      expect((await connection.next((m) => m.id === "first")).type).toBe(
-        "next",
-      );
-      connection.subscribe("second", CHANGES, variables);
-      const refused = await connection.next((m) => m.id === "second");
-      expect(JSON.stringify(refused.payload)).toContain("LIMIT_EXCEEDED");
-    } finally {
-      connection.close();
-    }
-  }, 30_000);
 });

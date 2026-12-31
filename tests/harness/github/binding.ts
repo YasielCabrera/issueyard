@@ -1,36 +1,25 @@
 import { generateId } from "document-model";
 import { expect } from "vitest";
+import { memberFetch } from "../agents/index.js";
 import type { TestIdentity } from "../renown/index.js";
 import type { Tracker, TrackerWorkspace } from "../tracker/index.js";
 import type { RepoState } from "./index.js";
 import { Project } from "../../../document-models/project/index.js";
-import {
-  CLIENT_VERSION,
-  CLIENT_VERSION_HEADER,
-} from "../../../packages/agent-client/src/version.js";
 
 const ADD = `mutation ($input: AddGitHubConnectionInput!) {
   addGitHubConnection(input: $input) { id kind }
 }`;
 
 export function githubApi(tracker: Tracker) {
-  const base = () => `${tracker.switchboard.url}/api/issueyard-test-package/`;
-
   return async function route<T = { grantId: string; url: string }>(
     method: "GET" | "POST",
     path: string,
     caller?: TestIdentity,
     body?: Record<string, unknown>,
   ) {
-    const headers: Record<string, string> = {
-      "content-type": "application/json",
-      [CLIENT_VERSION_HEADER]: CLIENT_VERSION,
-    };
-    if (caller) headers.authorization = `Bearer ${await caller.bearerToken()}`;
-    const response = await fetch(base() + path, {
+    const response = await memberFetch(tracker, caller, path, {
       method,
-      headers,
-      body: method === "POST" ? JSON.stringify(body ?? {}) : undefined,
+      body: method === "POST" ? (body ?? {}) : undefined,
     });
     const text = await response.text();
     return {
@@ -67,6 +56,17 @@ export async function bindRepository(
     alice,
   );
   expect(added.errors).toEqual([]);
+  await addRepository(tracker, projectId, repo, connectionId);
+}
+
+/** Adds the repository to the project, and answers its id there. */
+export async function addRepository(
+  tracker: Tracker,
+  projectId: string,
+  repo: RepoState,
+  connectionId: string,
+) {
+  const id = generateId();
   const document = await tracker.switchboard.client.read.get(projectId);
   const backlog = (
     document.state as unknown as {
@@ -79,7 +79,7 @@ export async function bindRepository(
     [
       Project.actions.addRepository({
         repository: {
-          id: generateId(),
+          id,
           host: "github.com",
           owner: repo.owner,
           name: repo.name,
@@ -96,4 +96,5 @@ export async function bindRepository(
     ],
   );
   await write.readable;
+  return id;
 }

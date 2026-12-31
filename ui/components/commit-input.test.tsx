@@ -3,7 +3,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, it, expect, vi } from "vitest";
 import { CommitInput } from "./commit-input.js";
-afterEach(cleanup);
 
 it("sends an edit once when Enter and blur beat the owner acknowledgement and sends nothing on Escape", async () => {
   const user = userEvent.setup();

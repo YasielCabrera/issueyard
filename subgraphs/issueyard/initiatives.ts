@@ -3,7 +3,6 @@ import type {
   SchemaBuilder,
   SubgraphSchemaEntry,
 } from "@powerhousedao/reactor-api";
-import { createHash } from "node:crypto";
 import { ph } from "document-model";
 import {
   addToProgress,
@@ -12,15 +11,16 @@ import {
   type Progress,
 } from "../../packages/planning/src/index.js";
 import { systemClock, type Clock } from "../../processors/shared/index.js";
+import { argsHash, decodeCursor, encodeCursor } from "./cursor.js";
 import { invalid, limit, notFound } from "./errors.js";
 import type { IssueyardSubgraph } from "./index.js";
 import { readable, type IndexReader, type Scope } from "./reads.js";
-import { OrderDirection } from "./schema.js";
 import {
   InitiativeDetail,
   InitiativePage,
   InitiativeSort,
   InitiativeStatus,
+  OrderDirection,
 } from "./schema.js";
 
 const required = { required: true } as const;
@@ -42,8 +42,6 @@ const PRIORITY_RANK: Record<string, number> = {
 const HEALTH_RANK = { ON_TRACK: 0, AT_RISK: 1, OFF_TRACK: 2 } as const;
 const PAGE_MAX = 100;
 
-type Counts = Progress;
-
 type IssueFacts = {
   initiative_id: string | null;
   project_id: string;
@@ -52,7 +50,7 @@ type IssueFacts = {
   archived_at: Date | string | null;
 };
 
-const share = (counts: Counts) => {
+const share = (counts: Progress) => {
   const open = counts.total - counts.canceled;
   return open > 0 ? counts.completed / open : 0;
 };
@@ -118,7 +116,7 @@ async function readableProjects(
   return byInitiative;
 }
 
-function toRow(row: Row, counts: Counts, projectIds: string[], now: string) {
+function toRow(row: Row, counts: Progress, projectIds: string[], now: string) {
   const health = initiativeHealth({
     status: row.status as (typeof STATUSES)[number],
     total: counts.total,
@@ -184,29 +182,10 @@ function compareKeys(a: number | string | null, b: number | string | null) {
 
 type SortTuple = [number | string | null, string | null, string, string];
 
-const argsHash = (value: unknown) =>
-  createHash("sha256")
-    .update(JSON.stringify(value))
-    .digest("base64url")
-    .slice(0, 16);
-
-const encodeCursor = (hash: string, tuple: SortTuple) =>
-  Buffer.from(JSON.stringify({ h: hash, k: tuple })).toString("base64url");
-
 /** The sort tuple of the last row served, or INVALID_INPUT for a cursor that isn't ours. */
-function decodeCursor(after: string, hash: string): SortTuple {
-  let cursor: { h?: unknown; k?: unknown } | null;
-  try {
-    cursor = JSON.parse(
-      Buffer.from(after, "base64url").toString(),
-    ) as typeof cursor;
-  } catch {
-    return invalid("after", "The cursor isn't valid.");
-  }
-  const tuple = cursor?.k;
+function decodeSortCursor(after: string, hash: string): SortTuple {
+  const tuple = decodeCursor(after, hash).k;
   if (
-    !cursor ||
-    cursor.h !== hash ||
     !Array.isArray(tuple) ||
     tuple.length !== 4 ||
     typeof tuple[2] !== "string" ||
@@ -320,8 +299,8 @@ export async function initiatives(
     return (
       primary ||
       compareKeys(a[1], b[1]) ||
-      textCompare(String(a[2]), String(b[2])) ||
-      textCompare(String(a[3]), String(b[3]))
+      textCompare(a[2], b[2]) ||
+      textCompare(a[3], b[3])
     );
   };
   keyed.sort((a, b) => compare(a.tuple, b.tuple));
@@ -333,7 +312,7 @@ export async function initiatives(
     sort: args.sort,
     direction: args.direction,
   });
-  const resumed = args.after ? decodeCursor(args.after, hash) : null;
+  const resumed = args.after ? decodeSortCursor(args.after, hash) : null;
   const remaining = resumed
     ? keyed.filter(({ tuple }) => compare(tuple, resumed) > 0)
     : keyed;
@@ -341,7 +320,7 @@ export async function initiatives(
   const last = page.at(-1);
   return {
     rows: page.map(({ row }) => row),
-    endCursor: last ? encodeCursor(hash, last.tuple) : null,
+    endCursor: last ? encodeCursor(hash, { k: last.tuple }) : null,
     hasMore: remaining.length > args.first,
     statusCounts,
   };

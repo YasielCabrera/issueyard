@@ -89,17 +89,7 @@ export function insertAt<T extends Box>(
   x: number,
   y: number,
 ): T[] {
-  return settle(
-    [
-      ...boxes,
-      {
-        ...box,
-        x: Math.min(Math.max(0, x), COLUMNS - box.w),
-        y: Math.max(0, y),
-      },
-    ],
-    box.id,
-  );
+  return moveTo([...boxes, box], box.id, x, y);
 }
 
 /** The cell under a point of a grid whose box is `rect`. */

@@ -1,11 +1,5 @@
 // @vitest-environment happy-dom
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -13,26 +7,23 @@ import { InitiativeV1 } from "../../../document-models/index.js";
 import type { Dispatch } from "../../lib/dispatch.js";
 import { t } from "../../strings/index.js";
 import { pinClock } from "../testing/clock.js";
-import { ALICE, BOB, signed } from "../testing/documents.js";
+import {
+  ALICE,
+  BOB,
+  signed,
+  markdownContext,
+  AT,
+} from "../testing/documents.js";
 import { journal } from "../issue/journal.js";
 import { InitiativeDescription } from "./description.js";
 import type { InitiativeAction, InitiativeDocument } from "./documents.js";
 
-const AT = "2026-12-01T10:00:00.000Z";
 const { actions, reducer, utils } = InitiativeV1;
 
 pinClock();
 beforeEach(() => journal.reset());
-afterEach(cleanup);
 
-const context = {
-  slug: "acme",
-  issueId: "",
-  projects: [],
-  issues: [],
-  attachments: [],
-  keyOf: () => "",
-};
+const context = markdownContext({ issueId: "", keyOf: () => "" });
 
 function created(): InitiativeDocument {
   return reducer(
@@ -56,6 +47,30 @@ const edit = (description: string, revisionId: string) =>
     revisionId,
     at: AT,
   });
+
+/** Alice's edit applied, then a merge put Bob's before it and refused hers. */
+function lostMerge(): InitiativeDocument {
+  const base = created();
+  const mine = edit("Alice's notes.", "rev-alice");
+  const theirs = edit("Bob's notes.", "rev-bob");
+  const applied = reducer(base, signed(mine, ALICE));
+  const rerun = reducer(
+    reducer(base, signed(theirs, BOB)),
+    signed(mine, ALICE),
+  );
+  const [init, first] = applied.operations.global;
+  const [, other, refused] = rerun.operations.global;
+  expect(refused.error).toBeTruthy();
+  const merged: InitiativeDocument = {
+    ...rerun,
+    operations: {
+      ...rerun.operations,
+      global: [init, first, other, refused],
+    },
+  };
+  journal.record(merged.header.id, [mine]);
+  return merged;
+}
 
 /** Shows the description over a document the test can change from outside. */
 function mount(
@@ -155,26 +170,7 @@ describe("the initiative description", () => {
 
   // AC 09-14
   it("offers an edit that lost the merge back to its author, and Keep mine applies it", async () => {
-    const base = created();
-    const mine = edit("Alice's notes.", "rev-alice");
-    const theirs = edit("Bob's notes.", "rev-bob");
-    const applied = reducer(base, signed(mine, ALICE));
-    const rerun = reducer(
-      reducer(base, signed(theirs, BOB)),
-      signed(mine, ALICE),
-    );
-    const [init, first] = applied.operations.global;
-    const [, other, refused] = rerun.operations.global;
-    expect(refused.error).toBeTruthy();
-    const merged: InitiativeDocument = {
-      ...rerun,
-      operations: {
-        ...rerun.operations,
-        global: [init, first, other, refused],
-      },
-    };
-    journal.record(merged.header.id, [mine]);
-    const h = mount(merged);
+    const h = mount(lostMerge());
     const banner = await screen.findByRole("alert");
     expect(banner.textContent).toContain(t("issue.description.conflict"));
     expect(textarea().value).toBe("Bob's notes.");
@@ -199,24 +195,7 @@ describe("the initiative description", () => {
   });
 
   it("drops the lost edit on Reload and keeps the merged text", async () => {
-    const base = created();
-    const mine = edit("Alice's notes.", "rev-alice");
-    const theirs = edit("Bob's notes.", "rev-bob");
-    const rerun = reducer(
-      reducer(base, signed(theirs, BOB)),
-      signed(mine, ALICE),
-    );
-    const applied = reducer(base, signed(mine, ALICE));
-    const [init, first] = applied.operations.global;
-    const [, other, refused] = rerun.operations.global;
-    journal.record(rerun.header.id, [mine]);
-    mount({
-      ...rerun,
-      operations: {
-        ...rerun.operations,
-        global: [init, first, other, refused],
-      },
-    });
+    mount(lostMerge());
     await userEvent.click(
       await screen.findByRole("button", {
         name: t("issue.description.reload"),

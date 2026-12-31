@@ -19,13 +19,11 @@ import {
   apply,
   documentStore,
   project,
-  signed,
   workspace,
 } from "../testing/documents.js";
+import { pendingGitHubApi } from "../testing/fake-github-api.js";
 import { ProjectRepositories } from "./project-repositories.js";
 import { WorkspaceGitHub } from "./workspace-github.js";
-
-afterEach(cleanup);
 
 /** The calls a test asserts on, as standalone mocks. */
 const mocks = () => ({
@@ -50,31 +48,61 @@ const mocks = () => ({
   setMemberGitHub: vi.fn(() => Promise.resolve(true)),
 });
 
-function fakeApi(calls: ReturnType<typeof mocks>): GitHubApi {
-  const never = () => new Promise<never>(() => undefined);
-  return {
+const fakeApi = (calls: ReturnType<typeof mocks>) =>
+  pendingGitHubApi({
     ...calls,
     secrets: () => Promise.resolve([]),
-    deviceStart: never,
-    devicePoll: never,
-    pasteToken: never,
-    installations: never,
     repositories: () => Promise.resolve({ repositories: [], nextCursor: null }),
-    preview: never,
-    resumeTracking: never,
-    syncNow: never,
-    differences: never,
-    modeSwitch: never,
-    issueState: never,
-    retry: never,
-    refreshIssue: never,
-    issues: never,
-    issue: never,
-    prepareGitHubIssue: never,
-  };
-}
+  });
 
 const members = [{ address: ALICE, handle: "alice", displayName: "Alice" }];
+
+const connected = () =>
+  apply(
+    Workspace,
+    workspace({ members }),
+    [
+      Workspace.actions.addGithubConnection({
+        connection: {
+          id: "c1",
+          host: "github.com",
+          kind: "GH_CLI",
+          accountLogin: "alice-gh",
+          ownerAddress: ALICE,
+          secretRef: "gh-cli:github.com:alice-gh",
+          createdAt: AT,
+        },
+        at: AT,
+      }),
+    ],
+    BOT,
+  );
+
+/** A project bound to acme/api through `connectionId`. */
+const boundStore = (connectionId: string) =>
+  documentStore<ProjectDocument, ProjectAction>(
+    Project,
+    apply(Project, project({ key: "IY" }), [
+      Project.actions.addRepository({
+        repository: {
+          id: "r1",
+          host: "github.com",
+          owner: "acme",
+          name: "api",
+          githubRepoId: 7,
+          connectionId,
+          syncMode: "TWO_WAY",
+          intakeStatusId: project({ key: "IY" }).state.global.statuses.find(
+            (status) => status.category === "BACKLOG",
+          )!.id,
+          importClosedSince: null,
+          isDefault: true,
+          publishNewIssues: true,
+        },
+        at: AT,
+      }),
+    ]),
+  );
 
 describe("Settings → GitHub", () => {
   it("offers GitHub CLI first, hides Sign in with GitHub without a client id, and connects through a grant", async () => {
@@ -160,24 +188,7 @@ describe("Settings → GitHub", () => {
   });
 
   it("lists a member's own connections with their state and disconnects one", async () => {
-    let document = workspace({ members });
-    document = apply(Workspace, document, [
-      signed(
-        Workspace.actions.addGithubConnection({
-          connection: {
-            id: "c1",
-            host: "github.com",
-            kind: "GH_CLI",
-            accountLogin: "alice-gh",
-            ownerAddress: ALICE,
-            secretRef: "gh-cli:github.com:alice-gh",
-            createdAt: AT,
-          },
-          at: AT,
-        }),
-        BOT,
-      ),
-    ]);
+    const document = connected();
     const calls = mocks();
     calls.status.mockResolvedValue({
       repositories: [],
@@ -208,31 +219,7 @@ describe("Settings → GitHub", () => {
 
 describe("Project settings → Repositories", () => {
   it("shows Needs a connection on a repository whose connection is gone", async () => {
-    const store = documentStore<ProjectDocument, ProjectAction>(
-      Project,
-      apply(Project, project({ key: "IY" }), [
-        signed(
-          Project.actions.addRepository({
-            repository: {
-              id: "r1",
-              host: "github.com",
-              owner: "acme",
-              name: "api",
-              githubRepoId: 7,
-              connectionId: "gone",
-              syncMode: "TWO_WAY",
-              intakeStatusId: project({ key: "IY" }).state.global.statuses.find(
-                (status) => status.category === "BACKLOG",
-              )!.id,
-              importClosedSince: null,
-              isDefault: true,
-              publishNewIssues: true,
-            },
-            at: AT,
-          }),
-        ),
-      ]),
-    );
+    const store = boundStore("gone");
     render(
       <ProjectRepositories
         project={store.document}
@@ -252,27 +239,6 @@ describe("Project settings → Repositories", () => {
 });
 
 describe("Project settings → Repositories, binding and the mode switch", () => {
-  const connected = () =>
-    apply(
-      Workspace,
-      workspace({ members }),
-      [
-        Workspace.actions.addGithubConnection({
-          connection: {
-            id: "c1",
-            host: "github.com",
-            kind: "GH_CLI",
-            accountLogin: "alice-gh",
-            ownerAddress: ALICE,
-            secretRef: "gh-cli:github.com:alice-gh",
-            createdAt: AT,
-          },
-          at: AT,
-        }),
-      ],
-      BOT,
-    );
-
   it("creates the missing labels now and confirms an import of more than 1,000 GitHub issues", async () => {
     const store = documentStore<ProjectDocument, ProjectAction>(
       Project,
@@ -342,29 +308,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
   });
 
   it("says in plain words why a repository doesn't sync, with the raw error only to copy", async () => {
-    const store = documentStore<ProjectDocument, ProjectAction>(
-      Project,
-      apply(Project, project({ key: "IY" }), [
-        Project.actions.addRepository({
-          repository: {
-            id: "r1",
-            host: "github.com",
-            owner: "acme",
-            name: "api",
-            githubRepoId: 7,
-            connectionId: "c1",
-            syncMode: "TWO_WAY",
-            intakeStatusId: project({ key: "IY" }).state.global.statuses.find(
-              (status) => status.category === "BACKLOG",
-            )!.id,
-            importClosedSince: null,
-            isDefault: true,
-            publishNewIssues: true,
-          },
-          at: AT,
-        }),
-      ]),
-    );
+    const store = boundStore("c1");
     const onReconnect = vi.fn();
     const show = (error: string) => {
       const calls = mocks();
@@ -417,30 +361,7 @@ describe("Project settings → Repositories, binding and the mode switch", () =>
 
   // AC 08-26
   it("shows the open mode-switch question on the row and records the answer without another UPDATE_REPOSITORY", async () => {
-    const intake = project({ key: "IY" }).state.global.statuses.find(
-      (status) => status.category === "BACKLOG",
-    )!.id;
-    const store = documentStore<ProjectDocument, ProjectAction>(
-      Project,
-      apply(Project, project({ key: "IY" }), [
-        Project.actions.addRepository({
-          repository: {
-            id: "r1",
-            host: "github.com",
-            owner: "acme",
-            name: "api",
-            githubRepoId: 7,
-            connectionId: "c1",
-            syncMode: "TWO_WAY",
-            intakeStatusId: intake,
-            importClosedSince: null,
-            isDefault: true,
-            publishNewIssues: true,
-          },
-          at: AT,
-        }),
-      ]),
-    );
+    const store = boundStore("c1");
     const calls = mocks();
     calls.status.mockResolvedValue({
       repositories: [

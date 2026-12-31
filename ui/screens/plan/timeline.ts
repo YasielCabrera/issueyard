@@ -20,7 +20,7 @@ const VERB: Record<string, string> = {
 const text = (value: unknown) =>
   typeof value === "string" || typeof value === "number" ? String(value) : "";
 
-/** Timeline entries of the index's plan rows, oldest first. */
+/** Timeline entries of the index's plan rows. */
 export function planTimelineEntries(
   rows: readonly ActivityRow[],
   issueKey: string,
@@ -58,6 +58,5 @@ export function planTimelineEntries(
           count: text(row.summary.count),
         },
       };
-    })
-    .sort((a, b) => a.at - b.at);
+    });
 }

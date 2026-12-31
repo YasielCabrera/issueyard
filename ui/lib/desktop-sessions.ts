@@ -21,13 +21,10 @@ export type SessionOpener = {
   openAgentSession: (input: OpenSessionInput) => Promise<void>;
 };
 
-type Scope = { phDesktop?: Partial<SessionOpener> };
-
 /** The shell's session functions, or undefined outside the desktop app. */
-export function desktopSessions(
-  scope: Scope = globalThis as never,
-): SessionOpener | undefined {
-  const bridge = scope.phDesktop;
+function desktopSessions(): SessionOpener | undefined {
+  const bridge = (globalThis as { phDesktop?: Partial<SessionOpener> })
+    .phDesktop;
   if (
     typeof bridge?.thisHost !== "function" ||
     typeof bridge.openAgentSession !== "function"

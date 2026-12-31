@@ -1,16 +1,14 @@
 // 05 "Agent sessions", P20: the first agent session that starts on an issue
 // with none working moves it to the project's agent-started status, once.
-import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
-import type { Action } from "document-model";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { AgentSessionRow } from "../../packages/agent-sessions/src/index.js";
-import { ROSTERS } from "../../tests/harness/operations/documents.js";
+import {
+  automationService,
+  closeDb,
+} from "../../tests/harness/operations/automation-world.js";
 import {
   ALICE,
   ALICE_KEY,
-  BOT_ADDRESS,
-  BOT_KEY,
   fixture,
 } from "../../tests/harness/operations/fixtures.js";
 import {
@@ -18,19 +16,7 @@ import {
   apply,
   created,
 } from "../../document-models/issue/v2/tests/helpers.js";
-import { up } from "./processor.js";
-import {
-  AutomationService,
-  startedFirstSession,
-  type AutomationDB,
-} from "./service.js";
-
-let db: IRelationalDb | undefined;
-
-afterEach(async () => {
-  await db?.destroy();
-  db = undefined;
-});
+import { startedFirstSession } from "./service.js";
 
 const AT = "2026-12-14T10:00:00.000Z";
 // Within 30 minutes of AT, so a session updated at AT still works.
@@ -52,41 +38,9 @@ const row = (overrides: Partial<AgentSessionRow> = {}): AgentSessionRow => ({
   ...overrides,
 });
 
-async function setup(agentWasSet = false) {
-  const sent: { documentId: string; type: string; input: unknown }[] = [];
-  db ??= createTestRelationalDb();
-  const store = await db.createNamespace<AutomationDB>("Automation");
-  await up(store);
-  const service = new AutomationService(
-    store,
-    {
-      execute: (documentId: string, _branch: string, actions: Action[]) => {
-        for (const action of actions)
-          sent.push({ documentId, type: action.type, input: action.input });
-        return Promise.resolve();
-      },
-    },
-    {
-      hostKey: BOT_KEY,
-      workspaceOfProject: () => Promise.resolve("w1"),
-      info: () =>
-        Promise.resolve({
-          bot: { current: BOT_KEY, former: [] },
-          botAddresses: [BOT_ADDRESS.toLowerCase()],
-          rosters: ROSTERS,
-          agentKeys: [],
-        }),
-    },
-    {
-      issuesInStatus: () => Promise.resolve([]),
-      issuesWithLabel: () => Promise.resolve([]),
-      relationsTo: () => Promise.resolve([]),
-      childrenOf: () => Promise.resolve([]),
-      archiveCandidates: () => Promise.resolve([]),
-      issuesInCycle: () => Promise.resolve([]),
-      issuesInInitiative: () => Promise.resolve([]),
-    },
-    {
+const setup = (agentWasSet = false) =>
+  automationService({
+    documents: {
       project: () =>
         Promise.resolve({
           statuses: [
@@ -97,13 +51,9 @@ async function setup(agentWasSet = false) {
           autoArchive: { completedDays: 28, canceledDays: 7 },
           agentStartedStatusId: "doing",
         }),
-      parentOf: () => Promise.resolve(undefined),
-      lastParentChange: () => Promise.resolve(undefined),
       agentWasSet: () => Promise.resolve(agentWasSet),
     },
-  );
-  return { service, sent };
-}
+  });
 
 const setAgent = (
   input: Record<string, unknown>,
@@ -240,8 +190,7 @@ describe("the agent-started move on Issue v2", () => {
       ),
     ]);
     expect(moves(first.sent)).toEqual(["doing"]);
-    await db?.destroy();
-    db = undefined;
+    await closeDb();
     const again = await setup(true);
     await again.service.onOperations([
       setAgent(

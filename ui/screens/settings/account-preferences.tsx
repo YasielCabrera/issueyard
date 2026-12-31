@@ -18,7 +18,7 @@ import {
   type Preferences,
 } from "../../lib/account.js";
 import { ownerApi, saveAccountName } from "../../lib/member-names.js";
-import { shortAddress } from "../../lib/short-address.js";
+import { shortAddress } from "../../../document-models/shared/handles.js";
 import { useIndexApi } from "../../lib/use-index-api.js";
 import { AppLink, paths } from "../../lib/links.js";
 import { useWorkspace } from "../../lib/workspace-context.js";

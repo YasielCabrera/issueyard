@@ -96,7 +96,6 @@ const scroll = (el: HTMLElement) => [el.scrollLeft, el.scrollTop];
 const nextTick = () => new Promise((resolve) => setTimeout(resolve));
 
 afterEach(() => {
-  cleanup();
   clicks.mockClear();
 });
 

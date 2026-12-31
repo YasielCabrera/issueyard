@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   activityFor,
-  agentLine,
   familyOfType,
   ruleText,
   type IssueFields,
@@ -145,9 +144,8 @@ describe("the activity of agent sessions (05 Agent sessions)", () => {
       issue(null),
       issue(null),
     )!;
-  const label = "Claude Code (for Alice)";
 
-  it("says who started, with the short session id and the note", () => {
+  it("records a start, with the short session id and the note", () => {
     const started = entry("SET_AGENT", {
       id: "row-1",
       agentId: "agent-1",
@@ -167,12 +165,9 @@ describe("the activity of agent sessions (05 Agent sessions)", () => {
         tool: "claude-code",
       },
     });
-    expect(agentLine(started, label)).toBe(
-      "Claude Code (for Alice) started working on this · 01234567: on it",
-    );
   });
 
-  it("says who finished, and an Issue v1 start reads as a start", () => {
+  it("records a finish, and an Issue v1 start as a start", () => {
     const finished = entry("SET_AGENT", {
       id: "x",
       agentId: "agent-1",
@@ -180,13 +175,10 @@ describe("the activity of agent sessions (05 Agent sessions)", () => {
     });
     expect(finished.type).toBe("agent_finished");
     expect(familyOfType("agent_finished")).toBe("PEOPLE");
-    expect(agentLine(finished, label)).toBe(
-      "Claude Code (for Alice) finished working on this",
-    );
     expect(entry("SET_AGENT", { agentId: "agent-1" }).type).toBe("set_agent");
   });
 
-  it("says an agent is working on this when a session that worked gets an update", () => {
+  it("records an update when a session that worked gets one", () => {
     const AT = "2026-12-14T10:00:00Z";
     const input = {
       id: "x",
@@ -215,9 +207,6 @@ describe("the activity of agent sessions (05 Agent sessions)", () => {
     const update = of(after("2026-12-14T09:00:00Z"));
     expect(update.type).toBe("agent_working");
     expect(familyOfType("agent_working")).toBe("PEOPLE");
-    expect(agentLine(update, label)).toBe(
-      "Claude Code (for Alice) is working on this · 01234567: writing tests",
-    );
     // A session that starts, or starts again, works since the operation's time.
     expect(of(after(AT)).type).toBe("set_agent");
     expect(of(issue(null)).type).toBe("set_agent");
@@ -281,10 +270,8 @@ describe("the activity of agent sessions (05 Agent sessions)", () => {
     ).toBe("set_agent");
   });
 
-  it("says who cleared a session, and words no other entry", () => {
+  it("records a cleared session", () => {
     const cleared = entry("CLEAR_AGENT", { id: "row-1" });
     expect(cleared).toMatchObject({ type: "clear_agent", family: "PEOPLE" });
-    expect(agentLine(cleared, "Alice")).toBe("Alice cleared an agent session");
-    expect(agentLine(entry("ADD_LABEL", { labelId: "l" }), label)).toBeNull();
   });
 });

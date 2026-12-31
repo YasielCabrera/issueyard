@@ -20,44 +20,22 @@ export type ToolSpec = {
 
 export type Access = "read-only" | "issues";
 
-export const tools = catalog.tools as ToolSpec[];
+const defs = catalog.$defs as Record<string, unknown>;
+
+/** `node` with each `$ref` replaced by its `$defs` entry, so every listed schema stands alone. */
+function expand(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(expand);
+  if (node === null || typeof node !== "object") return node;
+  if ("$ref" in node)
+    return expand(defs[String(node.$ref).replace("#/$defs/", "")]);
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [key, expand(value)]),
+  );
+}
+
+export const tools = expand(catalog.tools) as ToolSpec[];
 
 const byName = new Map(tools.map((tool) => [tool.name, tool]));
-
-export function toolNamed(name: string): ToolSpec | undefined {
-  return byName.get(name);
-}
-
-/**
- * `tools.json` as a server at `milestone` lists it: a deep copy without the
- * properties marked `"x-milestone"` above it (10 "Tools", Milestones).
- */
-export function toolsAt(milestone: number): ToolSpec[] {
-  const strip = (node: unknown): unknown => {
-    if (Array.isArray(node)) return node.map(strip);
-    if (node === null || typeof node !== "object") return node;
-    const copy: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(node)) {
-      if (key === "properties" && value !== null && typeof value === "object") {
-        copy[key] = Object.fromEntries(
-          Object.entries(value as Record<string, unknown>)
-            .filter(([, schema]) => !isLater(schema, milestone))
-            .map(([name, schema]) => [name, strip(schema)]),
-        );
-      } else {
-        copy[key] = strip(value);
-      }
-    }
-    return copy;
-  };
-  return tools.map((tool) => strip(tool) as ToolSpec);
-}
-
-function isLater(schema: unknown, milestone: number): boolean {
-  if (schema === null || typeof schema !== "object") return false;
-  const marker = (schema as Record<string, unknown>)["x-milestone"];
-  return typeof marker === "number" && marker > milestone;
-}
 
 /** The protocol tools a bridge keeps from a model (10 criterion 4). */
 export const BRIDGE_ONLY = new Set(["iy_commit", "iy_attachment_upload"]);
@@ -179,36 +157,35 @@ export function inputError(
   args: unknown,
 ):
   | {
-      field: string;
       message: string;
-      index?: number;
-      allowed?: readonly unknown[];
+      details: { field: string; index?: number; allowed?: readonly unknown[] };
     }
   | undefined {
   const tool = byName.get(name);
-  if (!tool) return { field: "name", message: `There is no tool ${name}.` };
+  if (!tool)
+    return { message: `There is no tool ${name}.`, details: { field: "name" } };
   const validate = validator(callSchema(tool));
   if (validate(args)) return undefined;
   const error = validate.errors?.[0];
   if (!error)
-    return { field: "arguments", message: "The arguments are invalid." };
+    return {
+      message: "The arguments are invalid.",
+      details: { field: "arguments" },
+    };
   const field = fieldOf(error);
   const index = indexOf(error);
-  const at = index === undefined ? {} : { index };
+  const at = { field, ...(index === undefined ? {} : { index }) };
   if (error.keyword === "enum") {
     const allowed = (error.params as { allowedValues: readonly unknown[] })
       .allowedValues;
     return {
-      field,
       message: `${field}${index === undefined ? "" : `[${index}]`} must be one of ${allowed.join(", ")}. Call the tool again with one of them.`,
-      ...at,
-      allowed,
+      details: { ...at, allowed },
     };
   }
   return {
-    field,
     message: `${field}: ${error.message ?? "is invalid"}. Check the tool's input schema and call it again.`,
-    ...at,
+    details: at,
   };
 }
 

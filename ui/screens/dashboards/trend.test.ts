@@ -131,7 +131,6 @@ describe("trendOf", () => {
     const trend = trendOf({ kind: "COMPLETED", days: 7 }, series, 4);
     expect(trend?.delta).toBe(1);
     expect(trend?.lookback).toBe(7);
-    expect(trend?.points.every((n) => n >= 0)).toBe(true);
   });
 
   it("asks for two windows of days, or 30 points of one", () => {

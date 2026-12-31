@@ -1,8 +1,5 @@
-// The activity timeline of 05, from the issue's own operations. The index
-// subgraph has no issue activity field before M5 (`activityFeed`), so the
-// client replays the operations from INIT_ISSUE: each entry knows the value
-// a field had before, which 05 says the history alone can't give, because
-// the replay starts from the creation input.
+// The activity timeline of 05. The client replays the issue's operations from
+// INIT_ISSUE, so each entry knows the value a field had before.
 import { ruleText } from "../../../packages/activity/src/index.js";
 import {
   V1_AGENT_ROW_ID,
@@ -213,7 +210,7 @@ export function activityEntries(
         field("initiativeId", "initiative", str);
         break;
       case "SET_PARENT": {
-        const sentence = botReason(operation, names)
+        const sentence = names.isBot?.(base.signer)
           ? ruleText({
               type: "set_parent",
               family: "FIELDS",
@@ -373,7 +370,7 @@ export function activityEntries(
       }
       case "ARCHIVE": {
         const statusId = str(fields.statusId);
-        const sentence = botReason(operation, names)
+        const sentence = names.isBot?.(base.signer)
           ? ruleText({
               type: "archive",
               family: "ARCHIVE",
@@ -433,14 +430,6 @@ export function activityEntries(
   return entries;
 }
 
-/** The operation's `reason` when the workspace's bot signed it, else null. */
-function botReason(operation: Operation, names: Names): string | null {
-  const reason = (operation.action.input as Input | null)?.reason;
-  if (typeof reason !== "string" || !names.isBot?.(signerOf(operation)))
-    return null;
-  return reason;
-}
-
 export type Row =
   | { kind: "single"; entry: Entry }
   | { kind: "group"; entries: Entry[]; families: Family[] };
@@ -489,14 +478,13 @@ export type Folded = {
   shown: Row[];
   hidden: Row[];
   hiddenComments: number;
-  foldAfter: number;
 };
 
 /** 05 "Folding": the first row and the 8 newest; at least 4 hidden rows fold. */
 export function foldRows(rows: readonly Row[]): Folded {
   const hiddenCount = rows.length - 9;
   if (hiddenCount < 4)
-    return { shown: [...rows], hidden: [], hiddenComments: 0, foldAfter: -1 };
+    return { shown: [...rows], hidden: [], hiddenComments: 0 };
   const hidden = rows.slice(1, rows.length - 8);
   const hiddenComments = hidden.filter(
     (r) => r.kind === "single" && r.entry.family === "comment",
@@ -505,6 +493,5 @@ export function foldRows(rows: readonly Row[]): Folded {
     shown: [rows[0], ...rows.slice(rows.length - 8)],
     hidden,
     hiddenComments,
-    foldAfter: 0,
   };
 }

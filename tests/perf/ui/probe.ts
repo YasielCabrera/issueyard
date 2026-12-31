@@ -24,9 +24,6 @@ export type Shown = {
 export type Painted = {
   /** From the start event to the frame that painted `shown`. */
   ms: number;
-  /** `performance.timeOrigin` + the paint, comparable across pages. */
-  paintedAt: number;
-  startedAt: number;
   /** Requests the page started in the window, in ms from the start event. */
   fetches: { what: string | undefined; from: number; to: number }[];
 };
@@ -36,90 +33,82 @@ type ArmSpec = {
   shown: Shown;
   /** With `keydown`: the input's value when the screen is done, proving no earlier query answered. */
   finalValue?: string;
-  timeoutMs: number;
 };
 
 /** Arms the probe in `page`; `paint` resolves once the screen shows `shown`. */
 export async function armPaint(
   page: Page,
-  spec: Omit<ArmSpec, "timeoutMs"> & { timeoutMs?: number },
+  spec: ArmSpec,
 ): Promise<{ painted: () => Promise<Painted> }> {
-  await page.evaluate(
-    (spec: ArmSpec) => {
-      const holds = (): boolean => {
-        let found = [...document.querySelectorAll(spec.shown.selector)];
-        if (spec.shown.count !== undefined && found.length !== spec.shown.count)
-          return false;
-        if (spec.shown.text !== undefined)
-          found = found.filter((el) =>
-            el.textContent.includes(spec.shown.text!),
-          );
-        if (spec.shown.value !== undefined)
-          found = found.filter((el) =>
-            [...el.querySelectorAll("input, textarea")].some(
-              (field) => (field as HTMLInputElement).value === spec.shown.value,
-            ),
-          );
-        return found.length > 0;
+  await page.evaluate((spec: ArmSpec) => {
+    const holds = (): boolean => {
+      let found = [...document.querySelectorAll(spec.shown.selector)];
+      if (spec.shown.count !== undefined && found.length !== spec.shown.count)
+        return false;
+      if (spec.shown.text !== undefined)
+        found = found.filter((el) => el.textContent.includes(spec.shown.text!));
+      if (spec.shown.value !== undefined)
+        found = found.filter((el) =>
+          [...el.querySelectorAll("input, textarea")].some(
+            (field) => (field as HTMLInputElement).value === spec.shown.value,
+          ),
+        );
+      return found.length > 0;
+    };
+    // The default buffer of 250 entries fills in a long session.
+    performance.setResourceTimingBufferSize(100_000);
+    const w = window as unknown as { __perfPaint: Promise<unknown> };
+    w.__perfPaint = new Promise((resolve) => {
+      let start: number | null = null;
+      const onEvent = (event: Event) => {
+        // Each keystroke restarts the clock: the budget runs from the last.
+        if (start === null || spec.trigger === "keydown")
+          start = event.timeStamp;
       };
-      // The default buffer of 250 entries fills in a long session.
-      performance.setResourceTimingBufferSize(100_000);
-      const w = window as unknown as { __perfPaint: Promise<unknown> };
-      w.__perfPaint = new Promise((resolve) => {
-        let start: number | null = null;
-        const onEvent = (event: Event) => {
-          // Each keystroke restarts the clock: the budget runs from the last.
-          if (start === null || spec.trigger === "keydown")
-            start = event.timeStamp;
-        };
-        document.addEventListener(spec.trigger, onEvent, true);
-        const finish = (result: unknown) => {
-          document.removeEventListener(spec.trigger, onEvent, true);
-          resolve(result);
-        };
-        const deadline = performance.now() + spec.timeoutMs;
-        const frame = () => {
-          if (start !== null && holds()) {
-            const from = start;
-            const active = document.activeElement as HTMLInputElement | null;
-            const value = active?.value;
-            const channel = new MessageChannel();
-            channel.port1.onmessage = () => {
-              const now = performance.now();
-              if (spec.finalValue !== undefined && value !== spec.finalValue)
-                finish({
-                  error: `the screen was done while the input held "${value}"`,
-                });
-              else
-                finish({
-                  ms: now - from,
-                  paintedAt: performance.timeOrigin + now,
-                  startedAt: performance.timeOrigin + from,
-                  fetches: performance
-                    .getEntriesByType("resource")
-                    .map((entry) => entry as PerformanceResourceTiming)
-                    .filter((entry) => entry.startTime >= from)
-                    .map((entry) => ({
-                      what: entry.name.split("/").pop(),
-                      from: Math.round(entry.startTime - from),
-                      to: Math.round(entry.responseEnd - from),
-                    })),
-                });
-            };
-            channel.port2.postMessage(null);
-            return;
-          }
-          if (performance.now() > deadline)
-            return finish({
-              error: start === null ? "no start event" : "never shown",
-            });
-          requestAnimationFrame(frame);
-        };
+      document.addEventListener(spec.trigger, onEvent, true);
+      const finish = (result: unknown) => {
+        document.removeEventListener(spec.trigger, onEvent, true);
+        resolve(result);
+      };
+      const deadline = performance.now() + 20_000;
+      const frame = () => {
+        if (start !== null && holds()) {
+          const from = start;
+          const active = document.activeElement as HTMLInputElement | null;
+          const value = active?.value;
+          const channel = new MessageChannel();
+          channel.port1.onmessage = () => {
+            const now = performance.now();
+            if (spec.finalValue !== undefined && value !== spec.finalValue)
+              finish({
+                error: `the screen was done while the input held "${value}"`,
+              });
+            else
+              finish({
+                ms: now - from,
+                fetches: performance
+                  .getEntriesByType("resource")
+                  .map((entry) => entry as PerformanceResourceTiming)
+                  .filter((entry) => entry.startTime >= from)
+                  .map((entry) => ({
+                    what: entry.name.split("/").pop(),
+                    from: Math.round(entry.startTime - from),
+                    to: Math.round(entry.responseEnd - from),
+                  })),
+              });
+          };
+          channel.port2.postMessage(null);
+          return;
+        }
+        if (performance.now() > deadline)
+          return finish({
+            error: start === null ? "no start event" : "never shown",
+          });
         requestAnimationFrame(frame);
-      });
-    },
-    { timeoutMs: 20_000, ...spec },
-  );
+      };
+      requestAnimationFrame(frame);
+    });
+  }, spec);
   return {
     painted: async () => {
       const result = await page.evaluate(
@@ -133,21 +122,14 @@ export async function armPaint(
   };
 }
 
-/** Waits in `page` until `shown` is painted, and returns that paint's time on the shared clock. */
-export async function paintedAt(
-  page: Page,
-  shown: Shown,
-  timeoutMs = 20_000,
-): Promise<number> {
+/** Waits in `page` until `selector` is painted, and returns that paint's time on the shared clock. */
+export async function paintedAt(page: Page, selector: string): Promise<number> {
   const result = await page.evaluate(
-    ({ shown, timeoutMs }) =>
+    (selector) =>
       new Promise<number | null>((resolve) => {
-        const deadline = performance.now() + timeoutMs;
+        const deadline = performance.now() + 20_000;
         const frame = () => {
-          let found = [...document.querySelectorAll(shown.selector)];
-          if (shown.text !== undefined)
-            found = found.filter((el) => el.textContent.includes(shown.text!));
-          if (found.length > 0) {
+          if (document.querySelector(selector)) {
             const channel = new MessageChannel();
             channel.port1.onmessage = () =>
               resolve(performance.timeOrigin + performance.now());
@@ -159,9 +141,9 @@ export async function paintedAt(
         };
         requestAnimationFrame(frame);
       }),
-    { shown, timeoutMs },
+    selector,
   );
-  if (result === null) throw new Error(`${shown.selector} was never shown`);
+  if (result === null) throw new Error(`${selector} was never shown`);
   return result;
 }
 

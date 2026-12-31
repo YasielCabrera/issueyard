@@ -1,7 +1,7 @@
 // Renders an issue view as the routes do: a memory router, the workspace
 // documents, the fake index and the fake reactor of reactor-mock.ts. Test files must
 // mock "@powerhousedao/reactor-browser" with mockReactorBrowser first.
-import { render, type RenderResult } from "@testing-library/react";
+import { cleanup, render, type RenderResult } from "@testing-library/react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -16,7 +16,6 @@ import { SidebarProvider } from "../../ui/components/ui/sidebar.js";
 import { Toaster } from "../../ui/components/ui/sonner.js";
 import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
 import { IndexApiProvider } from "../../ui/lib/use-index-api.js";
-import type { WorkspaceData } from "../../ui/lib/workspace.js";
 import { WorkspaceProvider } from "../../ui/lib/workspace-context.js";
 import { WorkspaceViewsProvider } from "../../ui/lib/workspace-shell.js";
 import { fixedBase } from "../../ui/screens/views/model/view-state.js";
@@ -28,24 +27,26 @@ import {
 } from "../../ui/screens/views/view-screen.js";
 import type { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { IY, workspace, workspaceDataOf } from "./fixture.js";
+import { resetReactor } from "./reactor-mock.js";
 
 export type Rendered = RenderResult & { router: AnyRouter };
 
-const ALL: FixedView[] = [
-  {
-    id: "all",
-    label: "All",
-    base: fixedBase("board"),
-    fixedFilters: [],
-  },
+/** The one fixed tab, All, over `base`. */
+export const allTab = (base: FixedView["base"]): FixedView[] => [
+  { id: "all", label: "All", base, fixedFilters: [] },
 ];
+const ALL = allTab(fixedBase("board"));
+
+/** An `around` that shows `extra` after the view. */
+export const beside = (extra: ReactNode) => (view: ReactNode) => (
+  <>
+    {view}
+    {extra}
+  </>
+);
 
 /** Stubs the layout APIs happy-dom lacks, so virtualized lists render rows. */
 export function stubLayout(height = 800) {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
   for (const [name, value] of [
     ["offsetHeight", height],
     ["offsetWidth", 1200],
@@ -60,11 +61,18 @@ export function stubLayout(height = 800) {
   };
 }
 
+/** Registers the layout stubs and the cleanup every view test file needs. */
+export function setupViews(height?: number) {
+  beforeAll(() => stubLayout(height));
+  afterEach(() => {
+    cleanup();
+    resetReactor();
+  });
+}
+
 export function renderView(options: {
   index: FakeIndexApi;
   data?: ViewsWorkspace;
-  /** The project folder ids the shell knows, by project id. */
-  folders?: WorkspaceData["folders"];
   scope?: Scope;
   fixed?: FixedView[];
   views?: PHDocument[];
@@ -75,10 +83,7 @@ export function renderView(options: {
   /** Extra UI beside the view, such as the shell's command layer. */
   around?: (view: ReactNode) => ReactNode;
 }): Rendered {
-  const data = {
-    ...workspaceDataOf(options.data ?? workspace),
-    ...(options.folders && { folders: options.folders }),
-  };
+  const data = workspaceDataOf(options.data ?? workspace);
   const scope = options.scope ?? { kind: "project", projectId: IY.id };
   const tabScope =
     scope.kind === "project"

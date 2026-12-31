@@ -14,7 +14,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q29
 ```
 
-It takes about five minutes, prints the report and writes it to [`last-run.json`](last-run.json). It uses ports 37291 (Connect) and 37292 (the runner); the in-process Switchboards take OS-picked ports. `Q29_PARTS=enforced,worker,inprocess,runner` (the default) chooses the parts while iterating.
+It takes about five minutes, prints the report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q29/last-run.json). It uses ports 37291 (Connect) and 37292 (the runner); the in-process Switchboards take OS-picked ports. `Q29_PARTS=enforced,worker,inprocess,runner` (the default) chooses the parts while iterating.
 
 ## Setup
 

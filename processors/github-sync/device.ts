@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Clock } from "../shared/index.js";
+import { githubUser } from "./client.js";
 import { DEVICE_CODE_TTL_MS } from "./config.js";
 import { GitHubError } from "./errors.js";
 import type { TokenSources } from "./sources.js";
@@ -161,12 +162,10 @@ export class DeviceFlow {
       attempt.status = "expired";
       return;
     }
-    const user = await this.sources
-      .clientForToken(attempt.host, answer.access_token)
-      .get<{ login?: string; id?: number }>("/user", undefined, {
-        budget: "interactive",
-      });
-    if (user.status !== 200 || !user.body?.login || user.body.id == null)
+    const user = await githubUser(
+      this.sources.clientForToken(attempt.host, answer.access_token),
+    );
+    if (!user)
       throw new GitHubError(
         "GITHUB_UNAVAILABLE",
         "GitHub didn't identify the account.",
@@ -176,8 +175,8 @@ export class DeviceFlow {
       ownerAddress: attempt.caller,
       host: attempt.host,
       kind: "APP_USER",
-      accountLogin: user.body.login,
-      githubUserId: user.body.id,
+      accountLogin: user.login,
+      githubUserId: user.id,
       accessToken: answer.access_token,
       accessTokenExpiresAt: new Date(
         now + (answer.expires_in ?? 8 * 3600) * 1000,
@@ -192,11 +191,11 @@ export class DeviceFlow {
       secretRef: secret.secret_ref,
       host: attempt.host,
       kind: "APP_USER",
-      accountLogin: user.body.login,
-      githubUserId: user.body.id,
+      accountLogin: user.login,
+      githubUserId: user.id,
     });
     attempt.status = "done";
     attempt.grantId = grant.grant_id;
-    attempt.accountLogin = user.body.login;
+    attempt.accountLogin = user.login;
   }
 }

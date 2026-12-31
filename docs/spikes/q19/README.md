@@ -15,7 +15,7 @@ pnpm spike:q19         # the in-process part, about 15 seconds
 pnpm spike:q19-image   # the image part, about 3 minutes; needs Docker and node:26-slim
 ```
 
-Each prints its report and writes it, to [`last-run.json`](last-run.json) and [`image-last-run.json`](image-last-run.json). Ids and job ids are fresh on every run; the outcomes are the same.
+Each prints its report and writes it, to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q19/last-run.json) and [`image-last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q19/image-last-run.json). Ids and job ids are fresh on every run; the outcomes are the same.
 
 ## Setup
 

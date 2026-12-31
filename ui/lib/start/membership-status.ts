@@ -1,4 +1,4 @@
-// Owner: lane L1a. For each membership asks the owner's `membershipStatus`: `REMOVED` and `DELETED` are shown to the person, the home forgets the membership and the local Switchboard drops its replica (04 "Removing a member", 04-13).
+// For each membership asks the owner's `membershipStatus`: `REMOVED` and `DELETED` are shown to the person, the home forgets the membership and the local Switchboard drops its replica (04 "Removing a member", 04-13).
 import { toast } from "sonner";
 import { t } from "../../strings/index.js";
 import type { StartTask } from "./context.js";

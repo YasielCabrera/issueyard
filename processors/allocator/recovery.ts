@@ -10,6 +10,7 @@ import type { Kysely } from "kysely";
 import {
   documentsOfType,
   globalOperations,
+  timestampMs,
   type DocumentSource,
 } from "../shared/index.js";
 import { DOCUMENT_TYPES } from "../shared/index.js";
@@ -30,9 +31,6 @@ type IssueState = {
 };
 
 export type DeletedKey = store.RecoverySnapshot["deletedKeys"][number];
-
-const parseTime = (raw: string | undefined) =>
-  raw ? new Date(/^\d+$/.test(raw) ? Number(raw) : Date.parse(raw)) : null;
 
 /** The snapshot of the owned workspaces' documents a rebuild starts from. */
 export async function readSnapshot(
@@ -71,7 +69,7 @@ export async function readSnapshot(
     const state = doc.state.global as IssueState;
     if (!state.projectId || !ownedProjects.has(state.projectId)) continue;
     const number = state.number ?? null;
-    let assignedAt = parseTime(doc.header.createdAtUtcIso) ?? new Date(0);
+    let assignedAt = new Date(timestampMs(doc.header.createdAtUtcIso || "0"));
     if (number !== null)
       for (const operation of await globalOperations(source, doc.header.id)) {
         const type = operation.action.type;
@@ -80,7 +78,7 @@ export async function readSnapshot(
           (type === "ASSIGN_NUMBER" || type === "RENUMBER") &&
           input.number === number
         )
-          assignedAt = parseTime(operation.timestampUtcMs) ?? assignedAt;
+          assignedAt = new Date(timestampMs(operation.timestampUtcMs));
       }
     issues.push({
       id: doc.header.id,
@@ -109,7 +107,7 @@ export async function readSnapshot(
   };
 }
 
-/** True when the counters are gone and a document shows a number was given. */
+/** True when the counters are gone while this Switchboard owns a workspace. */
 export async function tablesLost(
   db: Kysely<AllocatorDB>,
   snapshot: store.RecoverySnapshot,
@@ -120,12 +118,7 @@ export async function tablesLost(
     .limit(1)
     .executeTakeFirst();
   if (counter) return false;
-  return (
-    snapshot.workspaces.length > 0 ||
-    snapshot.projects.some((p) => p.numberFloor > 0) ||
-    snapshot.issues.some((t) => t.number !== null) ||
-    (snapshot.plans ?? []).length > 0
-  );
+  return snapshot.workspaces.length > 0;
 }
 
 /**
@@ -137,11 +130,10 @@ export async function recoverIfLost(
   source: DocumentSource,
   hostKey: string,
   deletedKeys: () => Promise<DeletedKey[]>,
-  now = new Date(),
 ): Promise<store.NumberDispatch[] | null> {
   const snapshot = await readSnapshot(source, hostKey, deletedKeys);
   if (!(await tablesLost(db, snapshot))) return null;
-  return store.rebuild(db, snapshot, now);
+  return store.rebuild(db, snapshot, new Date());
 }
 
 type Bot = { appKey: string; address?: string | null; url?: string | null };

@@ -30,7 +30,10 @@ export async function issueCreateMany(
   for (const [index, item] of items.entries()) {
     const shape = inputError("iy_issue_create", item);
     if (shape) {
-      results.push({ index, error: invalid(shape.field, shape.message) });
+      results.push({
+        index,
+        error: invalid(shape.details.field, shape.message),
+      });
       continue;
     }
     const ref = str(item.externalRef);

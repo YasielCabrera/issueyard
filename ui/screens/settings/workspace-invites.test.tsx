@@ -8,15 +8,13 @@ import {
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Workspace } from "document-models/workspace";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { errorSentence } from "../../lib/errors.js";
 import type { Role, WorkspaceDocument } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
 import { ALICE, BOB, apply, project, workspace } from "../testing/documents.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { WorkspaceInvites } from "./workspace-invites.js";
-
-afterEach(cleanup);
 
 const WS = "ws-1";
 
@@ -104,11 +102,9 @@ describe("Settings → Invites & roles", () => {
   // AC 04-10
   it("creates a link, shows it once, and lists it", async () => {
     const { api } = setup();
-    const writeText = vi.fn(() => Promise.resolve());
-    Object.defineProperty(navigator, "clipboard", {
-      value: { writeText },
-      configurable: true,
-    });
+    const writeText = vi
+      .spyOn(navigator.clipboard, "writeText")
+      .mockResolvedValue(undefined);
     await userEvent.click(
       await screen.findByRole("button", { name: t("invites.settings.create") }),
     );

@@ -224,7 +224,6 @@ export class RenownReadModelSubgraph extends Subgraph {
       renownUrl,
       upstream: renownUpstream(renownUrl),
       keep: desktopCredentialKeep(),
-      now: () => new Date(),
     };
     return this.#deps;
   }

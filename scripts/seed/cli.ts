@@ -55,9 +55,7 @@ if (dataset !== "documents" && dataset !== "registry") {
     `Unknown dataset "${dataset}": M0 has "documents" and "registry"`,
   );
 }
-const count = Number(
-  values.count ?? (dataset === "documents" ? 10_000 : 10_000),
-);
+const count = Number(values.count ?? 10_000);
 const dataDir = values["data-dir"] ? resolve(values["data-dir"]) : undefined;
 
 const renown = await RenownDouble.start();

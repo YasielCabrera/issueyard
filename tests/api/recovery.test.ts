@@ -3,9 +3,11 @@
 // restore of one database without the other would. At the next start both
 // rebuild from documents, and no number is given again.
 import { PGlite } from "@electric-sql/pglite";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { LIST_ISSUES } from "../harness/graphql.js";
+import type { TestIdentity } from "../harness/renown/index.js";
 import { freshDataDir } from "../harness/switchboard/index.js";
 import {
   startTracker,
@@ -13,12 +15,6 @@ import {
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-
-const LIST = `query ($workspaceId: PHID!, $projectId: PHID) {
-  listIssues(query: { workspaceId: $workspaceId, projectId: $projectId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
-    rows { id key title }
-  }
-}`;
 
 type Rows = { listIssues: { rows: { id: string; key: string | null }[] } };
 
@@ -33,10 +29,9 @@ afterAll(async () => {
 /** The PGlite folder of the read-model store under the data dir. */
 function readModelDir(): string {
   const ph = join(dataDir, ".ph");
-  const candidates = readdirSync(ph).filter((name) => /read/i.test(name));
-  const dir = candidates.map((name) => join(ph, name)).find(existsSync);
-  if (!dir) throw new Error(`No read-model store under ${ph}`);
-  return dir;
+  const name = readdirSync(ph).find((entry) => /read/i.test(entry));
+  if (!name) throw new Error(`No read-model store under ${ph}`);
+  return join(ph, name);
 }
 
 async function dropTables(): Promise<string[]> {
@@ -68,14 +63,14 @@ describe("recovery from documents", () => {
     const ids: string[] = [];
     for (const title of ["one", "two", "three"])
       ids.push(await tracker.createIssue(workspace, projectId, title));
-    const list = () =>
+    const list = (caller: TestIdentity) =>
       tracker!.call<Rows>(
-        LIST,
+        LIST_ISSUES,
         { workspaceId: workspace.workspaceId, projectId },
-        alice,
+        caller,
       );
     const numbered = await until(
-      list,
+      () => list(alice),
       (r) => r.data?.listIssues.rows.filter((row) => row.key).length === 3,
       10_000,
     );
@@ -106,12 +101,7 @@ describe("recovery from documents", () => {
     tracker = await startTracker({ dataDir, keepData: true });
     const again = await tracker.identity("alice");
     const rebuilt = await until(
-      () =>
-        tracker!.call<Rows>(
-          LIST,
-          { workspaceId: workspace.workspaceId, projectId },
-          again,
-        ),
+      () => list(again),
       (r) => r.data?.listIssues.rows.length === 2,
       10_000,
     );
@@ -123,12 +113,7 @@ describe("recovery from documents", () => {
 
     const next = await tracker.createIssue(workspace, projectId, "four");
     const after = await until(
-      () =>
-        tracker!.call<Rows>(
-          LIST,
-          { workspaceId: workspace.workspaceId, projectId },
-          again,
-        ),
+      () => list(again),
       (r) =>
         r.data?.listIssues.rows.some((row) => row.id === next && row.key) ??
         false,

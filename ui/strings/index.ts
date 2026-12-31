@@ -36,40 +36,9 @@ export {
 } from "./dates.js";
 
 /**
- * Every message, from the shell's `en.ts` and one file per area, so lanes
- * that add screens at the same time don't edit one file. A key appears in
- * one file only (ui/strings/areas.test.ts).
+ * Every message, from the shell's `en.ts` and one file per area. A key
+ * appears in one file only (ui/strings/areas.test.ts).
  */
-export const messages = {
-  ...en,
-  ...driveStrings,
-  ...onboardingStrings,
-  ...settingsStrings,
-  ...issueStrings,
-  ...views,
-  ...viewsActions,
-  ...palette,
-  ...planStrings,
-  ...switcher,
-  ...breadcrumbStrings,
-  ...githubStrings,
-  ...agentStrings,
-  ...agentSessionStrings,
-  ...cyclesStrings,
-  ...initiativeStrings,
-  ...notificationStrings,
-  ...dashboardStrings,
-  ...updateStrings,
-  ...membersStrings,
-  ...invitesStrings,
-  ...homeStrings,
-  ...devicesStrings,
-  ...moveStrings,
-  ...offlineStrings,
-  ...editorStrings,
-  ...openInAppStrings,
-} as const;
-
 export const AREAS = {
   en,
   drive: driveStrings,
@@ -100,7 +69,13 @@ export const AREAS = {
   openInApp: openInAppStrings,
 };
 
-export type MessageKey = keyof typeof messages;
+type Areas = typeof AREAS;
+export type MessageKey = { [A in keyof Areas]: keyof Areas[A] }[keyof Areas];
+
+export const messages = Object.assign({}, ...Object.values(AREAS)) as Record<
+  MessageKey,
+  string
+>;
 
 export const t = createTranslator(messages);
 

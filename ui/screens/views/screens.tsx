@@ -8,6 +8,7 @@ import {
   useRecordRecentProject,
   useRememberProject,
 } from "../../lib/account.js";
+import { readStored, writeStored } from "../../lib/storage.js";
 import { useWorkspaceStatus } from "../../lib/workspace-shell.js";
 import { ContentSkeleton } from "../../shell/content-skeleton.js";
 import { ScreenPlaceholder } from "../../shell/screen-placeholder.js";
@@ -24,11 +25,6 @@ import {
 import { fixedBase } from "./model/view-state.js";
 import { ViewScreen, type FixedView } from "./view-screen.js";
 
-/**
- * A screen of the open workspace. The `$workspace` route shows these only
- * once the workspace has loaded; the skeleton covers a test or a render
- * before that.
- */
 /**
  * The screen once the workspace has loaded. A drive with no workspace
  * document, such as a standalone Connect's own drive, keeps the screen's
@@ -205,13 +201,9 @@ export function myIssuesTabs(): FixedView[] {
 function MyIssues() {
   const data = useViewsWorkspace()!;
   const navigate = useNavigate();
-  const [tab, setTab] = useState(() => {
-    try {
-      return localStorage.getItem(userKey(MY_TAB)) ?? "assigned";
-    } catch {
-      return "assigned";
-    }
-  });
+  const [tab, setTab] = useState(
+    () => readStored(userKey(MY_TAB)) ?? "assigned",
+  );
   const fixed = useMemo(() => myIssuesTabs(), []);
 
   return (
@@ -222,11 +214,7 @@ function MyIssues() {
       activeFixed={tab}
       onSelectFixed={(id) => {
         setTab(id);
-        try {
-          localStorage.setItem(userKey(MY_TAB), id);
-        } catch {
-          // Per-device convenience only.
-        }
+        writeStored(userKey(MY_TAB), id);
       }}
       savedViewId={null}
       savedTabs={false}

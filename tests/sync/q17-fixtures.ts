@@ -1,6 +1,5 @@
 // The Q17 fixtures (16 "Spikes", AC 16-5): concurrent offline edits run on a
 // Switchboard and two client peers, and what each side ends up holding.
-import { SyncStatus } from "@powerhousedao/reactor";
 import type { Action } from "document-model";
 import {
   q17Inputs,
@@ -36,10 +35,6 @@ type SpikeGlobal = {
 };
 
 export type PeerSummary = {
-  revision: number;
-  operations: number;
-  /** Operations whose index order differs from their timestamp order. */
-  outOfTimestampOrder: number;
   skipped: { index: number; type: string; skip: number }[];
   errors: { index: number; type: string; error: string; input: unknown }[];
   deadLetters: PeerObservation["deadLetters"];
@@ -53,39 +48,20 @@ export type PeerSummary = {
 };
 
 export type FixtureResult = {
-  name: string;
-  documentId: string;
   peers: Record<string, PeerSummary>;
   /** Every peer holds the same text, counter and item count. */
   converged: boolean;
   anyError: boolean;
   anyDeadLetter: boolean;
-  anyPeerInErrorStatus: boolean;
   /** Settle steps that never reached a quiet state, with the stuck fingerprint. */
   stuck: string[];
-  elapsedMs: number;
 };
 
 function summarize(observation: PeerObservation): PeerSummary {
   const global = (observation.state as { global?: SpikeGlobal } | undefined)
     ?.global;
   const operations = observation.operations;
-  let outOfTimestampOrder = 0;
-  for (let n = 1; n < operations.length; n++) {
-    const previous = operations[n - 1];
-    const current = operations[n];
-    if (
-      previous &&
-      current &&
-      Date.parse(current.timestampUtcMs) < Date.parse(previous.timestampUtcMs)
-    ) {
-      outOfTimestampOrder++;
-    }
-  }
   return {
-    revision: observation.revision,
-    operations: operations.length,
-    outOfTimestampOrder,
     skipped: operations
       .filter((operation) => operation.skip > 0)
       .map(({ index, type, skip }) => ({ index, type, skip })),
@@ -203,9 +179,7 @@ async function settleOrRecord(
 
 async function finish(
   run: Q17Run,
-  name: string,
   documentId: string,
-  started: number,
   stuck: string[],
 ): Promise<FixtureResult> {
   await settleOrRecord(run, stuck, "final settle", [run.driveId, documentId]);
@@ -218,19 +192,13 @@ async function finish(
   );
   const states = Object.values(peers).map((peer) => JSON.stringify(peer.state));
   return {
-    name,
-    documentId,
     peers,
     converged: states.every((state) => state === states[0]),
     anyError: Object.values(peers).some((peer) => peer.errors.length > 0),
     anyDeadLetter: Object.values(peers).some(
       (peer) => peer.deadLetters.length > 0,
     ),
-    anyPeerInErrorStatus: Object.values(peers).some(
-      (peer) => peer.syncStatus === SyncStatus.Error,
-    ),
     stuck,
-    elapsedMs: Date.now() - started,
   };
 }
 
@@ -242,7 +210,6 @@ export async function twoOfflineEdits(
   run: Q17Run,
   seed: number,
 ): Promise<FixtureResult> {
-  const started = Date.now();
   const stuck: string[] = [];
   const inputs = q17Inputs(seed).offlineEdits;
   const documentId = await newSpikeDocument(
@@ -279,7 +246,7 @@ export async function twoOfflineEdits(
   run.bob.link.online = true;
   await settleOrRecord(run, stuck, "settle", [documentId]);
   run.alice.link.online = true;
-  return finish(run, "two offline edits", documentId, started, stuck);
+  return finish(run, documentId, stuck);
 }
 
 /**
@@ -291,7 +258,6 @@ export async function autosaveSession(
   seed: number,
   count: number,
 ): Promise<FixtureResult> {
-  const started = Date.now();
   const stuck: string[] = [];
   const texts = q17Inputs(seed).autosaves(count);
   const documentId = await newSpikeDocument(
@@ -324,7 +290,7 @@ export async function autosaveSession(
     }
   }
   run.alice.link.online = true;
-  return finish(run, `${count}-autosave session`, documentId, started, stuck);
+  return finish(run, documentId, stuck);
 }
 
 /**
@@ -336,7 +302,6 @@ export async function commentImport(
   seed: number,
   count: number,
 ): Promise<FixtureResult> {
-  const started = Date.now();
   const stuck: string[] = [];
   const comments = q17Inputs(seed).comments(count);
   const documentId = await newSpikeDocument(
@@ -373,7 +338,7 @@ export async function commentImport(
   }
   await settleOrRecord(run, stuck, "settle", [documentId], 600_000);
   run.alice.link.online = true;
-  return finish(run, `${count}-comment import`, documentId, started, stuck);
+  return finish(run, documentId, stuck);
 }
 
 /**
@@ -385,7 +350,6 @@ export async function registryDocument(
   seed: number,
   count: number,
 ): Promise<FixtureResult> {
-  const started = Date.now();
   const stuck: string[] = [];
   const { switchboard } = run.pair;
   const document = seedHeader(
@@ -424,11 +388,5 @@ export async function registryDocument(
   ]);
   await settleOrRecord(run, stuck, "settle", [documentId], 600_000);
   run.alice.link.online = true;
-  return finish(
-    run,
-    `offline edit of a ${count}-operation document`,
-    documentId,
-    started,
-    stuck,
-  );
+  return finish(run, documentId, stuck);
 }

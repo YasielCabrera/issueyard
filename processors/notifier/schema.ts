@@ -43,7 +43,6 @@ export interface NotifierPlanTable {
   plan_id: string;
   issue_id: string;
   review_status: string;
-  author_address: string | null;
   head_index: number;
 }
 

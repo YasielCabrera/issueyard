@@ -4,16 +4,9 @@ import { Project } from "document-models/project";
 import { useState } from "react";
 import { isImageIcon } from "../../../document-models/shared/rules.js";
 import { ColorInput, CommitInput } from "../../components/commit-input.js";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
 import { LogoPicker, LogoPreview } from "../../components/logo-picker.js";
 import { Button } from "../../components/ui/button.js";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../../components/ui/dialog.js";
 import {
   Select,
   SelectContent,
@@ -268,37 +261,22 @@ export function ProjectGeneral(props: {
           </div>
         </SettingsGroup>
       )}
-      <Dialog open={archiving} onOpenChange={setArchiving}>
-        <DialogContent className="sm:max-w-[440px]">
-          <DialogHeader>
-            <DialogTitle>
-              {t("settings.project.archive.confirmTitle", { name: p.name })}
-            </DialogTitle>
-            <DialogDescription>
-              {t("settings.project.archive.confirmBody")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setArchiving(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                setArchiving(false);
-                void save(() =>
-                  dispatchAsync(
-                    props.dispatch,
-                    Project.actions.archiveProject({ at: at() }),
-                  ),
-                );
-              }}
-            >
-              {t("settings.project.archive")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={archiving}
+        title={t("settings.project.archive.confirmTitle", { name: p.name })}
+        body={t("settings.project.archive.confirmBody")}
+        confirm={t("settings.project.archive")}
+        onClose={() => setArchiving(false)}
+        onConfirm={() => {
+          setArchiving(false);
+          void save(() =>
+            dispatchAsync(
+              props.dispatch,
+              Project.actions.archiveProject({ at: at() }),
+            ),
+          );
+        }}
+      />
     </SettingsPage>
   );
 }

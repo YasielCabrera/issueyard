@@ -22,6 +22,6 @@ export const systemClock: Clock = {
 };
 
 /** The UTC date of the shared clock: the index's `today` for cycle state (09 "Which clock gives today"). */
-export function serverToday(clock: Clock = systemClock): string {
-  return clock.now().toISOString().slice(0, 10);
+export function serverToday(): string {
+  return systemClock.now().toISOString().slice(0, 10);
 }

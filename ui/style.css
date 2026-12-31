@@ -151,9 +151,6 @@ html.dark {
 [data-slot="sheet-content"] {
   box-shadow: var(--iy-shadow-modal);
 }
-[data-slot="alert"] {
-  border-width: 0;
-}
 [data-radix-popper-content-wrapper]:has(> [data-slot="tooltip-content"]) {
   pointer-events: none;
 }

@@ -78,20 +78,12 @@ it("limits offline search, parent links, issue counts and blockers to the select
   expect([
     ...localMatches(
       local,
-      organizationListQuery(
-        workspaceId,
-        projectId,
-        "  LAUNCH  iy-1   release ",
-      ),
+      { ...query, projectId, search: "LAUNCH  iy-1   release" },
       new Map(),
     ).keys(),
   ]).toEqual([parent.header.id]);
   expect(
-    localMatches(
-      local,
-      organizationListQuery(workspaceId, "other-drive"),
-      new Map(),
-    ).size,
+    localMatches(local, { ...query, projectId: "other-drive" }, new Map()).size,
   ).toBe(0);
 });
 
@@ -99,7 +91,10 @@ it("keeps pending edits searchable until the local document catches up", () => {
   const { data, parent, workspaceId } = fixture();
   const local = localIssueRows(data);
   const row = local.rows.get(parent.header.id)!;
-  const query = organizationListQuery(workspaceId, undefined, "correction");
+  const query = {
+    ...organizationListQuery(workspaceId),
+    search: "correction",
+  };
   const edit = {
     row: { ...row, title: "Correction" },
     expectHead: row.headOperationIndex + 1,

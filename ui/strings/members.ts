@@ -1,9 +1,7 @@
-// Strings of the members and roles screens (owner: lane L1a). A key lives in one area file only (areas.test.ts).
 export const membersStrings = {
   "members.trustedBanner":
     "Roles are advisory in this workspace: any member can change anything with a raw client. Only add people you trust.",
   "members.roleOf": "Role of {name}",
-  "members.remove": "Remove",
   "members.more": "More for {name}",
   "members.copyAddress": "Copy wallet address",
   "members.removeFromWorkspace": "Remove from workspace",

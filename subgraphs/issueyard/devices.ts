@@ -1,4 +1,4 @@
-/** Owner: lane L4. Devices (04 "Devices"; 18 `registerDevice`, `revokeDevice`, `myDevices`). */
+/** Devices (04 "Devices"; 18 `registerDevice`, `revokeDevice`, `myDevices`). */
 import { Account } from "../../document-models/account/index.js";
 import { compareVersions } from "../../packages/agent-client/src/version.js";
 import {

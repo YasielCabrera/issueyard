@@ -1,15 +1,7 @@
 // The desktop runner installs ph-run in a new tree with npm. Give it the
 // project's patched packages as local overrides, including transitive uses.
 import { execFileSync } from "node:child_process";
-import {
-  copyFileSync,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,13 +83,6 @@ export function verifyDesktopRuntime(stack) {
 if (import.meta.main) {
   const local = mkdtempSync(join(tmpdir(), "issueyard-desktop-runtime-"));
   try {
-    const extra = process.env.PH_DESKTOP_LOCAL_PACKAGES;
-    if (extra) {
-      const source = resolve(root, extra);
-      for (const file of readdirSync(source))
-        if (file.endsWith(".tgz"))
-          copyFileSync(join(source, file), join(local, "extra-" + file));
-    }
     packDesktopRuntime(local);
     const manifest = import.meta.resolve("@powerhousedao/ph-cli/package.json");
     const cli = fileURLToPath(new URL("./dist/cli.mjs", manifest));

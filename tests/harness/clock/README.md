@@ -15,6 +15,6 @@ clock.advance(60_000); // runs it, with clock.now() at the due time
 | `advance(ms)`, `set(time)`  | Moves forward, running due callbacks in order, each at its own due time. Going back throws. |
 | `pendingCount()`            | Callbacks still waiting.                                                                    |
 
-The `Clock` interface lives here until M1 gives product code a shared module; then it moves there.
+The `Clock` interface and `systemClock` live in `processors/shared/clock.ts`.
 
 Powerhouse's own timers (sync polling, push retry) run on real time and are out of the seam. The two-reactor harness drives sync by triggering pulls instead.

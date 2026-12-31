@@ -2,7 +2,7 @@ import { expect, vi } from "vitest";
 import { createHash } from "node:crypto";
 import { connect } from "node:net";
 import type { Duplex } from "node:stream";
-import type { Page } from "@playwright/test";
+import { chromium, type BrowserContext, type Page } from "@playwright/test";
 import type { ISyncInspector } from "@powerhousedao/reactor";
 import {
   createServer,
@@ -10,7 +10,6 @@ import {
   type IncomingHttpHeaders,
   type RequestListener,
 } from "node:http";
-import type { BrowserContext } from "@playwright/test";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { join, resolve, extname, sep } from "node:path";
 import { readFileSync, mkdirSync } from "node:fs";
@@ -153,7 +152,7 @@ export async function serveConnect({
     manifest,
     versions: [pkg?.version],
     distTags: { latest: pkg?.version },
-    documentTypes: manifest?.documentModels.map((m: { id: string }) => m.id),
+    documentTypes: manifest?.documentModels.map((m) => m.id),
   };
   const requests: string[] = [];
   const unavailable = new Set<string>();
@@ -271,6 +270,13 @@ export async function serveConnect({
     origin,
     registryOrigin,
     network,
+    launch: (dir: string, offline = false) =>
+      chromium.launchPersistentContext(dir, {
+        headless: true,
+        channel: "chromium",
+        serviceWorkers: "allow",
+        ...network.profile(offline),
+      }),
     requests,
     unavailable,
     corrupt,
@@ -284,6 +290,13 @@ export async function serveConnect({
     },
   };
 }
+
+/** What the page shows, to print when a test fails. */
+export const pageText = (page: Page) =>
+  page
+    .locator("body")
+    .innerText({ timeout: 3000 })
+    .catch(() => "");
 
 export function observe(page: Page) {
   page.setDefaultTimeout(30000);
@@ -316,13 +329,8 @@ export function observe(page: Page) {
   return errors;
 }
 
-export async function installArchive(
-  page: Page,
-  site: Awaited<ReturnType<typeof serveConnect>>,
-) {
+export async function installArchive(page: Page, site: Site) {
   await page.goto(site.origin + "/settings/package-manager");
-  const reject = page.getByRole("button", { name: "Reject all cookies" });
-  await reject.click({ timeout: 5000 }).catch(() => undefined);
   await page.getByRole("tab", { name: "Available" }).click();
   await page.getByRole("button", { name: "Install: issueyard" }).click();
   await expect
@@ -334,7 +342,6 @@ export async function installArchive(
   await page
     .getByText("Installed (3)", { exact: false })
     .waitFor({ timeout: 12000 });
-  expect(site.requests.some((r) => r.endsWith("/browser/index.js"))).toBe(true);
   await page.goto(site.origin);
 }
 
@@ -478,28 +485,25 @@ export async function requireOfflineFiles(page: Page) {
     .toBe(true);
 }
 
+export function inspectRemotes(page: Page) {
+  return page.evaluate(() => {
+    const { ph } = window as unknown as {
+      ph: {
+        reactorClientModule: {
+          reactorModule: { syncModule: { syncManager: ISyncInspector } };
+        };
+      };
+    };
+    const { syncManager } = ph.reactorClientModule.reactorModule.syncModule;
+    return syncManager.inspectRemotes();
+  });
+}
+
 /** Reactor drops a connection that fails on its first request. The workspace
  * restores it within 15 seconds of reaching the server again. */
 export async function reconnect(page: Page) {
   await expect
-    .poll(
-      () =>
-        page.evaluate(async () => {
-          const { ph } = window as unknown as {
-            ph: {
-              reactorClientModule: {
-                reactorModule: {
-                  syncModule: { syncManager: ISyncInspector };
-                };
-              };
-            };
-          };
-          const { syncManager } =
-            ph.reactorClientModule.reactorModule.syncModule;
-          return (await syncManager.inspectRemotes()).length;
-        }),
-      { timeout: 45000 },
-    )
+    .poll(async () => (await inspectRemotes(page)).length, { timeout: 45000 })
     .toBeGreaterThan(0);
 }
 

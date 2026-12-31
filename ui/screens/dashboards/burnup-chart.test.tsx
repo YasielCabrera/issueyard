@@ -5,8 +5,6 @@ import type { BurnupResult } from "./api.js";
 import { BurnupFigure } from "./burnup-chart.js";
 import { t } from "../../strings/index.js";
 
-afterEach(cleanup);
-
 const result: BurnupResult = {
   measure: "COUNT",
   days: [

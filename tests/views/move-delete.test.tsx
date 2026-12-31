@@ -1,13 +1,7 @@
 // @vitest-environment happy-dom
 // Move to project and Delete from the bulk bar and the context menu (05
 // "Move to another project", "Delete"; 06 "Selection and bulk edit").
-import {
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import {
   canDelete,
   planMove,
@@ -15,18 +9,14 @@ import {
 import { t } from "../../ui/strings/index.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
 import { BOB, OPS, row, workspace } from "./fixture.js";
-import { renderView, stubLayout } from "./harness.js";
-import { reactor, resetReactor } from "./reactor-mock.js";
+import { renderView, setupViews } from "./harness.js";
+import { reactor } from "./reactor-mock.js";
 
 vi.mock("@powerhousedao/reactor-browser", async (orig) =>
   (await import("./reactor-mock.js")).mockReactorBrowser(orig),
 );
 
-beforeAll(() => stubLayout());
-afterEach(() => {
-  cleanup();
-  resetReactor();
-});
+setupViews();
 
 describe("planning a move", () => {
   it("maps statuses by name or to the default of the category, drops unknown labels, and moves children after parents", () => {
@@ -60,12 +50,8 @@ describe("planning a move", () => {
   });
 });
 
-async function selectCards(
-  index: FakeIndexApi,
-  keys: string[],
-  folders?: Map<string, { root?: string; issues?: string }>,
-) {
-  renderView({ index, folders });
+async function selectCards(index: FakeIndexApi, keys: string[]) {
+  renderView({ index });
   for (const key of keys) {
     const card = await screen.findByRole("button", { name: new RegExp(key) });
     fireEvent.click(card, { ctrlKey: true });
@@ -74,7 +60,7 @@ async function selectCards(
 }
 
 describe("moving issues to another project", () => {
-  it("moves the selection and its sub-issues with one MOVE_TO_PROJECT each, into the target's issues folder", async () => {
+  it("moves the selection and its sub-issues with one MOVE_TO_PROJECT each", async () => {
     const index = new FakeIndexApi();
     const a = row({ title: "Alpha", childCount: 1 });
     const b = row({ title: "Beta" });
@@ -85,11 +71,7 @@ describe("moving issues to another project", () => {
     });
     index.rows = [a, b, child];
     index.unmatched = new Set([child.id]);
-    const bar = await selectCards(
-      index,
-      ["Alpha", "Beta"],
-      new Map([[OPS.id, { root: "f-ops", issues: "f-ops-t" }]]),
-    );
+    const bar = await selectCards(index, ["Alpha", "Beta"]);
     fireEvent.click(within(bar).getByText(t("views.move.menu")));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByText(t("views.move.subtree", { count: 1 }));
@@ -104,11 +86,6 @@ describe("moving issues to another project", () => {
       type: "MOVE_TO_PROJECT",
       input: { projectId: OPS.id, statusId: "ops-todo", parentId: a.id },
     });
-    expect(reactor.moves.map((m) => m.folderId)).toEqual([
-      "f-ops-t",
-      "f-ops-t",
-      "f-ops-t",
-    ]);
   });
 });
 

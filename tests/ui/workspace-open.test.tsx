@@ -5,6 +5,7 @@
 // drive is open, and an error with Retry when the attach fails.
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -22,7 +23,7 @@ import {
 } from "../../ui/lib/workspace-attach.js";
 import { ShellWorkspace } from "../../ui/lib/workspace-shell.js";
 import { FakeIndexApi } from "../../ui/screens/testing/fake-index-api.js";
-import { ALICE } from "../../ui/screens/testing/documents.js";
+import { ALICE, membership } from "../../ui/screens/testing/documents.js";
 import { WorkspaceRouteBody } from "../../ui/shell/workspace-route.js";
 import { SidebarProvider } from "../../ui/components/ui/sidebar.js";
 import { TooltipProvider } from "../../ui/components/ui/tooltip.js";
@@ -133,13 +134,6 @@ vi.mock("@powerhousedao/reactor-browser", async (importOriginal) => {
   };
 });
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
-
 afterEach(() => {
   cleanup();
   resetAccountSession();
@@ -147,26 +141,6 @@ afterEach(() => {
   harness.accounts = [];
   harness.attach = () => Promise.resolve();
 });
-
-const AT = "2026-12-01T10:00:00.000Z";
-
-function membership(
-  slug: string,
-  name: string,
-  driveId: string,
-  workspaceId: string,
-) {
-  return {
-    id: `m-${slug}`,
-    workspaceId,
-    driveId,
-    ownerUrl: "http://127.0.0.1:4001",
-    slug,
-    name,
-    joinedAt: AT,
-    leftAt: null,
-  };
-}
 
 function routeData(value: unknown): WorkspaceRouteData | undefined {
   if (!value || typeof value !== "object") return undefined;
@@ -231,14 +205,13 @@ function renderApp() {
         },
         signal: abortController.signal,
       }),
-    component: function WorkspacePage() {
-      const data = routeData(space.useLoaderData());
-      const slug = routeSlug(space.useParams());
-      return data && slug ? (
-        <WorkspaceRouteBody slug={slug} data={data} />
-      ) : null;
-    },
+    component: WorkspacePage,
   });
+  function WorkspacePage(): ReactNode {
+    const slug = routeSlug(space.useParams());
+    const data = routeData(space.useLoaderData());
+    return data && slug ? <WorkspaceRouteBody slug={slug} data={data} /> : null;
+  }
   const router = createRouter({
     routeTree: root.addChildren([app.addChildren([space])]),
     history: createMemoryHistory({ initialEntries: ["/acme"] }),

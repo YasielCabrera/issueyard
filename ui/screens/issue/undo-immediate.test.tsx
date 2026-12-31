@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 // 05 "Undo": the step is recorded when the edit is made, so ⌘Z right after
 // it works while the write is still on its way; a write that fails drops it.
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { Issue } from "document-models/issue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { IssueAction, IssueDocument } from "../../lib/workspace.js";
-import { project, signed, issue, workspace } from "../testing/documents.js";
+import { project, signed, issue, workspace, AT } from "../testing/documents.js";
 import { useIssueEdit, type IssueScope } from "./scope.js";
 import { undoStack } from "./undo.js";
 
@@ -16,9 +16,6 @@ vi.mock("@powerhousedao/reactor-browser", async (original) => ({
 }));
 
 beforeEach(() => undoStack.clear());
-afterEach(cleanup);
-
-const AT = "2026-12-01T10:00:00.000Z";
 
 /**
  * A scope whose writes land only when the test releases them, as a write to
@@ -56,7 +53,6 @@ function slowScope(fail = false) {
       workspace: workspace(),
       slug: "acme",
       driveId: "drive",
-      folders: new Map(),
       me: undefined,
       role: "owner",
       roleFor: () => "owner",

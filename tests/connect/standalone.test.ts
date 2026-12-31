@@ -1,11 +1,10 @@
 /** @module-tag slow */
-import { localTitle } from "./member.js";
+import { localActionIds, localTitle } from "./member.js";
+import { issueTitle } from "./workspace.js";
 import { checkOfflineEngines, reconnect, requireOfflineFiles } from "./site.js";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
-import { chromium } from "@playwright/test";
-import type { IReactorClient } from "@powerhousedao/reactor";
 import { expect, it } from "vitest";
 import attachmentsPlugin from "@powerhousedao/switchboard/plugins/attachments";
 import attachmentGuard from "../../hosts/switchboard/plugins/attachment-guard.js";
@@ -67,35 +66,18 @@ it.skipIf(!process.env.ISSUEYARD_CONNECT_FIXTURE)(
       home,
     });
     const start = (offline = false, profile = "profile") =>
-      chromium.launchPersistentContext(join(tmp, profile), {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(offline),
-      });
+      site.launch(join(tmp, profile), offline);
     let browser = await start();
     let page = await browser.newPage();
     let errors = observe(page);
     const composer = () => page.getByPlaceholder("Leave a comment…");
-    const localComments = () =>
-      page.evaluate(async (id) => {
-        const { read } = (
-          window as unknown as { ph: { reactorClient: IReactorClient } }
-        ).ph.reactorClient;
-        const ops = await read.getOperations(id, { scopes: ["global"] });
-        return [
-          ...new Set(
-            ops.results
-              .filter(
-                (op) =>
-                  op.action.type === "ADD_COMMENT" &&
-                  !op.error &&
-                  !op.deniedReason,
-              )
-              .map((op) => op.action.id),
-          ),
-        ];
-      }, issueId);
+    const localComments = () => localActionIds(page, issueId, "ADD_COMMENT");
+    async function restart() {
+      await browser.close();
+      browser = await start(true);
+      page = await browser.newPage();
+      errors = observe(page);
+    }
     async function signIn(afterInterruption?: () => void) {
       await page.goto(site.origin + "/onboarding");
       const signInButton = page.getByRole("button", {
@@ -176,10 +158,7 @@ it.skipIf(!process.env.ISSUEYARD_CONNECT_FIXTURE)(
       const dayEight = Date.now() + 8 * 86400000;
       expect(expires).toBeGreaterThan(dayEight);
       await site.network.setOffline(browser, true);
-      await browser.close();
-      browser = await start(true);
-      page = await browser.newPage();
-      errors = observe(page);
+      await restart();
       await page.clock.setFixedTime(dayEight);
       await page.goto(path);
       await checkOfflineEngines(page, resolve(".ph/connect-build/dist"));
@@ -199,10 +178,7 @@ it.skipIf(!process.env.ISSUEYARD_CONNECT_FIXTURE)(
         .getByText("A hosted issue", { exact: true })
         .first()
         .waitFor({ timeout: 30000 });
-      await browser.close();
-      browser = await start(true);
-      page = await browser.newPage();
-      errors = observe(page);
+      await restart();
       await page.clock.setFixedTime(expires + 1000);
       await page.goto(path);
       await page
@@ -215,16 +191,13 @@ it.skipIf(!process.env.ISSUEYARD_CONNECT_FIXTURE)(
           .isVisible(),
       ).toBe(false);
       // Sign the next edit with an unmodified clock in a fresh offline process.
-      await browser.close();
-      browser = await start(true);
-      page = await browser.newPage();
-      errors = observe(page);
+      await restart();
       await page.goto(path);
       await page
         .getByText("A hosted issue", { exact: true })
         .first()
         .click({ timeout: 18000 });
-      const title = page.getByLabel("Title", { exact: true }).first();
+      const title = issueTitle(page);
       await title.fill("Offline in standalone");
       await title.press("Enter");
       await expect
@@ -234,10 +207,7 @@ it.skipIf(!process.env.ISSUEYARD_CONNECT_FIXTURE)(
       // A draft and a posted comment are distinct durability boundaries.
       // Restart once with just the draft, then again after the local write.
       await composer().fill(comment);
-      await browser.close();
-      browser = await start(true);
-      page = await browser.newPage();
-      errors = observe(page);
+      await restart();
       await page.goto(path);
       await page
         .getByText("Offline in standalone", { exact: true })
@@ -255,10 +225,7 @@ it.skipIf(!process.env.ISSUEYARD_CONNECT_FIXTURE)(
       await expect.poll(() => composer().inputValue()).toBe("");
       await expect.poll(localComments).toHaveLength(1);
       const ids = await localComments();
-      await browser.close();
-      browser = await start(true);
-      page = await browser.newPage();
-      errors = observe(page);
+      await restart();
       await page.goto(path);
       await page
         .getByText("Offline in standalone", { exact: true })

@@ -2,6 +2,8 @@
  * The burn-up forecast (11 "Widget catalog", burnup). Days are UTC
  * `YYYY-MM-DD` strings.
  */
+import { DAY_MS } from "./cycles.js";
+
 export type BurnupDayInput = {
   day: string;
   scope: number;
@@ -19,14 +21,13 @@ export type ForecastResult = {
   none: "NO_COMPLETIONS" | "NOTHING_LEFT" | null;
 };
 
-const DAY_MS = 86_400_000;
 const WINDOW_DAYS = 7;
 const OPTIMISTIC = 0.6;
 const PESSIMISTIC = 1.4;
 const EPSILON = 1e-9;
 
-const dayNumber = (day: string) => Math.floor(Date.parse(day) / DAY_MS);
-const dayText = (number: number) =>
+export const dayNumber = (day: string) => Math.floor(Date.parse(day) / DAY_MS);
+export const dayText = (number: number) =>
   new Date(number * DAY_MS).toISOString().slice(0, 10);
 
 /**

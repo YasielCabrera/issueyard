@@ -1,7 +1,8 @@
 import type { IReactorClient } from "@powerhousedao/reactor";
-import type { DocumentPermissionService } from "@powerhousedao/reactor-api";
 import { accountPolicy } from "../../../document-models/account/policy.js";
 import { AccountV1 } from "../../../document-models/index.js";
+import { permissionTables } from "../restricted/index.js";
+import { storeDocument } from "../store-document.js";
 import type { Tracker } from "../tracker/index.js";
 
 /**
@@ -15,22 +16,20 @@ export async function addV1Account(
 ): Promise<string> {
   const client = owner.switchboard.client;
   const policy = accountPolicy(address, owner.switchboard.identity.address!);
-  const document = await client.read.newDocument("issueyard/account", {
-    documentModelVersion: 1,
-    initialState: { auth: policy },
-  });
-  (document.state as { auth?: unknown }).auth = policy;
-  const added = await client.write.drives.addFile(driveId, document);
-  await added.readable;
-  const init = await client.write.execute(added.documentId, "main", [
-    AccountV1.actions.initAccount({
-      address,
-      homeUrl: owner.switchboard.url,
-      at: new Date().toISOString(),
-    }),
-  ]);
-  await init.readable;
-  return added.documentId;
+  return storeDocument(
+    client,
+    driveId,
+    "issueyard/account",
+    policy,
+    [
+      AccountV1.actions.initAccount({
+        address,
+        homeUrl: owner.switchboard.url,
+        at: new Date().toISOString(),
+      }),
+    ],
+    1,
+  );
 }
 
 /** The model version a stored document is at. */
@@ -53,11 +52,7 @@ export async function addV1Home(
 ): Promise<{ driveId: string; documentId: string }> {
   const client = owner.switchboard.client;
   const bot = owner.switchboard.identity.address!;
-  const permissions = (
-    owner.switchboard.handle as unknown as {
-      api: { documentPermissionService: DocumentPermissionService };
-    }
-  ).api.documentPermissionService;
+  const permissions = permissionTables(owner);
   const policy = accountPolicy(address, bot);
   const drive = await client.read.newDocument("powerhouse/reactor-drive", {
     name: "Account",

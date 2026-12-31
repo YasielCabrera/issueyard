@@ -1,5 +1,5 @@
-// Every user-visible string of the app, in ICU message syntax. Components read
-// them through `t()` from ./index.ts, never as literals (17 "UI strings").
+// The shell's strings, in ICU message syntax. Components read them through
+// `t()` from ./index.ts, never as literals (17 "UI strings").
 export const en = {
   "app.name": "Issueyard",
   "app.version": "Issueyard {version}",
@@ -56,8 +56,6 @@ export const en = {
   "notFound.signIn.body":
     "The page may belong to a workspace you’re a member of.",
 
-  "onboarding.noWorkspace.title": "No workspace yet",
-  "onboarding.noWorkspace.body": "Workspaces arrive in the next milestone.",
   "onboarding.where.label": "Where your account lives",
   "onboarding.where.thisDevice": "This device only",
   "onboarding.where.thisDevice.body":
@@ -146,25 +144,13 @@ export const en = {
   "hostKey.failed": "The key wasn't approved",
   "hostKey.failed.text": "Try again. If it keeps failing, restart Issueyard.",
 
-  "invite.title": "Invite",
-  "invite.body": "Accepting invites arrives in a later milestone.",
-
   "screen.workspace": "Workspace",
   "screen.myIssues": "My issues",
   "screen.allIssues": "All issues",
   "screen.savedView": "Saved view",
   "screen.inbox": "Inbox",
-  "screen.dashboards": "Dashboards",
-  "screen.overview": "Overview",
-  "screen.dashboard": "Dashboard",
-  "screen.initiatives": "Initiatives",
-  "screen.initiative": "Initiative",
   "screen.issue": "Issue",
   "screen.plan": "Plan",
-  "screen.file": "Attachment",
-  "screen.project": "Project",
-  "screen.cycles": "Cycles",
-  "screen.cycle": "Cycle",
   "screen.placeholder": "This screen arrives in a later milestone.",
 
   "settings.general": "General",
@@ -187,5 +173,3 @@ export const en = {
   "settings.automation": "Automation",
   "settings.features": "Features",
 } as const;
-
-export type MessageKey = keyof typeof en;

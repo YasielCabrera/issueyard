@@ -1,12 +1,7 @@
-// Owners: lane L7a for `attachReplica` and `detachReplica`, lane L7b for
-// `moveWorkspace`. The component-test stand-ins of 18 "Replicas" and
-// `moveWorkspace`.
-import type { FakeIndexApi } from "./fake-index-api.js";
+// The component-test stand-ins of 18 "Replicas" and `moveWorkspace`.
 import type { FakeMethod } from "./fake-types.js";
 
 export class FakeMove {
-  constructor(readonly api: FakeIndexApi) {}
-
   /** The drives this device replicates, by drive id: the owner URL each came from. */
   readonly replicas = new Map<string, string>();
 

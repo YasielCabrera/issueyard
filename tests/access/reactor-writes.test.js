@@ -9,8 +9,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import reactorWrites, {
   REFUSAL,
 } from "../../hosts/switchboard/plugins/reactor-writes.js";
+import { postGraphql } from "../harness/graphql.ts";
 import { RenownDouble } from "../harness/renown/index.ts";
 import { startTestSwitchboard } from "../harness/switchboard/index.ts";
+import { openSubscriptions } from "../harness/tracker/index.ts";
 import { startClientPeer } from "../harness/two-reactors/index.ts";
 
 /** @typedef {import("../harness/renown/index.ts").TestIdentity} TestIdentity */
@@ -55,74 +57,13 @@ const renameAction = (name) => ({
  * @returns {Promise<{ data: unknown, errors: string[] }>}
  */
 async function graphql(url, query, variables, caller) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${await caller.bearerToken()}`,
-    },
-    body: JSON.stringify({ query, variables }),
+  const { body } = await postGraphql(url, query, variables, {
+    token: await caller.bearerToken(),
   });
-  const body =
-    /** @type {{ data?: unknown, errors?: { message: string }[] }} */ (
-      await response.json()
-    );
   return {
     data: body.data ?? null,
     errors: (body.errors ?? []).map((error) => error.message),
   };
-}
-
-/**
- * One operation over the Switchboard's WebSocket, as graphql-ws runs it.
- * @param {TestSwitchboard} sb
- * @param {string} query
- * @param {Record<string, unknown>} variables
- * @param {TestIdentity} caller
- * @returns {Promise<string[]>} the error messages
- */
-async function graphqlOverWebSocket(sb, query, variables, caller) {
-  const token = await caller.bearerToken();
-  const socket = new WebSocket(
-    `${sb.url.replace("http", "ws")}/graphql/subscriptions`,
-    "graphql-transport-ws",
-  );
-  return new Promise((resolve, reject) => {
-    /** @type {string[]} */
-    const errors = [];
-    const timer = setTimeout(() => reject(new Error("no answer")), 10_000);
-    socket.onopen = () =>
-      socket.send(
-        JSON.stringify({
-          type: "connection_init",
-          payload: { authorization: `Bearer ${token}` },
-        }),
-      );
-    socket.onmessage = (event) => {
-      const message = JSON.parse(String(event.data));
-      if (message.type === "connection_ack") {
-        socket.send(
-          JSON.stringify({
-            id: "1",
-            type: "subscribe",
-            payload: { query, variables },
-          }),
-        );
-      } else if (message.type === "next") {
-        for (const error of message.payload.errors ?? []) {
-          errors.push(error.message);
-        }
-      } else if (message.type === "error") {
-        for (const error of message.payload) errors.push(error.message);
-      }
-      if (message.type === "complete" || message.type === "error") {
-        clearTimeout(timer);
-        socket.close();
-        resolve(errors);
-      }
-    };
-    socket.onerror = () => reject(new Error("WebSocket failed"));
-  });
 }
 
 /**
@@ -295,9 +236,12 @@ describe("reactor subgraph writes", () => {
         const result = await graphql(url, EXECUTE, variables, mia);
         expect(result.errors, path).toEqual([refusal]);
       }
-      expect(await graphqlOverWebSocket(sb, EXECUTE, variables, mia)).toEqual([
-        refusal,
-      ]);
+      const live = await openSubscriptions(sb.url, mia);
+      live.subscribe("1", EXECUTE, variables);
+      const { payload } = await live.next((message) => message.id === "1");
+      live.close();
+      // A `next` message carries `errors`; an `error` message is the array.
+      expect(payload?.errors ?? payload).toMatchObject([{ message: refusal }]);
       const deleted = await graphql(`${sb.url}/graphql/r`, DELETE, { id }, mia);
       expect(deleted.errors).toEqual([refusal]);
       const created = await graphql(

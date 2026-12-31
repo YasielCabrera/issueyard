@@ -36,7 +36,7 @@ const root = env.BACKUP_ROOT || "/backups",
   data = env.PH_USER_DATA_DIR || "/data";
 const ph = join(data, ".ph");
 const journal = join(data, ".issueyard-restore");
-const names = (env.BACKUP_DATABASES || "reactor readmodel").trim().split(/\s+/);
+const names = ["reactor", "readmodel"];
 const keys = [".keypair.json", ".renown.json"];
 const begin = /^20\d{6}T\d{9}Z$/;
 const store = attachments(data);
@@ -57,11 +57,10 @@ async function identity(dir: string): Promise<Identity> {
   const { keyPair } = await read<{ keyPair?: Partial<KeyPair> }>(
     join(dir, keys[0]),
   );
-  const account = await read<{
-    user?: { credential?: Credential };
-    credential?: Credential;
-  }>(join(dir, keys[1]));
-  const credential = account.user?.credential ?? account.credential;
+  const account = await read<{ user?: { credential?: Credential } }>(
+    join(dir, keys[1]),
+  );
+  const credential = account.user?.credential;
   if (
     !complete(keyPair) ||
     !credential?.credentialSubject?.id ||
@@ -204,7 +203,7 @@ async function backup(admin: Awaited<ReturnType<typeof connect>>) {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-  const days = Number(env.BACKUP_KEEP_DAYS ?? 30);
+  const days = Number(env.BACKUP_KEEP_DAYS || 30);
   if (!Number.isInteger(days) || days < 1) return;
   // Keep the two newest verified sets even after a long outage.
   for (const old of (await completed()).slice(0, -2)) {
@@ -319,16 +318,6 @@ async function restore(
 async function main() {
   const [action, requested = "latest", option, ...extra] =
     process.argv.slice(2);
-  if (
-    names.length !== 2 ||
-    new Set(names).size !== 2 ||
-    names.some(
-      (name) =>
-        !/^[a-z][a-z0-9_]{0,31}$/.test(name) ||
-        ["postgres", "template0", "template1"].includes(name),
-    )
-  )
-    throw new Error("Expected two distinct application databases");
   if (extra.length || (option && option !== "--without-identity"))
     throw new Error("Invalid restore options");
   await mkdir(root, { recursive: true });

@@ -5,7 +5,6 @@ import {
   ReactorBuilder,
   ReactorClientBuilder,
   type DeadLetterPage,
-  type IEventBus,
   type InProcessReactorModule,
   type IWriteCache,
   type IReactorClient,
@@ -71,8 +70,6 @@ export type ClientPeer = {
   identity: TestIdentity;
   client: IReactorClient;
   syncManager: SyncManager;
-  /** The reactor's event bus, for job timings (`JobExecutorEventTypes`). */
-  eventBus: IEventBus;
   writeCache: IWriteCache;
   reactor: InProcessReactorModule["reactor"];
   link: Link;
@@ -152,7 +149,6 @@ export async function startClientPeer(
     identity,
     client: module.client,
     syncManager,
-    eventBus: inProcess.eventBus,
     writeCache: inProcess.writeCache,
     reactor: inProcess.reactor,
     link,
@@ -183,11 +179,7 @@ export async function startClientPeer(
       for (const remoteName of remotes.values())
         await syncManager.remove(remoteName).catch(() => undefined);
       remotes.clear();
-      const reactorModule = module.reactorModule as
-        | { shutdown?: () => Promise<void> }
-        | undefined;
-      if (reactorModule?.shutdown) await reactorModule.shutdown();
-      else await module.reactor.kill().completed;
+      await inProcess.shutdown();
     },
   };
 }
@@ -213,6 +205,14 @@ function signerOf(operation: Operation) {
     signerAddress: signer?.user?.address?.toLowerCase() ?? null,
     signerAppKey: signer?.app?.key ?? null,
   };
+}
+
+/** The global state of a document on `client`; undefined while it isn't there. */
+export async function stateOf<T>(client: IReactorClient, id: string) {
+  const document = await client.read.get(id).catch(() => null);
+  return document
+    ? (document.state as unknown as { global: T }).global
+    : undefined;
 }
 
 /** Every operation of one scope, oldest first, paged as Connect's history pages. */
@@ -297,12 +297,12 @@ export type TwoReactors = {
    * Pulls on every online peer and waits until nothing changes for
    * `documentIds` and no mailbox between online peers holds work. Offline
    * peers, and the Switchboard's remotes for them, are left out. Throws when
-   * work stays pending with nothing changing for `stallMs` (20 s), or after
-   * `timeoutMs` (30 s).
+   * work stays pending with nothing changing for 20 s, or after `timeoutMs`
+   * (30 s).
    */
   settle(
     documentIds: string[],
-    options?: { timeoutMs?: number; stallMs?: number },
+    options?: { timeoutMs?: number },
   ): Promise<void>;
   /** The Switchboard's view, then each peer's, by peer name. */
   observe(documentId: string): Promise<Record<string, PeerObservation>>;
@@ -406,7 +406,7 @@ export async function startTwoReactors(options: {
     addPeer,
     async settle(documentIds, settleOptions = {}) {
       const deadline = Date.now() + (settleOptions.timeoutMs ?? 30_000);
-      const stallMs = settleOptions.stallMs ?? 20_000;
+      const stallMs = 20_000;
       let last = "";
       let lastChange = Date.now();
       let stableRounds = 0;

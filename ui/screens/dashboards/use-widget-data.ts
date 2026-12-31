@@ -95,9 +95,8 @@ export function useWidgetData<T>(
   }, [index, options.workspaceId, refresh]);
 
   useEffect(() => {
-    const onFocus = () => refresh();
-    window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
   }, [refresh]);
 
   useEffect(() => {

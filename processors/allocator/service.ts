@@ -301,8 +301,7 @@ export class AllocatorService {
     const deleted = deletedDocumentId(entry);
     if (deleted !== undefined) {
       const row = await planNumberOf(this.db, deleted);
-      if (row)
-        await this.dispatchPlan(row, { register: false, unregister: true });
+      if (row) await this.dispatchPlan(row, true);
       return;
     }
     if (entry.context.scope !== "global") return;
@@ -323,7 +322,7 @@ export class AllocatorService {
       entry.operation.id,
     );
     if (!taken?.fresh) return;
-    await this.dispatchPlan(taken, { register: true, unregister: false });
+    await this.dispatchPlan(taken);
   }
 
   private async onPlanNumber(entry: OperationWithContext): Promise<void> {
@@ -332,16 +331,11 @@ export class AllocatorService {
       entry,
     );
     if (!state?.issueId) return;
-    const projectId = await this.projectOfIssue(state.issueId);
-    const keys = projectId
-      ? await this.ownership.botKeysOfProject(projectId)
-      : undefined;
+    const keys = await this.botKeysOfIssue(state.issueId);
     if (!keys || !signedByBot(signerOf(entry), keys, operationTime(entry)))
       return;
     const planId = entry.context.documentId;
-    const stored =
-      applied(entry) || (state.number === input.number && input.number != null);
-    if (!stored) return;
+    if (!applied(entry) && state.number !== input.number) return;
     await recordPlanNumber(
       this.db,
       { planId, issueId: state.issueId, number: input.number, fresh: false },
@@ -380,10 +374,7 @@ export class AllocatorService {
     return projectId ? this.ownership.botKeysOfProject(projectId) : undefined;
   }
 
-  private async dispatchPlan(
-    taken: PlanTaken,
-    which: { register: boolean; unregister: boolean },
-  ): Promise<void> {
+  private async dispatchPlan(taken: PlanTaken, deleted = false): Promise<void> {
     const at = this.clock().toISOString();
     const run = async (documentId: string, actions: Action[]) => {
       try {
@@ -392,12 +383,12 @@ export class AllocatorService {
         await this.fail(documentId, error);
       }
     };
-    if (!which.unregister)
+    if (!deleted)
       await run(taken.planId, [
         Plan.actions.assignPlanNumber({ number: taken.number, at }),
       ]);
     await run(taken.issueId, [
-      which.unregister
+      deleted
         ? Issue.actions.unregisterPlan({
             planId: taken.planId,
             number: taken.number,
@@ -466,10 +457,7 @@ export class AllocatorService {
         for (const pending of await pendingPlanNumbers(this.db)) {
           const projectId = await this.projectOfIssue(pending.issueId);
           if (!projectId || !(await this.owns(projectId))) continue;
-          await this.dispatchPlan(pending, {
-            register: true,
-            unregister: false,
-          });
+          await this.dispatchPlan(pending);
           numbers += 1;
         }
     } catch (error) {

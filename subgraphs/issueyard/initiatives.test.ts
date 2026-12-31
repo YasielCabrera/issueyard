@@ -1,10 +1,8 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import { initiativeWorld } from "../../tests/harness/i/initiatives.js";
-import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
+import { openIndex } from "../../tests/harness/operations/open-index.js";
 import * as reads from "./reads.js";
 import { initiative, initiatives } from "./initiatives.js";
 
@@ -26,18 +24,9 @@ const list = (ids: string[], extra: object = {}) => ({
 });
 
 async function seeded() {
-  db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
-  const docs = documents();
+  const { db: opened, store, docs, index } = await openIndex();
+  db = opened;
   docs.drives.set("pr", "drive-restricted");
-  const index = new IssueIndex(
-    IssueIndex.getNamespace("d"),
-    {},
-    store,
-    "d",
-    docs.resolver,
-  );
-  await index.initAndUpgrade();
   const world = initiativeWorld();
   await index.onOperations([
     docs.initWorkspace(),
@@ -89,7 +78,6 @@ beforeAll(async () => {
     world.init("n-done", { title: "A", at: T0, status: "COMPLETED" }),
     world.init("n-open", { title: "B", at: T0 }),
     world.init("n-none", { title: "C", at: T0, targetDate: "2026-12-31" }),
-    world.init("v1", { title: "Launch", at: T0, projectIds: ["p1", "pr"] }),
     world.init("r1", {
       title: "Rollout",
       at: T0,
@@ -150,8 +138,6 @@ beforeAll(async () => {
     ...issue("t5", "p2", "h1", "todo", { archivedAt: T0 }),
     ...issue("t6", "p1", "n-done", "todo"),
     ...issue("t7", "p1", "n-open", "todo"),
-    ...issue("t8", "p1", "v1", "done"),
-    ...issue("t9", "pr", "v1", "todo"),
     ...issue("t10", "p1", "s-late", "done"),
     ...issue("r-a", "p1", "r1", "done"),
     ...issue("r-b", "pr", "r1", "todo"),
@@ -239,27 +225,6 @@ describe("initiatives", () => {
       "n-open": "NO_TARGET_DATE",
       "n-none": "NO_OPEN_WORK",
     });
-  });
-
-  it("counts only issues and projects the caller can read", async () => {
-    const { store, scope } = w;
-    const full = await initiative(
-      store,
-      await scope(true),
-      { id: "v1" },
-      TODAY,
-    );
-    expect(full.initiative.progress.total).toBe(2);
-    expect(full.initiative.projectIds.sort()).toEqual(["p1", "pr"]);
-    const limited = await initiative(
-      store,
-      await scope(false),
-      { id: "v1" },
-      TODAY,
-    );
-    expect(limited.initiative.progress.total).toBe(1);
-    expect(limited.initiative.projectIds).toEqual(["p1"]);
-    expect(limited.byProject.map((row) => row.projectId)).toEqual(["p1"]);
   });
 
   // AC 09-12

@@ -2,7 +2,8 @@
 // the installations of the team's app, an admin adds one as a connection,
 // and the app's one webhook URL with Copy and Rotate. A Switchboard
 // without the app answers none of these routes, and nothing shows.
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { CopyButton } from "../../components/copy-button.js";
 import { Button } from "../../components/ui/button.js";
 import { Input } from "../../components/ui/input.js";
 import { newId } from "../../lib/dispatch.js";
@@ -34,7 +35,6 @@ export function GitHubHosted(props: {
     AppInstallation[] | null
   >();
   const [webhook, setWebhook] = useState<WebhookEndpoint>();
-  const [copied, setCopied] = useState(false);
   const [rotated, setRotated] = useState(false);
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -47,35 +47,27 @@ export function GitHubHosted(props: {
     );
   }, [hosted, workspaceId]);
 
-  const add = useCallback(
-    async (installationId: number) => {
-      setError(undefined);
-      try {
-        const { grantId } = await hosted.grantInstallation(
-          workspaceId,
-          installationId,
-        );
-        await api.addConnection({ workspaceId, id: newId(), grantId });
-        props.onChanged();
-      } catch (failure) {
-        setError(errorSentence(codeOf(failure)));
-      }
-    },
-    [api, hosted, workspaceId, props],
-  );
+  const add = async (installationId: number) => {
+    setError(undefined);
+    try {
+      const { grantId } = await hosted.grantInstallation(
+        workspaceId,
+        installationId,
+      );
+      await api.addConnection({ workspaceId, id: newId(), grantId });
+      props.onChanged();
+    } catch (failure) {
+      setError(errorSentence(codeOf(failure)));
+    }
+  };
   const rotate = async () => {
     setError(undefined);
     try {
       setWebhook(await hosted.rotateWebhook(workspaceId, "app"));
       setRotated(true);
-      setCopied(false);
     } catch (failure) {
       setError(errorSentence(codeOf(failure)));
     }
-  };
-  const copy = () => {
-    if (!webhook) return;
-    void navigator.clipboard.writeText(webhook.url).then(() => setCopied(true));
   };
 
   if (!installations) return null;
@@ -138,9 +130,12 @@ export function GitHubHosted(props: {
               aria-label={t("github.webhook.url")}
               value={webhook.url}
             />
-            <Button size="sm" variant="outline" onClick={copy}>
-              {copied ? t("github.webhook.copied") : t("github.webhook.copy")}
-            </Button>
+            <CopyButton
+              key={webhook.url}
+              size="sm"
+              value={webhook.url}
+              label={t("github.webhook.copy")}
+            />
             <Button size="sm" variant="outline" onClick={() => void rotate()}>
               {t("github.webhook.rotate")}
             </Button>

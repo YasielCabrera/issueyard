@@ -8,14 +8,11 @@ import type { PHDocumentHeader } from "document-model";
 import {
   ROSTER_TYPE,
   documentViewReader,
+  drivesOf,
   systemClock,
   type Clock,
 } from "../shared/index.js";
-import {
-  startNotifierStore,
-  stopNotifierStore,
-  stuckDocuments,
-} from "./api.js";
+import { startNotifierStore, stuckDocuments } from "./api.js";
 import { NotifierEngine } from "./engine.js";
 import { up } from "./migrations.js";
 import { Notifier } from "./processor.js";
@@ -23,21 +20,8 @@ import type { DB } from "./schema.js";
 
 const NAMESPACE = Notifier.getNamespace("");
 
-type DocumentIndexer = {
-  getIncoming(
-    documentId: string,
-    types?: string[],
-  ): Promise<{ results: { sourceId: string }[] }>;
-};
-
 /** The sync watch of 11 "How the notifier works" runs every hour. */
 export const SYNC_WATCH_INTERVAL_MS = 60 * 60 * 1000;
-
-/** The clock the notifier reads: a test sets its own before the factory runs. */
-let clock: Clock = systemClock;
-export function setNotifierClock(next: Clock): void {
-  clock = next;
-}
 
 /** The store `opened` belongs to: a restart in one process brings a new one. */
 let openedFor: unknown;
@@ -58,7 +42,6 @@ export const notifierFactoryBuilder: ProcessorFactoryBuilder = (
     // The first drives may arrive together. Run all CREATE TABLEs
     // through this one shared promise before starting the watch.
     await up(db);
-    const indexer = module.getReadModel<DocumentIndexer>("document-indexer");
     const view = documentViewReader(module);
     const engine = new NotifierEngine(
       db,
@@ -66,22 +49,18 @@ export const notifierFactoryBuilder: ProcessorFactoryBuilder = (
         read: view,
         driveOf: async (documentId) => {
           try {
-            const incoming = await indexer.getIncoming(documentId, [
-              "child",
-              "drive/child",
-            ]);
-            return incoming.results[0]?.sourceId;
+            return (await drivesOf(module, documentId))[0];
           } catch {
             return undefined;
           }
         },
       },
-      clock,
+      systemClock,
       () => module.host?.key,
     );
-    startNotifierStore(db, engine, clock);
+    startNotifierStore(db, engine, systemClock);
     stopWatch?.();
-    stopWatch = startSyncWatch(engine, clock);
+    stopWatch = startSyncWatch(engine, systemClock);
     return { db, engine };
   })();
   const opening = opened;
@@ -139,5 +118,3 @@ export function startSyncWatch(
     cancel?.();
   };
 }
-
-export { stopNotifierStore };

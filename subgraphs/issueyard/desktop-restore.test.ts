@@ -10,6 +10,7 @@ import type * as Fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  codeOf,
   fakeBackup,
   fakePhDir,
   OTHER,
@@ -62,10 +63,6 @@ function deps(): RestoreRouteDeps {
 
 const post = (body: unknown, caller = OWNER, origin: string | null = CONNECT) =>
   handleRestore("request", origin, { address: caller }, body, deps());
-
-async function codeOf(response: Response) {
-  return ((await response.json()) as { error?: { code: string } }).error?.code;
-}
 
 const requestFile = () => path.join(dir, "restore-request.json");
 
@@ -206,7 +203,7 @@ describe("the desktop restore routes", () => {
           CONNECT,
           { address: OWNER },
           { destination },
-          { ...deps(), warn: () => {} },
+          deps(),
         ).status,
       ).toBe(202);
     rmSync(gone, { recursive: true });

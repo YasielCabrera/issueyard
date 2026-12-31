@@ -10,10 +10,12 @@ import path from "node:path";
 import { createServer } from "node:http";
 import tls from "node:tls";
 import {
+  CONSOLE_STUB,
   RenownDouble,
   testWallet,
   type TestIdentity,
 } from "../../harness/renown/index.ts";
+import { eventually } from "../../topology/world.ts";
 import { run, type Run } from "../env.ts";
 import { composeArgs } from "./compose-line.ts";
 
@@ -90,17 +92,6 @@ function writeEnv(
   writeFileSync(path.join(root, "deploy/.env"), `${filled.join("\n")}\n`);
 }
 
-const STUB = `#!/bin/sh
-exec node -e '
-const u = new URL(process.argv[1]);
-fetch(u.origin + "/console", { method: "POST", body: new URLSearchParams({
-  session: u.searchParams.get("session") ?? "",
-  connect: u.searchParams.get("connect") ?? "",
-  account: process.env.BOT_ACCOUNT,
-}) }).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1));
-' "$1"
-`;
-
 /**
  * 15 "Signing in a hosted bot", as the operator does it, except that the
  * browser is a stub that approves the CLI's key for `account` on the double.
@@ -140,7 +131,7 @@ chmod 600 /data/.ph/.keypair.json /data/.ph/.renown.json
       "-e",
       `RENOWN=${RENOWN_URL}`,
       "-e",
-      `STUB=${STUB}`,
+      `STUB=${CONSOLE_STUB}`,
       "switchboard",
       "-c",
       script,
@@ -162,25 +153,6 @@ export type RehearsalWorld = {
   /** The alerts the destination received (B5's stand-in: a listener in this process). */
   delivered: { rule: string; at: string; detail: string }[];
 };
-
-export async function eventually<T>(
-  what: string,
-  read: () => Promise<T | undefined | null | false>,
-  ms = 60_000,
-): Promise<T> {
-  const deadline = Date.now() + ms;
-  let last = "";
-  while (Date.now() < deadline) {
-    try {
-      const value = await read();
-      if (value) return value;
-    } catch (error) {
-      last = (error as Error).message;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  throw new Error(`${what} did not happen in ${ms} ms ${last}`);
-}
 
 export async function startRehearsal(): Promise<RehearsalWorld> {
   resolveRehearsalNames();

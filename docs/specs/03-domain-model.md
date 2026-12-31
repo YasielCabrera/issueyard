@@ -586,7 +586,6 @@ The list is complete: the subgraph reads no other table and no column that isn't
 | `issue_labels` | issue_id, label_id |
 | `issue_relations` | id (the relation's `OID`, which `REMOVE_RELATION` takes), issue_id, kind, target_issue_id (both directions are queried; a row whose target is its own issue is not written) |
 | `issue_links` | issue_id, kind, key, state |
-| `issue_watchers` | issue_id, address, subscribed |
 | `issue_cycles` | issue_id, cycle_id, entered_at, left_at |
 | `status_history` | issue_id, status_id, category, entered_at, left_at |
 | `activity` | id, issue_id, plan_id, operation_id, type, actor_kind, actor_address, agent_id, agent_call_id, actor_label, at, summary JSON |

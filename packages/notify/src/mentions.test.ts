@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentMentions, parseMentions, resolveMentions } from "./mentions.js";
+import { parseMentions, resolveMentions } from "./mentions.js";
 
 const ALICE = "0x5290000000000000000000000000000000069ee7";
 const members = [
@@ -45,6 +45,5 @@ describe("resolveMentions", () => {
     const text =
       "[@C](mention:agent:x) @0x1111111111111111111111111111111111111111";
     expect(resolveMentions(parseMentions(text), members)).toEqual([]);
-    expect(agentMentions(text)).toEqual(["x"]);
   });
 });

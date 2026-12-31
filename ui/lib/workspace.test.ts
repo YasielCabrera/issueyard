@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  atLeast,
-  filesFromEdges,
-  findIssue,
-  roleOf,
-  issueKey,
-} from "./workspace.js";
+import { atLeast, findIssue, roleOf, issueKey } from "./workspace.js";
 import { project, issue } from "../screens/testing/documents.js";
 
 const ALICE = "0xa11ce00000000000000000000000000000000001";
@@ -54,33 +48,6 @@ describe("issue keys", () => {
       findIssue(`IY-·${fresh.header.id.slice(0, 4)}`, issues, projects),
     ).toBe(fresh);
     expect(findIssue("IY-43", issues, projects)).toBeUndefined();
-  });
-});
-
-describe("a drive's files from its relationships", () => {
-  it("reads a reactor-drive's types from the edges and a document-drive's from its documents", async () => {
-    const asked: string[][] = [];
-    const files = await filesFromEdges(
-      [
-        {
-          targetId: "b",
-          relationshipType: "drive/child",
-          metadata: { kind: "file", documentType: "issueyard/workspace" },
-        },
-        { targetId: "a", relationshipType: "child" },
-        { targetId: "c", relationshipType: "watches" },
-        { targetId: "d", relationshipType: "child" },
-      ],
-      async (ids) => {
-        asked.push(ids);
-        return new Map([["a", "issueyard/issue"]]);
-      },
-    );
-    expect(asked).toEqual([["a", "d"]]);
-    expect(files.map((f) => [f.id, f.documentType])).toEqual([
-      ["a", "issueyard/issue"],
-      ["b", "issueyard/workspace"],
-    ]);
   });
 });
 

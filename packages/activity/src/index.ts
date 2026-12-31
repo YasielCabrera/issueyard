@@ -356,11 +356,6 @@ export function ruleText(entry: ActivityEntry): string | null {
   return null;
 }
 
-/** Operations whose entry is visible move `issues.updated_at` (03 "Index tables"). */
-export function movesUpdatedAt(entry: ActivityEntry | null): boolean {
-  return entry !== null;
-}
-
 /** Content edits by one actor to one plan within this window show as one entry (07). */
 export const PLAN_EDIT_WINDOW_MS = 5 * 60 * 1000;
 
@@ -438,30 +433,6 @@ export const ACTIVITY_TYPE_FAMILIES: Readonly<Record<string, ActivityFamily>> =
     agent_finished: "PEOPLE",
     agent_working: "PEOPLE",
   };
-
-const AGENT_VERBS: Record<string, string> = {
-  set_agent: "started working on this",
-  agent_working: "is working on this",
-  agent_finished: "finished working on this",
-  clear_agent: "cleared an agent session",
-};
-
-/**
- * The line of an agent entry (05 "Activity timeline"), such as "Claude Code
- * (for Alice) finished working on this · 0f3c91ab: Fixed the redirect" or
- * "… is working on this · 0f3c91ab: Writing tests" for an update, with
- * the short session id and the note when the entry has them. Null for an
- * entry that isn't an agent's.
- */
-export function agentLine(entry: ActivityEntry, label: string): string | null {
-  const verb = AGENT_VERBS[entry.type];
-  if (!verb) return null;
-  const { sessionId, note } = entry.summary;
-  const session =
-    typeof sessionId === "string" && sessionId ? ` · ${sessionId}` : "";
-  const said = typeof note === "string" && note ? `: ${note}` : "";
-  return `${label} ${verb}${session}${said}`;
-}
 
 export const ACTIVITY_TYPE_PREFIXES: readonly (readonly [
   string,

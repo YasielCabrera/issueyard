@@ -10,43 +10,25 @@ import {
   createRemoteAttachmentService,
 } from "@powerhousedao/reactor-attachments/client";
 import { Issue } from "../../document-models/issue/index.ts";
-import { reactorDriveDocumentModelModule } from "@powerhousedao/reactor-drive";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  ProjectV1,
-  ReactorGroupV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.ts";
 import { Workspace } from "../../document-models/workspace/index.ts";
 import {
   startClientPeer,
   type ClientPeer,
 } from "../harness/two-reactors/index.ts";
 import {
+  MODELS,
   callIndex,
   rowsAt,
   issueWriter,
   type Connected,
   type Hosted,
 } from "../topology/replica-steps.ts";
+import { eventually } from "../topology/world.ts";
 import { operatorCompose, rehearsal, stagingEnabled } from "./env.ts";
-import { stagingWorld, type StagingWorld } from "./world.ts";
+import { hostedWorkspace, stagingWorld, type StagingWorld } from "./world.ts";
 
 const compose = operatorCompose();
-const MODELS = [
-  reactorDriveDocumentModelModule,
-  ReactorGroupV1,
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-];
 const NEWER = 25;
 
 // PostgreSQL allocates a separate schema per processor. Read the actual
@@ -135,26 +117,6 @@ async function loseRehearsalObject(hash: string) {
   expect(result.code, result.output).toBe(0);
 }
 
-async function eventually<T>(
-  what: string,
-  read: () => Promise<T | undefined | null | false>,
-  ms = 120_000,
-  detail: () => string = () => "",
-): Promise<T> {
-  const deadline = Date.now() + ms;
-  let last = "";
-  while (Date.now() < deadline) {
-    try {
-      const value = await read();
-      if (value) return value;
-    } catch (error) {
-      last = (error as Error).message;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-  throw new Error(`${what} did not happen in ${ms} ms ${last} ${detail()}`);
-}
-
 const ready = (world: StagingWorld) => () =>
   eventually(
     "the Switchboard ready",
@@ -174,7 +136,6 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
     let snapshot: string;
     let write: (title: string) => Promise<string>;
     const titles: string[] = [];
-    let seen = 0;
     const issued = new Map<string, string>();
     const bytes = "Rehearsal attachment " + crypto.randomUUID();
     let checkFile: () => Promise<void>;
@@ -186,6 +147,7 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
           if (result.length === issued.size && result.every((row) => row.key))
             return result;
         },
+        120_000,
       );
       expect(new Map(indexed.map((row) => [row.id, row.title]))).toEqual(
         issued,
@@ -198,6 +160,13 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
     const signer = () => world.caller("allowed").signer!;
 
     const rows = () => rowsAt(world.homeUrl, signer(), hosted.workspaceId);
+
+    // Throws the row count, so that a timeout reports it.
+    async function indexed(done: (seen: number) => boolean) {
+      const seen = (await rows()).length;
+      if (!done(seen)) throw new Error(`${seen} of ${titles.length} rows`);
+      return true;
+    }
 
     const restore = async (extra: string[] = []) => {
       // Keep the signed client log offline until we have verified the
@@ -225,32 +194,11 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       // A scheduled retry on the empty rehearsal may otherwise compete
       // with this test for the backup lock while we create our snapshot.
       expect((await compose!(["stop", "backup"])).code).toBe(0);
-      const owner = world.caller("allowed");
-      expect(
-        (await world.index(owner, "mutation { createAccount { address } }"))
-          .errors,
-      ).toEqual([]);
-      const slug = `drill-${Date.now().toString(36)}`;
-      const created = await world.index<{
-        createWorkspace: { workspaceId: string; driveId: string };
-      }>(
-        owner,
-        "mutation ($slug: String!) { createWorkspace(input: { name: $slug, slug: $slug }) { workspaceId driveId } }",
-        { slug },
+      hosted = await hostedWorkspace(
+        world,
+        `drill-${Date.now().toString(36)}`,
+        "DR",
       );
-      expect(created.errors).toEqual([]);
-      const project = await world.index<{
-        createProject: { projectId: string };
-      }>(
-        owner,
-        'mutation ($workspaceId: PHID!) { createProject(input: { workspaceId: $workspaceId, key: "DR", name: "DR" }) { projectId } }',
-        { workspaceId: created.data!.createWorkspace.workspaceId },
-      );
-      expect(project.errors).toEqual([]);
-      hosted = {
-        ...created.data!.createWorkspace,
-        projectId: project.data!.createProject.projectId,
-      };
       peer = await startClientPeer({
         name: "drill-connect",
         identity: signer(),
@@ -274,8 +222,11 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       titles.push("before the backup");
       const documentId = await write(titles[0]);
       issued.set(documentId, titles[0]);
-      await eventually("the first issue numbered in the index", async () =>
-        (await rows()).find((row) => row.title === titles[0] && row.key),
+      await eventually(
+        "the first issue numbered in the index",
+        async () =>
+          (await rows()).find((row) => row.title === titles[0] && row.key),
+        120_000,
       );
 
       const files = createAttachmentClient(
@@ -301,8 +252,10 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       ).readable;
       await files.upload({ preprocessed });
       checkFile = async () => {
-        const restored = await eventually("downloadable attachment", () =>
-          files.downloadBlob({ documentId, ref }),
+        const restored = await eventually(
+          "downloadable attachment",
+          () => files.downloadBlob({ documentId, ref }),
+          120_000,
         );
         expect(await restored.blob.text()).toEqual(bytes);
       };
@@ -325,9 +278,8 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       }
       await eventually(
         "all issues in the index",
-        async () => (seen = (await rows()).length) === titles.length,
+        () => indexed((seen) => seen === titles.length),
         300_000,
-        () => `(${seen} of ${titles.length} rows)`,
       );
 
       await checkNumbers();
@@ -341,9 +293,8 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       await reconnect();
       await eventually(
         "the newer operations applied and the index rebuilt",
-        async () => (seen = (await rows()).length) === titles.length,
+        () => indexed((seen) => seen === titles.length),
         300_000,
-        () => `(${seen} of ${titles.length} rows)`,
       );
       expect((await rows()).map((row) => row.title).sort()).toEqual(
         [...titles].sort(),
@@ -376,15 +327,16 @@ describe.skipIf(!stagingEnabled || !rehearsal)(
       await reconnect();
       await eventually(
         "the issues back in the index",
-        async () => (seen = (await rows()).length) >= titles.length,
+        () => indexed((seen) => seen >= titles.length),
         300_000,
-        () => `(${seen} of ${titles.length} rows)`,
       );
 
       const unnumbered = "after the new key";
       issued.set(await write(unnumbered), unnumbered);
-      await eventually("the new issue in the index", async () =>
-        (await rows()).find((row) => row.title === unnumbered),
+      await eventually(
+        "the new issue in the index",
+        async () => (await rows()).find((row) => row.title === unnumbered),
+        120_000,
       );
       await new Promise((resolve) => setTimeout(resolve, 30_000));
       expect(

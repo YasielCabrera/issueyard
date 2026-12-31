@@ -2,7 +2,7 @@ import { Issue } from "document-models/issue";
 import { describe, expect, it } from "vitest";
 import { signed, issue } from "../testing/documents.js";
 import { agentPrompt } from "./copy-text.js";
-import { linkText } from "./link-input.js";
+import { linkText, parseLink, shortLink } from "./link-input.js";
 import { keyAtTop, smallestKey } from "./sort-keys.js";
 
 describe("copy agent prompt", () => {
@@ -64,8 +64,6 @@ describe("sort keys", () => {
     expect(smallestKey(["b", "a1", "a0V"])).toBe("a0V");
   });
 });
-
-import { parseLink, shortLink } from "./link-input.js";
 
 describe("link input", () => {
   it("recognizes GitHub pull requests, GitHub issues and branches, in their key form", () => {

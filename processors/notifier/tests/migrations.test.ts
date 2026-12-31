@@ -1,8 +1,8 @@
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
-import { sql } from "kysely";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
+import { columnsByTable } from "../../../tests/harness/columns.js";
 import { TABLES, up } from "../migrations.js";
 import type { DB } from "../schema.js";
 
@@ -30,17 +30,7 @@ it("creates the notifier's tables, and `notifications` with the columns of 03 pl
     const store = await db.createNamespace<DB>("Notifier");
     await up(store);
     await up(store);
-    const { rows } = await sql<{ table_name: string; column_name: string }>`
-      select table_name, column_name from information_schema.columns
-      where table_schema not in ('pg_catalog', 'information_schema')`.execute(
-      store,
-    );
-    const byTable = new Map<string, string[]>();
-    for (const row of rows)
-      byTable.set(row.table_name, [
-        ...(byTable.get(row.table_name) ?? []),
-        row.column_name,
-      ]);
+    const byTable = await columnsByTable(store);
     for (const table of TABLES) expect(byTable.has(table), table).toBe(true);
     expect([...byTable.get("notifications")!].sort()).toEqual(
       [...specColumns(), "drive_id"].sort(),

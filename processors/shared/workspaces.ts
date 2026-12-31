@@ -5,6 +5,7 @@
  */
 import type { IProcessorHostModuleBase } from "@powerhousedao/shared/processors";
 import type { RosterIds } from "../../document-models/shared/policy.js";
+import { systemClock } from "./clock.js";
 import type { BotKeys } from "./operations.js";
 
 export type StoredDocument = {
@@ -44,11 +45,9 @@ export class WorkspaceDirectory {
   private readonly keys = new Map<string, { keys: BotKeys; at: number }>();
 
   private readonly read: DocumentReader;
-  private readonly now: () => number;
 
-  constructor(read: DocumentReader, now: () => number = Date.now) {
+  constructor(read: DocumentReader) {
     this.read = read;
-    this.now = now;
   }
 
   invalidate(workspaceId?: string) {
@@ -69,7 +68,8 @@ export class WorkspaceDirectory {
 
   async botKeys(workspaceId: string): Promise<BotKeys | undefined> {
     const cached = this.keys.get(workspaceId);
-    if (cached && this.now() - cached.at < KEY_TTL_MS) return cached.keys;
+    if (cached && systemClock.nowMs() - cached.at < KEY_TTL_MS)
+      return cached.keys;
     const workspace = await this.read(workspaceId);
     const state = workspace?.state.global as WorkspaceGlobal | undefined;
     if (!state?.switchboard?.appKey) return undefined;
@@ -77,7 +77,7 @@ export class WorkspaceDirectory {
       current: state.switchboard.appKey,
       former: state.formerSwitchboards ?? [],
     };
-    this.keys.set(workspaceId, { keys, at: this.now() });
+    this.keys.set(workspaceId, { keys, at: systemClock.nowMs() });
     return keys;
   }
 

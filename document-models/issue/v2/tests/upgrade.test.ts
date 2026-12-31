@@ -86,9 +86,6 @@ describe("the upgrade from Issue v1 to v2 (03 Schema evolution)", () => {
     expect(document.state.global.agents).toStrictEqual([]);
   });
 
-  // Within 30 minutes of its report, so v1's agent still works.
-  const SOON = "2026-12-01T10:20:00.000Z";
-
   it("gives v1's agent the session id its next report brings", () => {
     const upgraded = upgrade(
       v1Issue(IssueV1.actions.setAgent({ agentId: "agent-1", at: AT })),
@@ -100,7 +97,7 @@ describe("the upgrade from Issue v1 to v2 (03 Schema evolution)", () => {
         agentId: "agent-1",
         sessionId: "session-1",
         tool: "codex",
-        at: SOON,
+        at: LATER,
       }),
     );
     expect(document.state.global.agents).toStrictEqual([
@@ -110,7 +107,7 @@ describe("the upgrade from Issue v1 to v2 (03 Schema evolution)", () => {
         tool: "codex",
         state: "WORKING",
         startedAt: AT,
-        updatedAt: SOON,
+        updatedAt: LATER,
       }),
     ]);
   });

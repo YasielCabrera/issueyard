@@ -1,8 +1,8 @@
 /**
- * Workspace, project and issue states shaped like 03, and the operations
- * that carry them, for index and subgraph tests that run before the Models
- * lane's reducers exist. Each document is born with its type's template, as
- * 04 "Building and adopting a policy" requires.
+ * Hand-built workspace, project and issue states shaped like 03, and the
+ * operations that carry them, so index and subgraph tests control each state
+ * directly. Each document is born with its type's template, as 04 "Building
+ * and adopting a policy" requires.
  */
 import type { OperationWithContext } from "document-model";
 import type { StoredDocument } from "../../../processors/shared/index.js";
@@ -162,7 +162,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       });
     },
 
-    initProject(id: string, key: string, options: { index?: number } = {}) {
+    initProject(id: string, key: string) {
       const state: ProjectDraft = {
         workspaceId,
         key,
@@ -182,12 +182,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
         },
         statuses: structuredClone(STATUSES),
         deletedStatuses: [],
-        labels: [] as {
-          id: string;
-          name: string;
-          color: string;
-          groupId: null;
-        }[],
+        labels: [],
         labelGroups: [],
         cycles: [],
         repositories: [],
@@ -199,7 +194,6 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
         documentId: id,
         documentType: "issueyard/project",
         type: "INIT_PROJECT",
-        index: options.index,
         state: structuredClone(state),
         scopes: auth(projectPolicy(ROSTERS, BOT_ADDRESS)),
       });
@@ -211,6 +205,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
       type: string,
       change: (state: ProjectDraft) => void,
       input: unknown = {},
+      signer?: { address: string | null; appKey: string },
     ) {
       const state = projects.get(id)!;
       change(state);
@@ -219,6 +214,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
         documentType: "issueyard/project",
         type,
         input,
+        signer,
         state: structuredClone(state),
         scopes: auth(projectPolicy(ROSTERS, BOT_ADDRESS)),
       });
@@ -252,7 +248,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
         priority: "NONE",
         assignees: [],
         agents: [],
-        labelIds: [] as string[],
+        labelIds: [],
         estimate: null,
         startDate: null,
         dueDate: null,
@@ -260,11 +256,11 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
         initiativeId: null,
         parentId: null,
         relations: [],
-        links: [] as unknown[],
+        links: [],
         linkTombstones: [],
         comments: [],
-        attachments: [] as unknown[],
-        watchers: [] as unknown[],
+        attachments: [],
+        watchers: [],
         plans: [],
         publishRequest: null,
         github: null,
@@ -335,13 +331,7 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
     initPlan(
       id: string,
       issueId: string,
-      options: {
-        title?: string;
-        body?: string;
-        signer?: { address: string | null; appKey: string };
-        input?: Record<string, unknown>;
-        at?: string;
-      } = {},
+      options: { title?: string; body?: string; at?: string } = {},
     ) {
       const at = options.at ?? "2026-01-01T00:00:00.000Z";
       const state: PlanDraft = {
@@ -366,9 +356,8 @@ export function documents(workspaceId = "w1", driveId = "drive-w1") {
           title: state.title,
           body: state.body,
           revisionId: state.revisionId,
-          ...options.input,
         },
-        signer: options.signer ?? member,
+        signer: member,
         at,
         state: structuredClone(state),
         scopes: auth(planPolicy(ROSTERS, BOT_ADDRESS)),

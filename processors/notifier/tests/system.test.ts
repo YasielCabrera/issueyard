@@ -48,16 +48,7 @@ describe("plans", () => {
   it("tells an agent's human and the issue's watchers when the agent marks a plan Ready", async () => {
     w = await world();
     await w.create(BOB);
-    await w.plan(
-      w.actions.plan.initPlan({
-        issueId: w.issueId,
-        title: "P",
-        body: "b",
-        revisionId: "r1",
-        at: AT,
-      }),
-      BOB,
-    );
+    await w.createPlan(BOB);
     await w.plan(
       w.actions.plan.updatePlan({
         expectedRevision: 1,
@@ -80,16 +71,7 @@ describe("plans", () => {
   it("tells a plan's author about a comment, and a thread about its reply", async () => {
     w = await world();
     await w.create(ALICE);
-    await w.plan(
-      w.actions.plan.initPlan({
-        issueId: w.issueId,
-        title: "P",
-        body: "b",
-        revisionId: "r1",
-        at: AT,
-      }),
-      ALICE,
-    );
+    await w.createPlan(ALICE);
     await w.plan(
       w.actions.plan.addPlanComment({ id: "pc1", body: "hm", at: AT }),
       BOB,
@@ -118,16 +100,7 @@ describe("plans", () => {
   it("tells the author of a plan edit that lost the merge", async () => {
     w = await world();
     await w.create(ALICE);
-    await w.plan(
-      w.actions.plan.initPlan({
-        issueId: w.issueId,
-        title: "P",
-        body: "b",
-        revisionId: "r1",
-        at: AT,
-      }),
-      ALICE,
-    );
+    await w.createPlan(ALICE);
     await w.plan(
       w.actions.plan.updatePlan({
         expectedRevision: 0,

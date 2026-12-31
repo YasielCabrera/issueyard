@@ -144,12 +144,6 @@ function load(grammar: Grammar): Promise<void> {
   return pending;
 }
 
-/** Resolves once the grammar `lang` names has loaded, or at once when it names none. */
-export function loadLanguage(lang: string | null | undefined): Promise<void> {
-  const grammar = grammarOf(lang);
-  return grammar ? load(grammar) : Promise.resolve();
-}
-
 /** Calls `listener` each time a grammar loads; returns the unsubscribe. */
 export function onGrammarLoaded(listener: () => void): () => void {
   listeners.add(listener);

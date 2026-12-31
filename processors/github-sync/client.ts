@@ -465,6 +465,19 @@ async function read<T>(response: Response): Promise<GitHubResponse<T>> {
   return { ...common, body: body as T, notModified: false };
 }
 
+/** The account `GET /user` names, or null when GitHub doesn't identify it. */
+export async function githubUser(
+  client: GitHubClient,
+): Promise<{ login: string; id: number } | null> {
+  const { status, body } = await client.get<{ login?: string; id?: number }>(
+    "/user",
+    undefined,
+    { budget: "interactive" },
+  );
+  if (status !== 200 || !body?.login || body.id == null) return null;
+  return { login: body.login, id: body.id };
+}
+
 function nextPage(link: string | null): number | null {
   if (!link) return null;
   for (const part of link.split(",")) {

@@ -1,14 +1,10 @@
 // The values the filter bar offers for each field of 06 "Filter schema", and
 // how a stored value reads back, including values that name deleted items.
+import { CATEGORIES, PRIORITIES } from "../../../lib/statuses.js";
 import type { MessageKey } from "../../../strings/index.js";
 import { t } from "../../../strings/index.js";
-import { FIELDS, type FilterField } from "./filters.js";
-import {
-  CATEGORIES,
-  PRIORITIES,
-  statusesInScope,
-  type Scope,
-} from "./groups.js";
+import { FIELDS, featuresIn, type FilterField } from "./filters.js";
+import { statusesInScope, type Scope } from "./groups.js";
 import {
   memberName,
   type ProjectInfo,
@@ -42,24 +38,19 @@ export function offeredFields(
   data: ViewsWorkspace,
   scope: Scope,
 ): FilterField[] {
-  const projects =
-    scope.kind === "project"
-      ? data.projects.filter((p) => p.id === scope.projectId)
-      : data.projects;
-  const on = (feature: "cycles" | "initiatives" | "estimates" | "subIssues") =>
-    projects.some((p) => p.features[feature]);
+  const on = featuresIn(data, scope);
   return (Object.keys(FIELDS) as FilterField[]).filter((field) => {
     switch (FIELDS[field].available) {
       case "workspace-scope":
         return scope.kind === "workspace";
       case "cycles":
-        return on("cycles");
+        return on.cycles;
       case "initiatives":
-        return on("initiatives");
+        return on.initiatives;
       case "estimates":
-        return on("estimates");
+        return on.estimates;
       case "sub-issues":
-        return on("subIssues");
+        return on.subIssues;
       default:
         return true;
     }
@@ -79,6 +70,14 @@ export const fieldLabel = (field: FilterField) => t(`views.field.${field}`);
 
 const enumLabel = (field: FilterField, value: string) =>
   t(`views.value.${field}.${value}` as MessageKey);
+
+const ENUM_VALUES: Partial<Record<FilterField, readonly string[]>> = {
+  source: ["NATIVE", "GITHUB"],
+  githubState: ["OPEN", "CLOSED"],
+  link: ["PULL_REQUEST", "BRANCH", "GITHUB_ISSUE", "URL"],
+  prState: ["open", "draft", "merged", "closed"],
+  plan: ["none", "DRAFT", "READY"],
+};
 
 export function valueOptions(
   field: FilterField,
@@ -100,7 +99,10 @@ export function valueOptions(
         label: s.status.name,
       }));
     case "statusCategory":
-      return CATEGORIES.map((c) => ({ value: c, label: enumLabel(field, c) }));
+      return CATEGORIES.map((c) => ({
+        value: c,
+        label: t(`status.category.${c}`),
+      }));
     case "priority":
       return PRIORITIES.map((p) => ({ value: p, label: t(`priority.${p}`) }));
     case "assignee":
@@ -193,33 +195,11 @@ export function valueOptions(
         { value: true, label: t("views.value.yes") },
         { value: false, label: t("views.value.no") },
       ];
-    case "source":
-      return ["NATIVE", "GITHUB"].map((v) => ({
-        value: v,
-        label: enumLabel(field, v),
-      }));
-    case "githubState":
-      return ["OPEN", "CLOSED"].map((v) => ({
-        value: v,
-        label: enumLabel(field, v),
-      }));
-    case "link":
-      return ["PULL_REQUEST", "BRANCH", "GITHUB_ISSUE", "URL"].map((v) => ({
-        value: v,
-        label: enumLabel(field, v),
-      }));
-    case "prState":
-      return ["open", "draft", "merged", "closed"].map((v) => ({
-        value: v,
-        label: enumLabel(field, v),
-      }));
-    case "plan":
-      return ["none", "DRAFT", "READY"].map((v) => ({
-        value: v,
-        label: enumLabel(field, v),
-      }));
     default:
-      return [];
+      return (ENUM_VALUES[field] ?? []).map((v) => ({
+        value: v,
+        label: enumLabel(field, v),
+      }));
   }
 }
 

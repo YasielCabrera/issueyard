@@ -8,14 +8,17 @@
  * admin can force an upgrade past the lagging devices (18 `pendingUpgrades`,
  * `forceUpgrade`).
  */
+import type { Kysely } from "kysely";
 import { compareVersions } from "../../packages/agent-client/src/version.js";
 import {
   activeDevices,
+  type DB,
   type DeviceRecord,
-  type DevicesDb,
 } from "../../processors/sharing/index.js";
 import {
+  everyPage,
   onRosterOperation,
+  serialized,
   workspaceMoving,
 } from "../../processors/shared/index.js";
 import type { AdminContext } from "./admin.js";
@@ -25,7 +28,7 @@ export type UpgradeDeps = {
   botRead: AdminContext["botRead"];
   write: AdminContext["clients"]["write"];
   index: AdminContext["index"];
-  db: DevicesDb;
+  db: Kysely<DB>;
 };
 
 /**
@@ -72,24 +75,6 @@ const laggingOf = <D extends Blocking>(devices: D[], release: string): D[] =>
       !device.clientVersion ||
       compareVersions(device.clientVersion, release) < 0,
   );
-
-/** The devices that stop an upgrade, with the version each last reported. */
-export class UpgradeBlockedError extends Error {
-  readonly devices: Blocking[];
-
-  constructor(devices: Blocking[], release: string) {
-    super(
-      `Upgrade refused: ${devices
-        .map(
-          (device) =>
-            `${device.label} (${device.clientVersion ?? "no version reported"})`,
-        )
-        .join(", ")} must run ${release} or later first.`,
-    );
-    this.name = "UpgradeBlockedError";
-    this.devices = devices;
-  }
-}
 
 /** One read of a workspace: its members, and per model its documents below the model's latest version. */
 export type Scan = { addresses: string[]; below: Map<string, string[]> };
@@ -158,35 +143,25 @@ export async function filesOf(
 ): Promise<string[]> {
   const ids: string[] = [];
   try {
-    let cursor = "";
-    for (;;) {
-      const page = await deps.botRead.drives.listNodes(driveId, undefined, {
+    const nodes = await everyPage<{ id: string; kind: string }>((cursor) =>
+      deps.botRead.drives.listNodes(driveId, undefined, {
         cursor,
         limit: 1000,
-      });
-      for (const node of page.results)
-        if (node.kind === "file") ids.push(node.id);
-      if (!page.nextCursor) break;
-      cursor = page.nextCursor;
-    }
+      }),
+    );
+    for (const node of nodes) if (node.kind === "file") ids.push(node.id);
   } catch (error) {
     // Without the projection the node list is undefined, a TypeError. Any
     // other failure fails the scan: a partial list would read as up to date.
     if (!(error instanceof TypeError)) throw error;
   }
-  let cursor = "";
-  for (;;) {
-    const page = await deps.botRead.getOutgoingRelationshipEdges(
-      driveId,
-      "child",
-      undefined,
-      { cursor, limit: 1000 },
-    );
-    ids.push(...page.results.map((edge) => edge.targetId));
-    if (!page.nextCursor) break;
-    cursor = page.nextCursor;
-  }
-  return ids;
+  const edges = await everyPage<{ targetId: string }>((cursor) =>
+    deps.botRead.getOutgoingRelationshipEdges(driveId, "child", undefined, {
+      cursor,
+      limit: 1000,
+    }),
+  );
+  return [...ids, ...edges.map((edge) => edge.targetId)];
 }
 
 /**
@@ -228,50 +203,6 @@ export function upgradeStore(deps: UpgradeDeps): UpgradeStore {
       await upgrade.readable;
     },
   };
-}
-
-/**
- * Upgrades every document of `documentType` in the workspace's drives to
- * `toVersion`, the model's latest, or throws `UpgradeBlockedError` naming the
- * devices that read an older version; `force` upgrades past them. A document
- * that fails is logged and skipped. Returns the ids it upgraded.
- */
-export async function upgradeWorkspaceDocuments(
-  deps: UpgradeDeps,
-  workspaceId: string,
-  documentType: string,
-  toVersion: number,
-  options: { force?: boolean } = {},
-): Promise<string[]> {
-  const latest = LATEST.get(documentType);
-  if (latest?.version !== toVersion)
-    throw new Error(
-      `No release is recorded as reading ${documentType} v${toVersion}.`,
-    );
-  const store = upgradeStore(deps);
-  const scan = await store.scan(workspaceId);
-  const below = scan.below.get(documentType) ?? [];
-  if (below.length === 0) return [];
-  if (!options.force) {
-    const behind = laggingOf(
-      await store.devices(scan.addresses),
-      latest.release,
-    );
-    if (behind.length > 0)
-      throw new UpgradeBlockedError(behind, latest.release);
-  }
-  const upgraded: string[] = [];
-  for (const id of below) {
-    try {
-      await store.upgrade(id, toVersion);
-      upgraded.push(id);
-    } catch (error) {
-      console.warn(
-        `Upgrading ${documentType} ${id} to v${toVersion} failed: ${String(error)}`,
-      );
-    }
-  }
-  return upgraded;
 }
 
 /** A model whose documents wait for an upgrade, and the devices it waits for. */
@@ -320,7 +251,6 @@ const START_POLL_MS = { first: 1_000, max: 30_000 };
 export class ModelUpgrades {
   private readonly deps: ModelUpgradesDeps;
   private readonly retry: { first: number; max: number };
-  private readonly tails = new Map<string, Promise<unknown>>();
   private readonly upToDate = new Set<string>();
   /** Moves on each time a workspace may have gone stale, so a scan that began earlier can't mark it up to date. */
   private staleness = 0;
@@ -416,7 +346,7 @@ export class ModelUpgrades {
 
   /** The models whose documents wait in the workspace, after anything in flight for it. */
   pending(workspaceId: string): Promise<PendingUpgrade[]> {
-    return this.serial(workspaceId, async () => {
+    return serialized(`upgrade:${workspaceId}`, async () => {
       if (this.upToDate.has(workspaceId)) return [];
       const { scan, devices } = await this.scan(
         workspaceId,
@@ -444,7 +374,7 @@ export class ModelUpgrades {
       return Promise.reject(
         new Error(`No release is recorded as reading ${documentType}.`),
       );
-    return this.serial(workspaceId, async () => {
+    return serialized(`upgrade:${workspaceId}`, async () => {
       const store = await this.ready();
       const { scan } = await this.scan(workspaceId, store);
       const outcome = await this.upgradeEach(
@@ -477,14 +407,14 @@ export class ModelUpgrades {
         if (!ids.has(id)) this.upToDate.delete(id);
       const left = await Promise.all(
         owned.map(({ workspaceId }) =>
-          this.serial(workspaceId, () => this.pass(workspaceId)).catch(
-            (error: unknown) => {
-              this.deps.warn(
-                `Model upgrade of workspace ${workspaceId} failed: ${String(error)}`,
-              );
-              return true;
-            },
-          ),
+          serialized(`upgrade:${workspaceId}`, () =>
+            this.pass(workspaceId),
+          ).catch((error: unknown) => {
+            this.deps.warn(
+              `Model upgrade of workspace ${workspaceId} failed: ${String(error)}`,
+            );
+            return true;
+          }),
         ),
       );
       again = left.some(Boolean);
@@ -613,17 +543,5 @@ export class ModelUpgrades {
     const store = await this.deps.store();
     if (!store) throw new Error("The owner isn't ready.");
     return store;
-  }
-
-  /** Runs `task` after every earlier task of the workspace settles. */
-  private serial<T>(workspaceId: string, task: () => Promise<T>): Promise<T> {
-    const previous = this.tails.get(workspaceId) ?? Promise.resolve();
-    const next = previous.then(task);
-    const tail = next.catch(() => undefined);
-    this.tails.set(workspaceId, tail);
-    void tail.then(() => {
-      if (this.tails.get(workspaceId) === tail) this.tails.delete(workspaceId);
-    });
-    return next;
   }
 }

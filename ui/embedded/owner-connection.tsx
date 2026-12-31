@@ -5,7 +5,7 @@ import { Input } from "../components/ui/input.js";
 import { Label } from "../components/ui/label.js";
 import { Textarea } from "../components/ui/textarea.js";
 import type { Owner } from "../lib/organization-owner.js";
-import { shortAddress } from "../lib/short-address.js";
+import { shortAddress } from "../../document-models/shared/handles.js";
 import { driveText } from "../strings/drive.js";
 import { t } from "../strings/index.js";
 import { OrganizationSetup } from "./organization-setup.js";

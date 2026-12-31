@@ -13,7 +13,12 @@ import {
   type SqlBool,
 } from "kysely";
 import { SESSION_LIVE_MS } from "../../agent-sessions/src/index.js";
-import { FIELDS, type FilterCondition, type FilterSet } from "./schema.js";
+import {
+  FIELDS,
+  OPERATORS,
+  type FilterCondition,
+  type FilterSet,
+} from "./schema.js";
 
 /** The index columns the builder reads, a structural subset of the `issue-index` schema. */
 export interface FilterDB {
@@ -337,7 +342,6 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
       return setOp(eb, c.op, parts.length ? eb.or(parts) : eb.lit(false));
     }
     case "agent": {
-      // `mine` needs the agents table of M4; until then it matches no issue.
       const ids = values.filter((v) => v !== "mine");
       const agent = context.now ? liveAgentId(context.now) : t("agent_id");
       return setOp(eb, c.op, scalarIs(eb, agent, ids));
@@ -408,7 +412,6 @@ function condition(eb: EB, c: FilterCondition, context: FilterContext): Bool {
       return setOp(eb, c.op, match);
     }
     case "plan": {
-      // Plans arrive with M4: until then every issue has none.
       const none = values.includes("none");
       return setOp(
         eb,
@@ -598,19 +601,12 @@ export function readFilterSet(
   const kept: FilterCondition[] = [];
   for (const entry of conditions as Record<string, unknown>[]) {
     const field = FIELDS[entry.field as keyof typeof FIELDS] as
-      | { kind: string }
+      | { kind: keyof typeof OPERATORS }
       | undefined;
-    const ops: Record<string, readonly string[]> = {
-      set: ["is", "is_not"],
-      boolean: ["is"],
-      number: ["is", "is_not", "gte", "lte", "is_set", "is_not_set"],
-      date: ["before", "after", "on", "is_set", "is_not_set"],
-      text: ["contains", "not_contains"],
-    };
     if (
       field &&
       typeof entry.op === "string" &&
-      ops[field.kind].includes(entry.op) &&
+      (OPERATORS[field.kind] as readonly string[]).includes(entry.op) &&
       Array.isArray(entry.values)
     )
       kept.push(entry as unknown as FilterCondition);

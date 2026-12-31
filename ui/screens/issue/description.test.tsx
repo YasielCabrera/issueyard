@@ -11,23 +11,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { IssueAction, IssueDocument } from "../../lib/workspace.js";
 import { typeAtEnd } from "../../components/markdown-editor/testing.js";
 import { t } from "../../strings/index.js";
-import { BOB, signed, issue } from "../testing/documents.js";
-import { AUTOSAVE_MS, DescriptionEditor } from "./description-editor.js";
-import type { MarkdownContext } from "./markdown.js";
+import { BOB, signed, issue, markdownContext } from "../testing/documents.js";
+import { AUTOSAVE_MS } from "./autosaved-description.js";
+import { DescriptionEditor } from "./description-editor.js";
 
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
-const context: MarkdownContext = {
-  slug: "acme",
-  issueId: "t",
-  projects: [],
-  issues: [],
-  attachments: [],
-  keyOf: () => "IY-1",
-};
+const context = markdownContext();
 
 function editor(initial: IssueDocument) {
   let doc = initial;

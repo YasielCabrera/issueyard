@@ -159,8 +159,7 @@ export function ShellWorkspace(props: { children: ReactNode }) {
       };
     }
   }, [loaded, bound, address, driveId]);
-  const blocked =
-    denied ?? (scoped && "problem" in scoped ? scoped.problem : undefined);
+  const blocked = denied ?? scoped?.problem;
   const current =
     !blocked && scoped && scoped.driveId === driveId ? scoped : undefined;
   const found = !!current?.data;
@@ -208,15 +207,13 @@ export function ShellWorkspace(props: { children: ReactNode }) {
     [journalKey],
   );
   // One tree in every state: a provider that appears only once the data
-  // arrives would remount the header, sidebar and page under it. The
-  // context holds `WorkspaceData | null`, and useOptionalWorkspace reads the
-  // null; WorkspaceProvider's prop type just doesn't say so.
+  // arrives would remount the header, sidebar and page under it.
   const Projects = bound ? Fragment : RestrictedProjects;
   return (
     <Unavailable.Provider value={blocked}>
       <StatusContext.Provider value={status}>
         {loader}
-        <WorkspaceProvider data={data as WorkspaceData}>
+        <WorkspaceProvider data={data}>
           <RecentIssueRecorder />
           <ViewsContext.Provider value={current?.views ?? NO_VIEWS}>
             <FilesContext.Provider value={current?.files}>

@@ -1,4 +1,4 @@
-/** Dashboards and status history (11, 12 §5.8): this lane's messages only; the shell's stay in en.ts. */
+/** Dashboards and status history (11, 12 §5.8). */
 export const dashboardStrings = {
   "dashboards.burnup.label": "Burn-up chart",
   "dashboards.burnup.empty":
@@ -25,7 +25,6 @@ export const dashboardStrings = {
   "dashboards.icon.none": "No icon",
   "dashboards.create": "Create",
   "dashboards.save": "Save",
-  "dashboards.cancel": "Cancel",
   "dashboards.retry": "Retry",
   "dashboards.empty": "No issues match this widget's filters.",
   "dashboards.editFilters": "Edit filters",

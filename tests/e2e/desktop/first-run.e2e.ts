@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
-import { shortAddress } from "../../../ui/lib/short-address.js";
+import { shortAddress } from "../../../document-models/shared/handles.js";
 import { backgroundOf, chooseTheme, main } from "../shell.js";
 import {
   DISPLAY_NAMES,

@@ -1,7 +1,7 @@
 // An in-memory `InitiativesApi` for component tests: it filters like the
 // subgraph does and records every list call.
+import type { ActivityRow } from "../../dashboards/api.js";
 import type {
-  FeedRow,
   InitiativeDetailData,
   InitiativePage,
   InitiativeRow,
@@ -92,7 +92,7 @@ function compareTuples(a: Tuple, b: Tuple, direction: 1 | -1) {
 export class FakeInitiativesApi implements InitiativesApi {
   rows: InitiativeRow[] = [];
   byProject: InitiativeDetailData["byProject"] = [];
-  feed: FeedRow[] = [];
+  feed: ActivityRow[] = [];
   calls: ListInput[] = [];
   private listeners = new Set<() => void>();
 

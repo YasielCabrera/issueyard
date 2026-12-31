@@ -2,11 +2,10 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "@playwright/test";
 import { expect, it } from "vitest";
 import { startTracker } from "../harness/tracker/index.js";
 import { localTitle, signInToApp } from "./member.js";
-import { observe, serveConnect } from "./site.js";
+import { observe, pageText, serveConnect } from "./site.js";
 
 it.skipIf(!process.env.ISSUEYARD_CONNECT_FIXTURE)(
   "distinguishes a known issue waiting for Reactor from a missing one and opens it on arrival",
@@ -26,15 +25,7 @@ it.skipIf(!process.env.ISSUEYARD_CONNECT_FIXTURE)(
         appKey: tracker.switchboard.identity.appKey,
       },
     });
-    const browser = await chromium.launchPersistentContext(
-      join(tmp, "profile"),
-      {
-        headless: true,
-        channel: "chromium",
-        serviceWorkers: "allow",
-        ...site.network.profile(false),
-      },
-    );
+    const browser = await site.launch(join(tmp, "profile"));
     const page = await browser.newPage();
     const errors = observe(page);
     try {
@@ -83,10 +74,7 @@ it.skipIf(!process.env.ISSUEYARD_CONNECT_FIXTURE)(
       console.error(
         "delayed issue",
         page.url(),
-        await page
-          .locator("body")
-          .innerText()
-          .catch(() => ""),
+        await pageText(page),
         errors.slice(-8),
       );
       throw error;

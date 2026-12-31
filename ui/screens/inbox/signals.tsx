@@ -133,13 +133,10 @@ export function InboxEffects(props: {
   return null;
 }
 
-type Live = {
-  targets: Target[];
-  preferences: Record<string, unknown>;
-  path: string;
-  source: NameSource | undefined;
-  go: (href: string) => void;
-};
+type Live = Pick<
+  Parameters<typeof InboxEffects>[0],
+  "targets" | "preferences" | "path" | "source" | "go"
+>;
 
 /** Shows the desktop notifications a change of `workspaceId` calls for (11 "When"). */
 async function notify(api: InboxApi, workspaceId: string, live: Live) {

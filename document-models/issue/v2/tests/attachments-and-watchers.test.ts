@@ -64,6 +64,7 @@ describe("attachments", () => {
     );
   });
 
+  // AC 05-29
   // AC 05-31
   it("fails with AttachmentEmpty, AttachmentTooLarge and AttachmentLimit", () => {
     expectRejected(reducer, created(), attach(1, 0), "AttachmentEmpty");

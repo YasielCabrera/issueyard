@@ -20,17 +20,9 @@ import { memberName } from "./format.js";
 /** The issue's effective watchers (11 "Watchers and auto-watch"), as the notifier computes them. */
 export function watchersOf(scope: IssueScope) {
   const ws = scope.workspace.state.global;
-  const members = ws.members.map((m) => ({
-    address: m.address,
-    handle: m.handle,
-    githubLogin: m.githubLogin,
-  }));
   const input = watchInputOf(scope.issue.state.global, {
-    members,
-    agents: ws.agents.map((a) => ({
-      appKey: a.appKey,
-      onBehalfOf: a.onBehalfOf,
-    })),
+    members: ws.members,
+    agents: ws.agents,
   });
   return effectiveWatchers(input, {
     memberAutoWatch: Object.fromEntries(

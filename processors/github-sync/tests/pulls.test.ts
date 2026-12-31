@@ -38,10 +38,7 @@ async function setup(
   return { repo, issues };
 }
 
-async function poll(): Promise<void> {
-  world.service.scheduler.noteActivity(WORKSPACE_ID);
-  await world.advance(60_000);
-}
+const poll = () => world.poll();
 
 const touch = (pr: GitHubIssueState) => {
   world.clock.advance(1_000);

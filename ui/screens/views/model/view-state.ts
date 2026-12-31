@@ -161,16 +161,11 @@ export function changeOverlay(
   overlay: Overlay | undefined,
   change: { filters?: FilterSet; display?: Display; layout?: Layout },
 ): Overlay | undefined {
-  const current = effectiveView(base, overlay);
   return normalizeOverlay(base, {
-    baseStamp: overlay?.baseStamp ?? stampOf(base),
+    baseStamp: overlay?.baseStamp,
     layout: change.layout ?? overlay?.layout,
     filters: change.filters ?? overlay?.filters,
-    display: change.display
-      ? displayPatch(base.display, change.display)
-      : overlay?.display
-        ? displayPatch(base.display, current.display)
-        : undefined,
+    display: change.display ?? overlay?.display,
   });
 }
 

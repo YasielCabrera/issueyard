@@ -1,4 +1,5 @@
 import type { FilterSet } from "../../../../packages/filters/src/index.js";
+import { daysBetween } from "../../../../packages/planning/src/index.js";
 import type { IssueRow } from "../../../lib/index-api.js";
 import { useOpenIssue } from "../../../lib/links.js";
 import { useIndexApi } from "../../../lib/use-index-api.js";
@@ -7,14 +8,14 @@ import { IssueStatusIcon, MemberAvatar } from "../../views/issue-bits.js";
 import { useViewsWorkspace } from "../../views/data/use-workspace.js";
 import { NoMatchNote, StateView } from "../state-view.js";
 import { useWidgetData } from "../use-widget-data.js";
-import { daysFrom, keyOf, type WidgetProps } from "./shared.js";
+import { keyOf, type WidgetProps } from "./shared.js";
 
 const CLOSED = new Set(["COMPLETED", "CANCELED"]);
 
 /** Days an open issue is past its due date on `today`, or 0. */
 export const daysLate = (row: IssueRow, today: string) =>
   row.dueDate && !CLOSED.has(row.statusCategory)
-    ? Math.max(0, daysFrom(row.dueDate, today))
+    ? Math.max(0, daysBetween(row.dueDate, today))
     : 0;
 
 export function RecentIssuesWidget(props: WidgetProps) {

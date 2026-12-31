@@ -13,7 +13,7 @@ import { t } from "../../strings/index.js";
 import type { Health, InitiativeRow } from "./api.js";
 import { healthInputs } from "./model.js";
 
-const DOT: Record<Health, string> = {
+export const HEALTH_COLOR: Record<Health, string> = {
   ON_TRACK: "bg-health-on-track",
   AT_RISK: "bg-health-at-risk",
   OFF_TRACK: "bg-health-off-track",
@@ -77,7 +77,10 @@ export function HealthBadge(props: { row: InitiativeRow }) {
           <span
             aria-hidden
             data-health-dot
-            className={cn("size-2 shrink-0 rounded-full", DOT[row.health])}
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              HEALTH_COLOR[row.health],
+            )}
           />
           {label}
         </button>

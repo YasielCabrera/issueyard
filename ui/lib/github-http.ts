@@ -166,7 +166,6 @@ export interface GitHubApi {
   setMemberGitHub(
     workspaceId: string,
     connectionId: string | null,
-    address?: string,
   ): Promise<boolean>;
   issueState(issueId: string): Promise<IssuePushState>;
   retry(issueId: string, commentId?: string): Promise<{ queued: boolean }>;
@@ -234,7 +233,7 @@ export class GitHubApiError extends Error {
 const MUTATIONS = {
   addConnection: `mutation AddGitHubConnection($input: AddGitHubConnectionInput!) { addGitHubConnection(input: $input) { id host kind accountLogin ownerAddress } }`,
   removeConnection: `mutation RemoveGitHubConnection($workspaceId: PHID!, $id: OID!) { removeGitHubConnection(workspaceId: $workspaceId, id: $id) }`,
-  setMemberGitHub: `mutation SetMemberGitHub($workspaceId: PHID!, $address: EthereumAddress, $connectionId: OID) { setMemberGitHub(workspaceId: $workspaceId, address: $address, connectionId: $connectionId) }`,
+  setMemberGitHub: `mutation SetMemberGitHub($workspaceId: PHID!, $connectionId: OID) { setMemberGitHub(workspaceId: $workspaceId, connectionId: $connectionId) }`,
 };
 
 /** A write is refused locally while this build is below the server's minimum. */
@@ -411,11 +410,10 @@ export function httpGitHubApi(options: HttpOptions): GitHubApi {
       mutate("addConnection", "addGitHubConnection", { input }),
     removeConnection: (workspaceId, id) =>
       mutate("removeConnection", "removeGitHubConnection", { workspaceId, id }),
-    setMemberGitHub: (workspaceId, connectionId, address) =>
+    setMemberGitHub: (workspaceId, connectionId) =>
       mutate("setMemberGitHub", "setMemberGitHub", {
         workspaceId,
         connectionId,
-        address: address ?? null,
       }),
     issueState: (issueId) =>
       call("GET", `issues/${encodeURIComponent(issueId)}`),

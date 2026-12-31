@@ -156,7 +156,6 @@ export function useDriveOwner(
     checked: verified && confirmation === "connected",
     unavailable:
       access.unavailable || (verified && confirmation === "unavailable"),
-    current,
     api,
     receipts,
     pending,

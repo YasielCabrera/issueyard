@@ -10,8 +10,14 @@ import type { RosterIds } from "../../../document-models/shared/policy.js";
 import { Issue } from "../../../document-models/issue/index.js";
 import { t } from "../../../ui/strings/index.js";
 import { addSecondMember } from "../../harness/second-member/index.js";
-import { expect, test as desktopTest } from "./fixture.js";
-import { seedWorld, type World } from "./world.js";
+import { expect, openDesktopPage, test as desktopTest } from "./fixture.js";
+import {
+  executeInConnect,
+  graphql,
+  ownerReactor,
+  seedWorld,
+  type World,
+} from "./world.js";
 
 type Inbox = {
   rows: { type: string; issueKey: string | null; payload: unknown }[];
@@ -23,12 +29,7 @@ const test = desktopTest.extend<
 >({
   world: [
     async ({ desktop, browser }, provide) => {
-      const context = await browser.newContext({
-        baseURL: desktop.stack.connectUrl,
-        viewport: { width: 1440, height: 900 },
-        serviceWorkers: "block",
-      });
-      const page = await context.newPage();
+      const page = await openDesktopPage(browser, desktop);
       const world = await seedWorld(page, desktop, {
         name: "Acme",
         slug: "acme",
@@ -41,7 +42,7 @@ const test = desktopTest.extend<
         ],
       });
       await provide({ ...world, page });
-      await context.close();
+      await page.context().close();
     },
     { scope: "worker", timeout: 600_000 },
   ],
@@ -58,51 +59,23 @@ test("the second member hears of an assignment and a mention, and ?item= opens t
 }) => {
   const owner = await desktop.renown.identity("owner");
   const bob = await desktop.renown.identity("intruder");
-  const call = async <T>(
-    path: string,
-    token: string,
-    query: string,
-    variables = {},
-  ) => {
-    const response = await fetch(
-      `${desktop.stack.switchboardUrl}/graphql/${path}`,
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ query, variables }),
-      },
-    );
-    const body = (await response.json()) as {
-      data?: T;
-      errors?: { message: string }[];
-    };
-    if (!body.data) throw new Error(JSON.stringify(body.errors));
-    return body.data;
-  };
-  const state = await call<{
-    document: { document: { state: { global: { rosters: RosterIds } } } };
-  }>(
-    "r",
-    await owner.bearerToken(),
-    `query ($id: String!) { document(identifier: $id) { document { state } } }`,
-    { id: world.workspaceId },
+  const asBob = graphql(desktop.stack.switchboardUrl, () => bob.bearerToken());
+  const reactor = await ownerReactor(desktop);
+  const { rosters } = await reactor.read<{ rosters: RosterIds }>(
+    world.workspaceId,
   );
   await addSecondMember({
     switchboardUrl: desktop.stack.switchboardUrl,
     admin: owner,
     workspaceId: world.workspaceId,
-    rosters: state.document.document.state.global.rosters,
+    rosters,
     member: bob,
   });
 
   const read = async () =>
     (
-      await call<{ inbox: Inbox }>(
+      await asBob<{ inbox: Inbox }>(
         "issueyard",
-        await bob.bearerToken(),
         `query ($w: PHID!) { inbox(workspaceId: $w, first: 20) { rows { type issueKey payload } } }`,
         { w: world.workspaceId },
       )
@@ -133,29 +106,7 @@ test("the second member hears of an assignment and a mention, and ?item= opens t
       at,
     }),
   ];
-  await page.evaluate(
-    async ({ id, actions }) => {
-      const client = (
-        window as unknown as {
-          ph: {
-            reactorClient: {
-              write: {
-                execute(
-                  id: string,
-                  b: string,
-                  a: object[],
-                ): Promise<{ readable: Promise<unknown> }>;
-              };
-            };
-          };
-        }
-      ).ph.reactorClient;
-      await (
-        await client.write.execute(id, "main", actions)
-      ).readable;
-    },
-    { id: issueId, actions },
-  );
+  await executeInConnect(page, issueId, actions);
 
   await expect
     .poll(async () => (await read()).map((r) => r.type).sort(), {

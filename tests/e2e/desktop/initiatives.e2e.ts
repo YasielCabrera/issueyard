@@ -1,4 +1,4 @@
-// Initiatives on the desktop stack (09; roadmap "Chunk 4" walk-through): one
+// Initiatives on the desktop stack (09): one
 // initiative over a project, a status update, and an issue of another
 // project linked to it, which adds that project to the initiative.
 import { t } from "../../../ui/strings/index.js";

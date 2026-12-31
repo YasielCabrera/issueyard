@@ -21,7 +21,6 @@ const LIMIT_MS = 10 * 60_000;
 const ENFORCED = process.env.ISSUEYARD_ENFORCE_BUDGETS === "1";
 
 type Report = {
-  success: boolean;
   numTotalTests: number;
   numFailedTests: number;
   testResults: { name: string; startTime: number; endTime: number }[];

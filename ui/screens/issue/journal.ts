@@ -76,9 +76,9 @@ export function createJournal(prefix?: string) {
     }
     return entries;
   }
-  function store(next: JournalEntry[], nowMs = Date.now()) {
+  function store(next: JournalEntry[]) {
     const previous = new Set(entries);
-    entries = next.filter((e) => nowMs - Date.parse(e.at) < KEEP_MS);
+    entries = next.filter((e) => Date.now() - Date.parse(e.at) < KEEP_MS);
     try {
       if (!prefix) localStorage.setItem(KEY, JSON.stringify(entries));
       else
@@ -160,7 +160,8 @@ export function createJournal(prefix?: string) {
         .filter(
           (e) =>
             e.documentId === documentId &&
-            e.type === "SET_DESCRIPTION" &&
+            (e.type === "SET_DESCRIPTION" ||
+              e.type === "SET_INITIATIVE_DESCRIPTION") &&
             e.failed === "STALE_REVISION" &&
             !e.dismissed,
         )
@@ -184,13 +185,9 @@ export function createJournal(prefix?: string) {
       };
     },
     reset() {
-      const current = load();
       entries = [];
       try {
-        if (!prefix) localStorage.removeItem(KEY);
-        else
-          for (const entry of current)
-            localStorage.removeItem(prefix + entry.actionId);
+        localStorage.removeItem(KEY);
       } catch {
         // Nothing stored.
       }

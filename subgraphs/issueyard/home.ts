@@ -1,4 +1,4 @@
-/** Owner: lane L4. The account registry on the account's home (04 "Changing home"; 18 "Account registry (home)"). */
+/** The account registry on the account's home (04 "Changing home"; 18 "Account registry (home)"). */
 import { Account } from "../../document-models/account/index.js";
 import {
   preferenceRule,
@@ -19,7 +19,6 @@ import type {
 } from "./sharing-types.js";
 
 import { sameOrigin, requireSecureUrl } from "./origins.js";
-export { sameOrigin, requireSecureUrl } from "./origins.js";
 const MAX_IMPORTED_MEMBERSHIPS = 500;
 
 /** True when the account's registry lives on this Switchboard and hasn't moved. */

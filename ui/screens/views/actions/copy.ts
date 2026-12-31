@@ -34,5 +34,5 @@ export function copyText(
 
 export async function copyToClipboard(text: string) {
   await navigator.clipboard?.writeText(text).catch(() => undefined);
-  toast(t("views.menu.copied"));
+  toast(t("common.copied"));
 }

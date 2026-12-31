@@ -113,11 +113,7 @@ function BoundDrive({
   );
   const status = useDriveOwner(owner, address, access);
   return (
-    <section
-      className="iy-workspace"
-      data-drive={driveId}
-      aria-label={owner.name}
-    >
+    <section className="iy-workspace" aria-label={owner.name}>
       <link
         rel="stylesheet"
         href={workspaceStylesheet()}

@@ -196,7 +196,7 @@ function Sparkline(props: { points: number[] }) {
   const span = Math.max(...points) - min || 1;
   const at = (value: number, i: number) =>
     [
-      3 + (i / Math.max(1, points.length - 1)) * (width - 8),
+      3 + (i / (points.length - 1)) * (width - 8),
       4 + (1 - (value - min) / span) * (height - 8),
     ] as const;
   const [lastX, lastY] = at(points.at(-1)!, points.length - 1);
@@ -207,7 +207,7 @@ function Sparkline(props: { points: number[] }) {
       data-testid="issue-count-sparkline"
       className="block h-9 min-w-0 flex-1 self-end text-muted-foreground"
     >
-      {width >= 40 && points.length > 1 && (
+      {width >= 40 && (
         <svg
           width={width}
           height={height}

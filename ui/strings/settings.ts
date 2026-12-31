@@ -4,7 +4,6 @@ export const settingsStrings = {
   "common.delete": "Delete",
   "common.save": "Save",
   "common.add": "Add",
-  "common.close": "Close",
   "common.none": "None",
   "common.off": "Off",
   "common.copied": "Copied",
@@ -19,7 +18,6 @@ export const settingsStrings = {
   "failure.line": "{label}: {value}",
   "failure.copy": "Copy error details",
   "failure.copyShort": "Copy error",
-  "failure.dismiss": "Dismiss",
   "failure.tryAgain": "Try again.",
 
   "role.owner": "Owner",
@@ -172,7 +170,6 @@ export const settingsStrings = {
     "The backups in the folders this app backed up into, newest first. For a backup you moved elsewhere, use Restore from a folder.",
   "settings.restore.list.empty":
     "No backups in the folders this app backed up into.",
-  "settings.restore.list.backup": "{when}",
   "settings.restore.list.version": "Issueyard {version}",
   "settings.restore.list.before": "Data from before the restore of {when}",
   "settings.restore.list.restore": "Restore",

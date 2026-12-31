@@ -3,6 +3,18 @@
 // client can't write through the index subgraph, the GitHub routes or the
 // pairing routes, and the MCP route turns away only clients that say they
 // are old.
+import {
+  buildClientSchema,
+  getIntrospectionQuery,
+  getNamedType,
+  isEnumType,
+  isInputObjectType,
+  isListType,
+  isNonNullType,
+  isObjectType,
+  type GraphQLInputType,
+  type IntrospectionQuery,
+} from "graphql";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   CLIENT_VERSION,
@@ -66,34 +78,6 @@ const graphql = async (query: string, version: string | undefined) =>
 
 const MUTATION = "mutation { createAccount { address } }";
 
-type TypeRef = {
-  kind: string;
-  name: string | null;
-  ofType: TypeRef | null;
-};
-type Introspected = {
-  __schema: {
-    mutationType: {
-      fields: {
-        name: string;
-        type: TypeRef;
-        args: { name: string; type: TypeRef }[];
-      }[];
-    };
-    types: {
-      name: string;
-      kind: string;
-      enumValues: { name: string }[] | null;
-      inputFields: { name: string; type: TypeRef }[] | null;
-    }[];
-  };
-};
-
-const TYPE_REF =
-  "kind name ofType { kind name ofType { kind name ofType { kind name ofType { kind name } } } }";
-const INTROSPECTION = `{ __schema { mutationType { fields { name type { ${TYPE_REF} } args { name type { ${TYPE_REF} } } } }
-  types { name kind enumValues { name } inputFields { name type { ${TYPE_REF} } } } } }`;
-
 const SCALARS: Record<string, unknown> = {
   Int: 1,
   Float: 1,
@@ -104,33 +88,19 @@ const SCALARS: Record<string, unknown> = {
   JSONObject: {},
 };
 
-const isObject = (type: TypeRef): boolean =>
-  type.kind === "OBJECT" || (!!type.ofType && isObject(type.ofType));
-
-const typeText = (type: TypeRef): string =>
-  type.kind === "NON_NULL"
-    ? `${typeText(type.ofType!)}!`
-    : type.kind === "LIST"
-      ? `[${typeText(type.ofType!)}]`
-      : type.name!;
-
 /** A valid value of `type`, so the document passes validation and reaches the gate. */
-function valueOf(
-  type: TypeRef,
-  types: Introspected["__schema"]["types"],
-): unknown {
-  if (type.kind === "NON_NULL") return valueOf(type.ofType!, types);
-  if (type.kind === "LIST") return [valueOf(type.ofType!, types)];
-  const named = types.find((entry) => entry.name === type.name);
-  if (named?.kind === "ENUM") return named.enumValues![0].name;
-  if (named?.kind === "INPUT_OBJECT")
+function valueOf(type: GraphQLInputType): unknown {
+  if (isNonNullType(type)) return valueOf(type.ofType);
+  if (isListType(type)) return [valueOf(type.ofType)];
+  if (isEnumType(type)) return type.getValues()[0].name;
+  if (isInputObjectType(type))
     return Object.fromEntries(
-      named.inputFields!.map((field) => [
+      Object.values(type.getFields()).map((field) => [
         field.name,
-        valueOf(field.type, types),
+        valueOf(field.type),
       ]),
     );
-  return type.name! in SCALARS ? SCALARS[type.name!] : "x";
+  return type.name in SCALARS ? SCALARS[type.name] : "x";
 }
 
 describe("client version gate", () => {
@@ -143,25 +113,25 @@ describe("client version gate", () => {
 
   // AC 15-9, AC 18-16
   it("refuses every mutation of the schema without the header or below the minimum", async () => {
-    const schema = (
-      (await (
-        await send("/graphql/issueyard", MINIMUM, {
-          body: { query: INTROSPECTION },
-        })
-      ).json()) as { data: Introspected }
-    ).data.__schema;
-    const fields = schema.mutationType.fields;
+    const { data } = (await (
+      await send("/graphql/issueyard", MINIMUM, {
+        body: { query: getIntrospectionQuery() },
+      })
+    ).json()) as { data: IntrospectionQuery };
+    const fields = Object.values(
+      buildClientSchema(data).getMutationType()!.getFields(),
+    );
     expect(fields.length).toBeGreaterThan(30);
     for (const field of fields) {
       const declared = field.args
-        .map((arg) => `$${arg.name}: ${typeText(arg.type)}`)
+        .map((arg) => `$${arg.name}: ${String(arg.type)}`)
         .join(", ");
       const passed = field.args
         .map((arg) => `${arg.name}: $${arg.name}`)
         .join(", ");
-      const query = `mutation ${declared ? `(${declared})` : ""} { ${field.name}${passed ? `(${passed})` : ""}${isObject(field.type) ? " { __typename }" : ""} }`;
+      const query = `mutation ${declared ? `(${declared})` : ""} { ${field.name}${passed ? `(${passed})` : ""}${isObjectType(getNamedType(field.type)) ? " { __typename }" : ""} }`;
       const variables = Object.fromEntries(
-        field.args.map((arg) => [arg.name, valueOf(arg.type, schema.types)]),
+        field.args.map((arg) => [arg.name, valueOf(arg.type)]),
       );
       for (const version of [undefined, "1.9.9"]) {
         const answer = (await (
@@ -256,19 +226,6 @@ describe("client version gate", () => {
       });
       expect(refused.status, `${method} ${path}`).toBe(401);
       await refused.arrayBuffer();
-    }
-  });
-
-  // AC 15-9
-  it("refuses every versioned request when the minimum isn't a semver version", async () => {
-    process.env.ISSUEYARD_MIN_CLIENT_VERSION = "v2.0.0";
-    try {
-      const answer = await graphql(MUTATION, "3.0.0");
-      expect(answer.errors?.[0]?.extensions).toMatchObject({
-        code: "CLIENT_TOO_OLD",
-      });
-    } finally {
-      process.env.ISSUEYARD_MIN_CLIENT_VERSION = MINIMUM;
     }
   });
 

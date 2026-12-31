@@ -4,7 +4,7 @@ Architecture proposal and implementation plan · 2026-12-26 · reviewed at `f4bb
 
 ## Implementation status
 
-The [operator and recovery guide](operations/three-hosts.md) describes the implementation, supported hosts, distribution, tests and rollout limits. The [verification record](operations/three-hosts-verification.md) summarizes the tests and their limits. The findings and release criteria below record the original design review. In particular, the word “current” in the review refers to `f4bb2b23`.
+The [operator and recovery guide](operations/three-hosts.md) describes the implementation, supported hosts, distribution, tests and rollout limits. The [verification record](operations/three-hosts-verification.md) summarizes the tests and their limits. The requirements below come from the original design review, where the word “current” refers to `f4bb2b23`.
 
 ## Decision
 
@@ -15,54 +15,6 @@ Keep the current desktop stack and workspace format. Share the workspace screens
 **The cloud host is the durable source of workspace data.** Both web clients keep offline copies through Connect's browser Reactor. On a compatible host, a user can install Issueyard from Connect's Package Manager, open an existing shared workspace or create one on an Issueyard-enabled Switchboard, and work without the standalone UI. Offline editing and reopening after browser restart are required for the drive app.
 
 For a workspace shared by all three, **one reachable Switchboard owns the drive**. Start with a dedicated instance operated by the host organization. Qualify coexistence on its existing multi-purpose Switchboard separately before claiming support there. The desktop's local Switchboard and both browser Reactors sync that same drive with its owner. Each user edits with their own identity. Only the owner assigns numbers, syncs GitHub and runs automations. No migration, background upload, new sync protocol or account change occurs on desktop upgrade.
-
-**Review verdict — proceed with isolated feasibility tests only.** Block rollout to existing profiles until startup, detach and recovery are safe. The first end-to-end proof should exercise two organizations with the same issue key. Edit one existing-format issue on all three clients, including a non-admin edit and an offline round trip. Prove that the other organization's history stays intact before porting the whole interface.
-
-## Findings from the three-model review
-
-### Second round — one organization per drive
-
-Keep the existing workspace format. The remaining work belongs in how clients select, attach, reopen and manage a drive. No data conversion is proposed.
-
-| Reviewer | What could go wrong for a user | Change to the plan |
-| --- | --- | --- |
-| Astra 6.3 | A temporary lookup failure could remove a membership. Startup can resume synchronization before the UI checks the profile. | Verify the home and local stores before resuming work. Preserve pending edits through disconnect and rejoin. Prove backup recovery independently of desktop startup. |
-| Opus 5.6 | A local organization could be mistaken for a removable copy. Project contents and counts could cross drive boundaries. | Verify local ownership before attachment. Check the actual documents Reactor distributes and narrow the owner index to the selected drive. |
-| Fable 5.2 | A user could lose the package registration on a failed reload or be unable to reopen a synced issue offline. | Qualify the host shell and package lifecycle first. Add a separate offline list milestone for both web clients. |
-
-**First deliverable.** Use two organizations and an ordinary member on disposable stores. Select South by ID, edit its `APP-1`, restart and rejoin South. North must retain its history and remain selectable. Repeat with both drives present before opening either issue. Complete this on the current desktop and a minimal packaged editor before expanding the shared UI.
-
-### First round — three hosts
-
-The first round preceded the single-drive requirement and isolation test. All three reviews supported retaining the workspace format and one owner. These were the first round's priorities.
-
-| Review | Highest-priority findings | Required evidence |
-| --- | --- | --- |
-| Astra 6.3 | Account isolation, setup before attachment, missing home membership, ambiguous owner acceptance, interrupted creation and remote replacement | Two identities in one browser, a fresh device with no saved membership, lost acknowledgments and process termination at each creation step |
-| Opus 5.6 | Different model entry points, incomplete offline assets, unsafe package upgrades and unmeasured initial sync | Real registry installation, legacy replay, service-worker-enabled cold starts and a measured large drive |
-| Fable 5.2 | Cross-origin service access, host-wide policy changes, credential renewal and package version drift | A clean owner deployment, an explicitly admitted Connect origin, bot renewal across restart and a separate coexistence test |
-
-**Decisions after review.** Preserve the origin allowlist, existing credential expiry policy and mandatory offline support. Use a prepared Connect for the first supported configuration. Keep third-party Switchboard coexistence as a separate qualification target. Test joining by link first, then creation in the installed app before release. A bundled demo, a remote-only browser or an unconfigured third-party host does not meet the distribution requirement.
-
-## What the existing code establishes
-
-| Finding | Design consequence |
-| --- | --- |
-| [Workspace creation](../subgraphs/issueyard/admin.ts) makes a `powerhouse/reactor-drive`, sets `preferredEditor` to `workspace-app`, protects the drive, creates five group rosters and a workspace document, then grants access. The same drive type and editor assignment appear in every local tag from v1.0.0 through v1.0.17. [The manifest](../powerhouse.manifest.json) and [editor registry](../editors/editors.ts) have no apps or editors. | Register that exact ID. Normal existing workspaces already opt in. No bulk header changes. A tag audit establishes creator behavior, not the contents of every user's store. |
-| [Desktop](../hosts/desktop/host.js) replaces [standalone Connect](../hosts/connect/host.js)'s worker with a remote client of the loopback Switchboard. [The replica plugin](../hosts/desktop/plugins/replica-reactor.js) and [replica mutations](../subgraphs/issueyard/replicas.ts) live on the server. | Desktop's window has no independent sync manager. Keep its storage, ports, profiles, bootstrap, offline behavior, shell and local index. |
-| [The hosted image](../deploy/connect/server.ts) serves `/home.json`. No reader was found in `ui/`. [Onboarding](../ui/routes/onboarding.tsx) and [the default index client](../ui/lib/use-index-api.tsx) infer an origin from the first default remote drive. The standalone host declares a local drive. | Serving configuration and consuming it are separate tests. The hosted browser needs an explicit home and workspace routing even when it has zero default remotes. |
-| [Workspace loading](../ui/lib/workspace.ts) follows paginated `child` and `drive/child` edges and subscribes for changes. It also preloads listed documents and subscribes to all issues and plans. [Lists](../ui/screens/views/data/use-issue-list.ts) page through the index and watch changes. | Reuse the edge handling. Separate workspace readiness from loading every issue. An editor with a Reactor alone cannot reproduce search, pagination or inbox semantics. |
-| [The standalone route](../ui/routes/_app.tsx) mounts session and shell behavior. [ShellWorkspace](../ui/lib/workspace-shell.tsx) looks for a specific TanStack route. [Links](../ui/lib/links.tsx) build root-relative paths. | Mount a workspace subtree in the drive slot. Wrapping the whole standalone app would take over navigation, sign-in and account state. |
-| [The API routing spec](specs/18-index-api.md#endpoint-routing) distinguishes local, home and owner. [Owner settings](../ui/screens/settings/owner-index-api.ts) partly implement it. [Raw GraphQL](../ui/lib/index-graphql.tsx), GitHub, attachments and subscriptions have their own routing assumptions. [The version gate](../ui/lib/client-gate.ts) is module-global. | Centralize routing and scope the gate to the active connection. One unrelated default drive or old server must never select another workspace's API, credentials or write policy. |
-
-### The important Powerhouse distinction
-
-The [Connect overview](https://www.powerhouse.inc/connect) describes the host and [Switchboard](https://www.powerhouse.inc/switchboard) describes server processing. The precise compatibility rules below come from the installed version.
-
-- The bundled CLI docs under `@powerhousedao/ph-cli/dist/docs`, sections `05-drive-apps`, `03-documents-and-drives/07-sync-drives`, `08-connect/10-reactor-and-sign-in-settings` and `11-hosts/09-compound-hosts`, describe different layers. A drive app is an editor loaded by Connect. It has no independent database or server.
-- In the installed code generator, `getAppMetadata` requires `powerhouse/document-drive` in the module's literal `documentTypes`. In Reactor Browser, `DRIVE_DOCUMENT_TYPES` includes both drive types, `isDriveEditor` accepts either, and `useAppModuleById` matches the ID. Connect's generic `AppContainer` supplies the selected drive, dispatch and children. Keep the generator's marker, explicitly list `powerhouse/reactor-drive` alongside it and verify the generated manifest and built runtime. **Never convert the stored drive to match the scaffold.**
-- [Q29](spikes/q29/README.md) saw reactor-drive node listing fail on a Connect peer. The installed route resolver can open the drive root without resolving a node, while a node URL requires node lookup. Test these separately on the pinned build. The generic explorer's assumptions about `global.nodes` are unsafe here.
-- **Verified model discrepancy.** The existing built browser root exposes eight current model versions through [the generated array](../document-models/document-models.ts). The worker [models entry](../document-models/index.ts) exposes twelve, including Account v1 and v2, Issue v1 and `ReactorGroupV1`. The in-process path consumes the root. The worker separately loads the registry models entry. Test both in the packed release with the host's built-ins and upgrade manifests. Ensure both resolve the complete required version set using a codegen-safe packaging step. [The existing test](../tests/sync/connect-models.test.ts) checks only the source barrel.
 
 ## Package distribution and installation
 
@@ -221,7 +173,7 @@ For **the same existing solo workspace** to become available remotely while the 
 **Check before opening stores.** [Desktop bootstrap](../hosts/desktop/plugins/bootstrap.js) can remove its previous store copy on the next successful launch. Keep an independent verified checkpoint through the rollback window, including attachments, credentials and WebView state. [The desktop Reactor](../hosts/desktop/plugins/replica-reactor.js) can restart stored remotes during construction, before the UI runs. Inspect copies with outbound traffic and background jobs disabled. In production, hold unverified bindings before channel initialization and backfill. Compare a valid profile against normal startup on the old release, allowing its usual authorized sync. Require no new remote, upload destination or ownership change from the upgrade itself.
 
 1. **Inventory a consistent copy first.** Back up the complete profile, database, storage objects, private rows, remote configuration, pending operations and drafts. Rehearse restoration in isolation. Enumerate all pages of drives, workspace documents, parent edges, account homes and active and historical memberships. Include unattached, unavailable and locally owned drives, unrelated Connect data, restricted drives and orphaned documents. Compare the graph, registry and derived index separately. A missing index row cannot establish deletion.
-2. **Validate in both directions.** For each primary drive require exactly one distinct workspace child. For each workspace require exactly one primary parent. Deduplicate identical pairs exposed through `child` and `drive/child`. Validate the authoritative graph on the owner and verify the selected pair on the replica. A filtered or incomplete replica cannot prove global uniqueness. Replace first-match selection in [workspace loading and summaries](../ui/lib/workspace.ts) and [driveOf](../subgraphs/issueyard/admin.ts) with explicit resolution. Distinguish read failures, incomplete sync and access denial from an empty result.
+2. **Validate in both directions.** For each primary drive require exactly one distinct workspace child. For each workspace require exactly one primary parent. Deduplicate identical pairs exposed through `child` and `drive/child`. Validate the authoritative graph on the owner and verify the selected pair on the replica. A filtered or incomplete replica cannot prove global uniqueness. Replace first-match selection in [workspace loading and summaries](../ui/lib/workspace.ts) and [primaryDrive](../subgraphs/issueyard/drive-graph.ts) with explicit resolution. Distinguish read failures, incomplete sync and access denial from an empty result.
 3. **Contain exceptions.** If two organizations actually share a physical root, one workspace has two parents or a membership disagrees with the graph, retain every record. Keep unaffected organizations usable. Block new attachment, conversion and unsafe writes for the ambiguous mapping. Report the conflicting IDs to an authorized operator. Preserve access through the prior supported release and a restorable copy. Never pick the first child, auto-split, auto-merge or delete a drive. A reproduced legacy layout needs its own tested repair and rollback before that profile upgrades.
 4. **Compare per organization and across the whole store.** Record IDs, versions, headers, relationships, membership history, grants, operation IDs, signatures, state, issue numbers, attachment hashes and pending work before and after upgrade, restart and restore. Compare by stable IDs, including inaccessible and unrelated records in the protected backup. Allow only explicitly exercised changes. A different count, missing history, silently changed owner, lost queue or newly inaccessible organization blocks release. Verify rollback on a separate restored copy with the previous binary. Preserve any post-upgrade edits before rolling back a live profile.
 
@@ -291,30 +243,11 @@ Require a host-enforced identity boundary for persisted replicas, worker session
 - Check the owner’s minimum version per session and again after reconnect. Preserve the [existing compatibility floor](../packages/agent-client/src/version.ts). Clients before 1.0.12 cannot read Issue v2. Preserving old data does not make those clients compatible. Block new writes for a known mismatch or an unverified identity. Losing the network alone does not invalidate a previously verified offline session. Preserve already queued work for recovery.
 - Authorize each restricted project drive separately. Never infer permission from the main workspace or reveal missing project names. Test access after revocation, direct document reads, generic host actions, downloads and subscriptions. Disable host file drops through app config and test cleanup on unmount. File type filters and hidden buttons cannot enforce policy. An attachment route reachable outside the editor must be protected on the server.
 
-## Delivery sequence and exit criteria
-
-Run desktop preservation and Connect host feasibility in parallel on disposable data. Complete gates 0–4 before general UI extraction. Record the build, environment, observations and failing step for each gate. Stop that release path if a required guarantee is missing.
-
-| Gate | Work and exit criterion |
-| --- | --- |
-| 0a. Drive boundaries | Test local ownership conflicts before attachment and after restart. Verify [restricted project isolation](#restricted-projects-and-other-drives) in actual sync contents and derived counts, including users without project access. |
-| 0b. Desktop baseline | Prove [safe startup and disconnect](#startup-revocation-and-disconnect) and [multi-organization recovery](#protect-existing-multi-organization-profiles) on disposable profiles from real v1.0.12 and v1.0.17 builds with Issue v1 and v2 data. Compare with equivalent startup on the previous release. [The upgrade fixture](../tests/desktop/upgrade-install.test.ts) simulates a version change with one build. Keep it and add a real released build. |
-| 1a. Host prerequisites | Prove the [offline shell and package retention](#offline-operation-is-a-release-requirement) on each target host, [drive selection by ID](#open-the-right-drive-before-mounting-its-editor), approved owner pairing and compatible identity settings. Record any required Connect changes. |
-| 1b. Package and host | Generate a minimal editor with `pnpm exec ph-cli generate app --name "Workspace App" --disable-drag-and-drop`. Preserve the group export. Run [the model test](../tests/sync/connect-models.test.ts), build and install the packed release through a staging registry on an independent Connect. Verify both model entries, cold startup, the approval inside a new drive and read-only access to a seeded drive. Check compatibility errors on a default host. |
-| 2a. Offline and identity | Inventory shared mutable state, storage keys, default-drive API clients and routing in the editor dependency tree. Scope them by session and drive. Test rapid switching with delayed responses. Run the browser restart, upgrade, credential and cross-account tests below with a minimal title editor. Any lost install, missing history, crossed identity or lost offline edit blocks this path. |
-| 2b. Offline browsing | [The browser processor registry](../processors/connect.ts) has no Issueyard index. Build a paged local list over synced documents in both browsers. Test status filtering and opening an unvisited issue after cold restart with 500 and 2,000 issues, then measure 10,000. Avoid a silent size cutoff. Show which documents are still pending. |
-| 3. Owner and scale | Provision a clean dedicated owner from the packaged server integration using Postgres, TLS and object storage. Verify primary-only API scope and concurrent subscriptions, permissions, full restart, public URLs, closed-browser jobs, [backup failure and recovery](#durability-and-recovery) and the measurements below. No fallback to a remote-only browser. |
-| 4. Three-client proof | Fix cloud home discovery and routing. Start with two organizations under one account and link just one drive to all three clients. Then link the second independently. As a non-admin, edit from each and confirm the result on the owner. Repeat with drive-created and cloud-created workspaces and the first project. Pass the round trip below. |
-| 5. Shared screens | Extract the route-independent provider and commands for lists, issues, creation, status and comments. Add boards and plans incrementally. Run parity, shortcut, offline, startup and memory checks after each extraction. Test permissions in command handlers as well as menus and routes. |
-| 6. Release qualification | Repeat on staging with real Renown, storage, backups and restricted drives. Record compatible versions, remaining limits and restore results. Roll out to an opt-in Connect first. Separately qualify a shared Switchboard against an unrelated tenant before claiming coexistence. |
-
-[The current desktop build test](../tests/desktop/build-output.test.ts) forbids all UI code and all published routes in the browser package. At gate 1b replace that broad assertion with an explicit allowlist for shared editor dependencies. Fail on any Connect route, standalone routes, shell startup, sign-in interception, desktop bridges, owner jobs or global theme changes. Prove the standalone route table, desktop startup and browser security policy remain unchanged.
-
-### Separate ownership transfer milestone
+## Separate ownership transfer milestone
 
 **Enable existing solo workspaces to move only after a separate acceptance run.** Reproduce and eliminate the Postgres duplicate-create failure. Protect destination drives before copying. Back up and rehearse restore. Freeze authoritative jobs, drain queues, account for late user edits, verify full histories and relationships, copy and verify attachment bytes and non-rebuildable private rows, and check permissions. Require explicit owner approval for the existing signed `SET_SWITCHBOARD` handover. Prove cancellation before handover and resumable completion afterward, including new bot grants, index rebuild, account owner URL, GitHub reauthorization and agent re-pairing. Verify the old desktop becomes a replica and the next issue gets one number. Never discard the last good copy.
 
-### Required round trip
+## Required round trip
 
 Create a separate browser test project with service workers enabled. [Existing Playwright settings](../tests/e2e/playwright.config.ts) block them. Use [the topology harness](../tests/topology/replica-steps.ts) for the owner and desktop infrastructure. Add a real desktop window client plus two isolated browser profiles for the built custom Connect and external Connect. Use a test identity provider locally and repeat with real credentials on staging.
 
@@ -342,48 +275,6 @@ Create a separate browser test project with service workers enabled. [Existing P
 | Open another drive, switch identity, then return | No token, draft, query, shortcut, stale response or version gate crosses sessions. Connect's other apps retain their normal behavior. |
 | Disable or remove the editor package | Standalone clients keep opening the same workspace. No header rewrite, drive deletion, store reset or ownership change. Preserve pending operations before retiring a host. |
 
-Measure cold and warm startup separately. [Q24 and the performance budgets](specs/06-views-and-navigation.md#performance-budgets) record slow cold sync even at 500 documents. [Q25](spikes/q25/README.md) was unmeasured. Record time to first authorized index row, time to editable detail, full convergence, storage and memory at 500, 2,000 and 10,000 issues. Check the existing 60-second first-list and 500 MB storage criteria at 10,000 issues on 50 Mbit/s. Page the index before full hydration where authorized and load detail on demand. A faster first list cannot stand in for completed sync.
+Measure cold and warm startup separately. [Q24 and the performance budgets](specs/06-views-and-navigation.md#performance-budgets) record slow cold sync even at 500 documents. [Q25](spikes/q25/README.md) has the results of one local run. Record time to first authorized index row, time to editable detail, full convergence, storage and memory at 500, 2,000 and 10,000 issues. Check the existing 60-second first-list and 500 MB storage criteria at 10,000 issues on 50 Mbit/s. Page the index before full hydration where authorized and load detail on demand. A faster first list cannot stand in for completed sync.
 
 Run fast provider, package, policy and endpoint tests on each PR. Keep existing parity screens in CI. Time the new browser smoke test on the project runner, shard or tag longer cases per [AGENTS.md](../AGENTS.md), and run the full desktop, browser, sync and topology suites locally before release. Require the three-client proof on the candidate build even when too long for the PR budget.
-
-### Evidence from this review
-
-I reproduced three failures in isolated checks during the second review at `f4bb2b23`. These are findings against current code. No real account, backup or user profile was changed.
-
-| Check | Observed outcome | Regression test required |
-| --- | --- | --- |
-| Call `membershipStatus` for a member, throw on the members roster read only, then recover. Run the startup status task with a failing home write and a recording detach stub | `MEMBER → REMOVED → MEMBER`. Startup requested removal and then detach despite the failed removal. The stub did not delete data. | Incomplete reads give `UNKNOWN` and zero cleanup calls. Verify actual replicas through restart and regrant. |
-| Give both drives the slug `acme`, list North first and complete an attachment for South. Call dev.20's card slug and lookup helpers and Issueyard's route loader | Both lookup paths selected North. The check exercised helper functions without launching Connect. | Both card and route open South by ID or request disambiguation before editing. |
-| Run a temporary copy of the one-shot backup script under `/bin/sh` with redirected storage and a stub that fails both database dumps | Exit code zero and an empty timestamped backup directory | Return a failure, publish nothing and preserve the prior verified set. Repeat in the deployment image. |
-
-Opus also reported three outcomes from disposable harness runs. An owned drive disappeared from the drive list after it was recorded as a replica and detached. A restricted issue reached a primary-drive peer through a drive relationship. A hidden issue affected visible relation totals and blocked status. Source inspection supports these risks. Preserve the cases as regression tests before enabling joins. No loss in an installed user profile was established.
-
-The focused startup, home, replica and isolation suites passed 30 tests. A separate run with `ISSUEYARD_STACK_TESTS=1` passed the desktop upgrade test, including interrupted startup and the next restart. It changes a version marker using one build. It cannot establish compatibility between two released installers. These results overlap earlier runs.
-
-For the single-organization requirement, **146 tests passed across 16 files**. The new [workspace isolation test](../tests/sync/workspace-isolation.test.ts) created two organizations with the same issue key and one account on an isolated Switchboard. A fresh Reactor peer attached only the second drive and edited its issue. The owner received that edit. The peer then attached the first drive and retained both issues, including the edit. The first issue's global operation history stayed identical and both memberships survived. This demonstrates selective sync for one owner in a Node peer with manually supplied models. A temporary additional run attached both drives before an ordinary member edited South, checked the selected project and absence of account documents before adding North, and resolved `APP-1` separately for each workspace using the owner API. It passed. Add permanent coverage with packed worker models, distinct rosters, all document and relationship histories and users with different memberships. The actual editor with both drives cached, upgrades between released installers, offline browser restart and the three-client round trip remain release gates.
-
-```sh
-pnpm exec vitest run --maxWorkers=2 tests/api/multi-drive-processors.test.ts \
-  tests/api/restricted-project.test.ts tests/api/restricted.test.ts \
-  tests/ui/workspace-open.test.tsx tests/ui/workspace-switcher.test.tsx \
-  document-models/account/ ui/lib/workspace.test.ts tests/sync/workspace-isolation.test.ts --silent
-```
-
-During this review, **25 existing tests passed across five files** for scoped subscriptions, version gates, device sync, GitHub webhooks and roster sync. A non-publishing `npm pack --dry-run --ignore-scripts` inspection of the existing build found browser and Node entries but no executable Switchboard host plugins. These observations are a baseline for gate 1. There is no reviewed release artifact yet.
-
-The earlier two focused Vitest runs yielded **63 passes and one expected failure** across 11 files. They covered the model registry and released fingerprints, version gate, hosted image config, desktop drive attachment, replica records, offline numbering and revocation, trusted-team access, and move transfer and cleanup helpers. The expected failure is [non-member attachment access in trusted-team mode](../tests/api/trusted-team-roles.test.ts). Retest both enforcement configurations and both relationship shapes before releasing shared attachment access.
-
-```sh
-pnpm exec vitest run --maxWorkers=2 tests/api/index-changes-scope.test.ts \
-  tests/api/client-version.test.ts tests/api/device-sync.test.ts \
-  tests/api/github-webhooks.test.ts tests/api/roster-sync.test.ts --silent
-pnpm exec vitest run --maxWorkers=2 tests/sync/connect-models.test.ts \
-  tests/sync/numbers.test.ts tests/sync/offline-revocation.test.ts \
-  tests/api/replica-attach.test.ts tests/api/trusted-team-roles.test.ts \
-  ui/lib/window-reactor.test.ts deploy/connect/config.test.ts --silent
-pnpm exec vitest run --maxWorkers=2 document-models/released-versions.test.ts \
-  tests/ui/update-required.test.tsx tests/api/move-transfer.test.ts \
-  tests/api/move-forget.test.ts --silent
-```
-
-These checks did not run a deployed cloud, generic editor, installer upgrade or cross-process move. [The earlier rehearsal](../deploy/rehearsal/RESULTS.md) used stand-ins and [the replica spike](spikes/s1-replica-plugin/README.md) used an earlier Powerhouse build. Treat the proposed three-client path as unverified until the acceptance run succeeds.

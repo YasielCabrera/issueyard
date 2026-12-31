@@ -5,36 +5,22 @@
 // roster gets no row and reads nothing; one added to it does; and a guest in
 // the roster reads the drive but can't add a document to it.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
+import { LIST_ISSUES } from "../harness/graphql.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import { permissionTables } from "../harness/restricted/index.js";
 import {
+  expectOk,
+  setRole,
   startTracker,
   until,
-  type GraphQLResult,
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
-import {
-  startClientPeer,
-  type ClientPeer,
-} from "../harness/two-reactors/index.js";
+import { trackerPeer } from "../harness/tracker/peer.js";
+import type { ClientPeer } from "../harness/two-reactors/index.js";
 
-const SET_ROLE = `mutation ($input: SetRoleInput!) { setRole(input: $input) }`;
 const CREATE_RESTRICTED = `mutation ($workspaceId: PHID!) {
   createProject(input: { workspaceId: $workspaceId, key: "VAULT", name: "Vault", restricted: true }) { projectId driveId }
-}`;
-const LIST = `query ($workspaceId: PHID!) {
-  listIssues(query: { workspaceId: $workspaceId, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }) {
-    rows { id title }
-  }
 }`;
 
 let tracker: Tracker;
@@ -48,24 +34,8 @@ let driveId: string;
 let hiddenId: string;
 const peers: ClientPeer[] = [];
 
-const expectOk = <T>(result: GraphQLResult<T>): T => {
-  expect(result.errors).toEqual([]);
-  return result.data!;
-};
-
-const setRole = (member: TestIdentity, role: string, projectIds: string[]) =>
-  tracker.call(
-    SET_ROLE,
-    {
-      input: {
-        workspaceId: workspace.workspaceId,
-        address: member.address,
-        role,
-        projectIds,
-      },
-    },
-    alice,
-  );
+const setProjectRole = (member: TestIdentity, role: string) =>
+  setRole(tracker, alice, workspace, member, role, [projectId]);
 
 const row = (member: TestIdentity) =>
   permissionTables(tracker).getUserPermission(
@@ -76,34 +46,14 @@ const row = (member: TestIdentity) =>
 const titles = async (caller: TestIdentity) =>
   (
     await tracker.call<{ listIssues: { rows: { title: string }[] } }>(
-      LIST,
+      LIST_ISSUES,
       { workspaceId: workspace.workspaceId },
       caller,
     )
   ).data?.listIssues.rows.map((entry) => entry.title);
 
 async function peerOf(identity: TestIdentity) {
-  const [group, drive] = await Promise.all(
-    ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
-      tracker.switchboard.client.read.getDocumentModelModule(type),
-    ),
-  );
-  const peer = await startClientPeer({
-    name: identity.name,
-    identity,
-    renown: tracker.renown,
-    switchboard: tracker.switchboard,
-    documentModels: [
-      group,
-      drive,
-      AccountV1,
-      ProjectV1,
-      IssueV1,
-      IssueV2,
-      ViewV1,
-      WorkspaceV1,
-    ],
-  });
+  const peer = await trackerPeer(tracker, identity.name, identity);
   peers.push(peer);
   return peer;
 }
@@ -135,8 +85,8 @@ beforeAll(async () => {
       createProject: { projectId: string; driveId: string };
     }>(CREATE_RESTRICTED, { workspaceId: workspace.workspaceId }, alice),
   ).createProject);
-  expectOk(await setRole(bob, "MEMBER", [projectId]));
-  expectOk(await setRole(gina, "GUEST", [projectId]));
+  expectOk(await setProjectRole(bob, "MEMBER"));
+  expectOk(await setProjectRole(gina, "GUEST"));
   hiddenId = await tracker.createIssue(
     { ...workspace, driveId },
     projectId,
@@ -163,14 +113,14 @@ describe("a restricted project made by createProject", () => {
     );
     expect(await titles(bob)).toEqual(["Rotate the signing key"]);
     const selected = await tracker.call(
-      LIST,
+      LIST_ISSUES,
       { workspaceId: workspace.workspaceId },
       bob,
       { "x-issueyard-drive-id": workspace.driveId },
     );
     expect(expectOk(selected)).toEqual({ listIssues: { rows: [] } });
     const mismatched = await tracker.call(
-      LIST,
+      LIST_ISSUES,
       { workspaceId: workspace.workspaceId },
       bob,
       { "x-issueyard-drive-id": driveId },
@@ -184,7 +134,7 @@ describe("a restricted project made by createProject", () => {
       await outsider.client.read.get(hiddenId).catch(() => null),
     ).toBeNull();
 
-    expectOk(await setRole(carol, "MEMBER", [projectId]));
+    expectOk(await setProjectRole(carol, "MEMBER"));
     expect(await row(carol)).toBe("WRITE");
     await attached(await peerOf(carol));
     expect(await titles(carol)).toEqual(["Rotate the signing key"]);

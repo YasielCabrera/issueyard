@@ -398,12 +398,9 @@ function BackupList(props: {
                 />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <p className="text-sm tabular-nums">
-                    {t(
-                      backup.beforeRestore
-                        ? "settings.restore.list.before"
-                        : "settings.restore.list.backup",
-                      { when },
-                    )}
+                    {backup.beforeRestore
+                      ? t("settings.restore.list.before", { when })
+                      : when}
                   </p>
                   <ShortValue
                     short={[
@@ -457,9 +454,7 @@ function LastRestore(props: { state: RestoreState }) {
           <p className="tabular-nums">
             {t("settings.restore.made", {
               when: formatDateTime(last.at),
-              backup: last.backup.createdAt
-                ? formatDateTime(last.backup.createdAt)
-                : folderName(last.source),
+              backup: nameOf({ ...last.backup, path: last.source }),
             })}
           </p>
           <Folder

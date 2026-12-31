@@ -1,7 +1,13 @@
 import { consoleLogin, type Renown } from "@renown/sdk/node";
 import { chmodSync, existsSync } from "node:fs";
 import path from "node:path";
-import { installDir, installOwner } from "./bootstrap-claim.js";
+import {
+  errorResponse,
+  installDir,
+  logLine,
+  requireOwner,
+  type Caller,
+} from "./bootstrap-claim.js";
 import { keepVerified } from "./kept-credentials.js";
 import { desktopCredentialKeep } from "./renown-read-model.js";
 
@@ -161,8 +167,6 @@ export class HostKeyDelegation {
   }
 }
 
-export type HostKeyCaller = { address: string } | undefined;
-
 export type HostKeyRouteDeps = {
   dir: string;
   allowedOrigin: string;
@@ -170,9 +174,7 @@ export type HostKeyRouteDeps = {
   warn: (line: string) => void;
 };
 
-function errorResponse(status: number, code: string, message: string) {
-  return Response.json({ error: { code, message } }, { status });
-}
+const COMPONENT = "route:bootstrap-host-key";
 
 /**
  * `GET` and `POST /api/issueyard/bootstrap/host-key` (spec 15, step 8).
@@ -185,33 +187,15 @@ function errorResponse(status: number, code: string, message: string) {
 export function handleHostKey(
   action: "status" | "start" | "restart",
   origin: string | null,
-  caller: HostKeyCaller,
+  caller: Caller,
   deps: HostKeyRouteDeps,
 ): Response {
-  if (!caller) {
-    return errorResponse(401, "UNAUTHENTICATED", "Sign in first.");
-  }
-  const actor = caller.address.toLowerCase();
-  if (origin !== null && origin !== deps.allowedOrigin) {
-    deps.warn(logLine("host_key_refused_origin", actor, { origin }));
-    return errorResponse(
-      403,
-      "ORIGIN_NOT_ALLOWED",
-      "This origin may not call the local Switchboard.",
-    );
-  }
-  const owner = installOwner(deps.dir);
-  if (!owner) {
-    return errorResponse(409, "NOT_CLAIMED", "Claim this install first.");
-  }
-  if (owner !== actor) {
-    deps.warn(logLine("host_key_refused_caller", actor, {}));
-    return errorResponse(
-      403,
-      "NOT_OWNER",
-      "Only the install's owner may delegate its key.",
-    );
-  }
+  const owner = requireOwner(origin, caller, deps, {
+    component: COMPONENT,
+    event: "host_key",
+    notOwner: "Only the install's owner may delegate its key.",
+  });
+  if (typeof owner !== "string") return owner;
   if (!deps.delegation) {
     return errorResponse(
       503,
@@ -229,13 +213,9 @@ export function handleHostKey(
 /** The delegation of this desktop's host key, or undefined when the Switchboard has no identity. */
 export function desktopDelegation(
   renown: Renown | undefined,
-  env: NodeJS.ProcessEnv = process.env,
 ): HostKeyDelegation | undefined {
   if (!renown) return undefined;
-  const credentialFile = path.join(
-    path.dirname(installDir(env)),
-    ".renown.json",
-  );
+  const credentialFile = path.join(path.dirname(installDir()), ".renown.json");
   return new HostKeyDelegation(renown, {
     now: () => new Date(),
     onDelegated: () => {
@@ -245,13 +225,13 @@ export function desktopDelegation(
       const user = renown.user;
       if (user?.credential) {
         keepVerified(
-          desktopCredentialKeep(env),
+          desktopCredentialKeep(),
           user.credential,
           user.chainId,
-          new Date(),
         ).catch((error: unknown) =>
           console.warn(
-            logLine("host_key_not_kept", user.address.toLowerCase(), {
+            logLine(COMPONENT, "host_key_not_kept", {
+              actor: user.address.toLowerCase(),
               message: error instanceof Error ? error.message : String(error),
             }),
           ),
@@ -263,25 +243,10 @@ export function desktopDelegation(
         JSON.stringify({
           ts: new Date().toISOString(),
           level: "info",
-          component: "route:bootstrap-host-key",
+          component: COMPONENT,
           event,
           ...fields,
         }),
       ),
-  });
-}
-
-function logLine(
-  event: string,
-  actor: string,
-  fields: Record<string, unknown>,
-) {
-  return JSON.stringify({
-    ts: new Date().toISOString(),
-    level: "warn",
-    component: "route:bootstrap-host-key",
-    event,
-    actor,
-    ...fields,
   });
 }

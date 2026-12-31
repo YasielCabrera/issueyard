@@ -71,6 +71,11 @@ export function consumeSearch(
   );
 }
 
+/** One `listIssueIds` call: 10 a minute per address (14 §9). */
+export function consumeIssueIds(address: string): Slot {
+  return take(`listIssueIds:${address}`, 1, 10, Date.now());
+}
+
 /**
  * `count` writes of a session, all or none: a write call is one, and
  * `iy_issue_create_many` one per item. `iy_commit` isn't one.

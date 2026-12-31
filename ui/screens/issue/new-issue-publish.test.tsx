@@ -1,46 +1,22 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { Project } from "document-models/project";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { TooltipProvider } from "../../components/ui/tooltip.js";
 import type { IssueAction } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { ALICE, AT, apply, project, workspace } from "../testing/documents.js";
+import { ALICE, workspace, boundProject } from "../testing/documents.js";
 import { noAttachments } from "../testing/issue-harness.js";
 import { NewIssueDialog, type NewIssuePrefill } from "./new-issue-dialog.js";
 import type { IssueWriter } from "./writer.js";
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 afterEach(() => {
   cleanup();
   localStorage.clear();
 });
 
 function setup(prefill: Partial<NewIssuePrefill>) {
-  const iy = apply(Project, project({ key: "IY" }), [
-    Project.actions.addRepository({
-      repository: {
-        id: "repo-1",
-        host: "github.com",
-        owner: "acme",
-        name: "api",
-        githubRepoId: 7,
-        connectionId: "c1",
-        syncMode: "TWO_WAY",
-        intakeStatusId: "iy-backlog",
-        importClosedSince: null,
-        isDefault: true,
-        publishNewIssues: true,
-      },
-      at: AT,
-    }),
-  ]);
+  const iy = boundProject();
   const created: IssueAction[][] = [];
   const writer: IssueWriter = {
     newIssueId: () => Promise.resolve("new-1"),
@@ -49,7 +25,6 @@ function setup(prefill: Partial<NewIssuePrefill>) {
       return Promise.resolve();
     },
     execute: () => Promise.resolve(),
-    moveNode: () => Promise.resolve(),
   };
   render(
     <TooltipProvider>
@@ -63,7 +38,6 @@ function setup(prefill: Partial<NewIssuePrefill>) {
         projects={[iy]}
         issues={[]}
         driveId="drive"
-        folders={new Map()}
         me={ALICE}
         role="owner"
         writer={writer}

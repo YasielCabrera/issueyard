@@ -23,9 +23,7 @@ export function inboxLine(
       return `${who(names)} mentioned you in ${/^[aeiou]/.test(place) ? "an" : "a"} ${place}${excerpt}`;
     }
     case "commented":
-      return names.excerpt
-        ? `${who(names)} commented: ${names.excerpt}`
-        : `${who(names)} commented`;
+      return `${who(names)} commented${excerpt}`;
     case "status_changed":
       return `${who(names)} changed status: ${names.fromStatus ?? "?"} → ${names.toStatus ?? "?"}`;
     case "reacted":

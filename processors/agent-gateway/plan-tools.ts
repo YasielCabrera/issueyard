@@ -170,7 +170,7 @@ async function failedWrites(ctx: Ctx, planId: string) {
     .filter(
       (operation) =>
         operation.error &&
-        operation.signer?.appKey === ctx.session.agent.appKey &&
+        operation.appKey === ctx.session.agent.appKey &&
         Date.parse(operation.timestampUtcMs) >= since,
     )
     .map((operation) => ({

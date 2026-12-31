@@ -1,8 +1,4 @@
-import {
-  RelationalDbProcessor,
-  type IRelationalDb,
-  type ProcessorFilter,
-} from "@powerhousedao/shared/processors";
+import { RelationalDbProcessor } from "@powerhousedao/shared/processors";
 import type { OperationWithContext } from "document-model";
 import { up } from "./migrations.js";
 import type { NotifierEngine } from "./engine.js";
@@ -15,15 +11,6 @@ import type { DB } from "./schema.js";
  */
 export class Notifier extends RelationalDbProcessor<DB> {
   engine: NotifierEngine | undefined;
-
-  constructor(
-    namespace: string,
-    filter: ProcessorFilter,
-    relationalDb: IRelationalDb<DB>,
-    driveId: string,
-  ) {
-    super(namespace, filter, relationalDb, driveId);
-  }
 
   override onOperations(operations: OperationWithContext[]): Promise<void> {
     return this.engine?.onOperations(operations) ?? Promise.resolve();

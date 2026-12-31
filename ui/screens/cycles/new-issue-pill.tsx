@@ -3,10 +3,8 @@ import { cn } from "../../lib/utils.js";
 import { useOptionalWorkspace } from "../../lib/workspace-context.js";
 import { t } from "../../strings/index.js";
 import { Picker } from "../issue/picker.js";
-import { cycleItems } from "./issue-cycle.js";
+import { cycleItems, NONE } from "./issue-cycle.js";
 import { utcDay } from "./model.js";
-
-const NONE = "none";
 
 /** The New issue dialog's Cycle pill: active and upcoming cycles of the draft's project. */
 export function CyclePill(props: {

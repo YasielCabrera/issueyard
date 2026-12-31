@@ -101,22 +101,16 @@ export function toolFailure(error: ToolError) {
   );
 }
 
-/** `invalid_input` for arguments that don't fit `tools.json`; an enum miss lists the allowed values. */
-function schemaError(
-  shape: NonNullable<ReturnType<typeof inputError>>,
-): ToolError {
-  return invalid(shape.field, shape.message, {
-    ...(shape.index === undefined ? {} : { index: shape.index }),
-    ...(shape.allowed ? { allowed: shape.allowed } : {}),
-  });
-}
-
-async function readBody(req: IncomingMessage): Promise<string | undefined> {
+/** The body as text, or undefined above `max` bytes. */
+export async function readBody(
+  req: IncomingMessage,
+  max: number,
+): Promise<string | undefined> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_REQUEST_BYTES) return undefined;
+    if (size > max) return undefined;
     chunks.push(Buffer.from(chunk as Buffer));
   }
   return Buffer.concat(chunks).toString("utf8");
@@ -277,7 +271,7 @@ export async function handleMcp(
     send(res, rpcError(null, -32000, "This server answers POST only.", 405));
     return;
   }
-  const text = await readBody(req);
+  const text = await readBody(req, MAX_REQUEST_BYTES);
   if (text === undefined) {
     send(res, rpcError(null, -32600, "The request is larger than 1 MiB.", 413));
     return;
@@ -368,7 +362,7 @@ async function answer(
         ),
       );
     const shape = inputError(name, args);
-    if (shape) return fail(schemaError(shape));
+    if (shape) return fail({ code: "invalid_input", ...shape });
     if (isWriteTool(name)) {
       const slot = consumeWrite(
         session.agent.appKey,
@@ -476,7 +470,7 @@ async function commit(
   const fail = (error: ToolError) => ({ kind: "error" as const, error });
   if (session.access === "read-only") return fail(readOnly(session));
   const shape = inputError("iy_commit", args);
-  if (shape) return fail(schemaError(shape));
+  if (shape) return fail({ code: "invalid_input", ...shape });
   const committed = await commitBatch(deps.db, deps, {
     prepareId: String(args.prepareId),
     workspaceId: session.workspace.id,

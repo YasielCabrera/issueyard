@@ -1,18 +1,23 @@
 // A desktop stack seeded as its owner: a claimed install with a delegated
 // host key, and a numbered issue with a comment and an attachment. Shared by
 // the stack tests that restart or restore a desktop (15 criteria 14 and 21).
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import { Issue } from "../../document-models/issue/index.js";
 import { seedTracker } from "../../scripts/seed/tracker.js";
+import { download, hashOf, uploadBytes } from "../harness/attachments.ts";
+import { postGraphql } from "../harness/graphql.ts";
 import type { RenownDouble, TestIdentity } from "../harness/renown/index.ts";
 import type { DesktopStack } from "./stack.ts";
-import { hostKeyRoute } from "./switchboard-client.ts";
+import {
+  claimAndDelegate as claimAsOwner,
+  switchboardGraphql,
+} from "./switchboard-client.ts";
 
 export const BYTES = new TextEncoder().encode(
   `the attachment that must survive the upgrade ${randomUUID()}`,
 );
-export const hash = createHash("sha256").update(BYTES).digest("hex");
+export const hash = hashOf(BYTES);
 
 export type Seeded = {
   workspaceId: string;
@@ -47,54 +52,15 @@ export function seededDesktop(people: {
     query: string,
     variables: Record<string, unknown> = {},
   ): Promise<T> => {
-    const response = await fetch(`${stack.switchboardUrl}/graphql/r`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${await people.owner().bearerToken()}`,
-      },
-      body: JSON.stringify({ query, variables }),
-    });
-    const body = (await response.json()) as {
-      data?: T;
-      errors?: unknown[];
-    };
-    if (!body.data || body.errors?.length)
-      throw new Error(JSON.stringify(body.errors));
-    return body.data;
+    const token = await people.owner().bearerToken();
+    return switchboardGraphql(stack.switchboardUrl, token).query<T>(
+      query,
+      variables,
+    );
   };
 
-  async function claimAndDelegate(stack: DesktopStack) {
-    const token = await people.owner().bearerToken();
-    const claimed = await fetch(
-      `${stack.switchboardUrl}/api/issueyard/bootstrap/claim`,
-      {
-        method: "POST",
-        headers: {
-          authorization: `Bearer ${token}`,
-          origin: stack.connectUrl,
-        },
-      },
-    );
-    expect(claimed.status).toBe(200);
-    const started = await hostKeyRoute(
-      stack.switchboardUrl,
-      token,
-      "start",
-      stack.connectUrl,
-    );
-    await people
-      .renown()
-      .approveConsole(started.body.approveUrl ?? "", people.owner().name);
-    await waitFor(
-      async () =>
-        (await hostKeyRoute(stack.switchboardUrl, token, "status")).body
-          .state === "delegated"
-          ? true
-          : undefined,
-      "the host key delegation",
-    );
-  }
+  const claimAndDelegate = (stack: DesktopStack) =>
+    claimAsOwner(stack, people.renown(), people.owner());
 
   /** A numbered issue with a comment and an attachment, as the owner. */
   async function seed(stack: DesktopStack): Promise<Seeded> {
@@ -114,30 +80,12 @@ export function seededDesktop(people: {
     }, "the numbered issue");
     const comment = `a comment that must survive ${randomUUID()}`;
     const at = new Date().toISOString();
-    const execute = (action: {
-      id: string;
-      type: string;
-      timestampUtcMs: string;
-      input: unknown;
-      scope: string;
-    }) =>
-      reactor(
-        stack,
-        `mutation ($id: String!, $actions: [ActionInput!]!) { execute(documentIdOrSlug: $id, actions: $actions) { id } }`,
-        {
-          id: listed.id,
-          actions: [
-            {
-              id: action.id,
-              type: action.type,
-              timestampUtcMs: action.timestampUtcMs,
-              input: action.input,
-              scope: action.scope,
-            },
-          ],
-        },
-      );
+    const { execute } = switchboardGraphql(
+      stack.switchboardUrl,
+      await people.owner().bearerToken(),
+    );
     await execute(
+      listed.id,
       Issue.actions.addComment({
         id: randomUUID(),
         body: comment,
@@ -146,6 +94,7 @@ export function seededDesktop(people: {
       }),
     );
     await execute(
+      listed.id,
       Issue.actions.addAttachment({
         id: randomUUID(),
         ref: `attachment://v1:${hash}`,
@@ -155,35 +104,10 @@ export function seededDesktop(people: {
         at,
       } as never),
     );
-    const headers = {
-      authorization: `Bearer ${await people.owner().bearerToken()}`,
-    };
-    const reserved = await fetch(
-      `${stack.switchboardUrl}/attachments/reservations`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json", ...headers },
-        body: JSON.stringify({
-          mimeType: "text/plain",
-          fileName: "survivor.txt",
-          clientHash: hash,
-          sizeBytes: BYTES.length,
-        }),
-      },
-    );
-    expect(reserved.status).toBe(201);
-    const { reservationId } = (await reserved.json()) as {
-      reservationId: string;
-    };
-    const uploaded = await fetch(
-      `${stack.switchboardUrl}/attachments/reservations/${reservationId}`,
-      {
-        method: "PUT",
-        headers: { "content-type": "application/octet-stream", ...headers },
-        body: BYTES,
-      },
-    );
-    expect(uploaded.status).toBe(200);
+    await uploadBytes(stack.switchboardUrl, people.owner(), BYTES, {
+      mimeType: "text/plain",
+      fileName: "survivor.txt",
+    });
     return {
       workspaceId,
       driveId,
@@ -199,24 +123,18 @@ export function seededDesktop(people: {
     workspaceId: string,
     projectId: string,
   ) {
-    const response = await fetch(`${stack.switchboardUrl}/graphql/issueyard`, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${await people.owner().bearerToken()}`,
-      },
-      body: JSON.stringify({
-        query: `query ($w: PHID!, $p: PHID) {
-            listIssues(query: { workspaceId: $w, projectId: $p, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }, first: 10) {
-              rows { id key }
-            }
-          }`,
-        variables: { w: workspaceId, p: projectId },
-      }),
-    });
-    const body = (await response.json()) as {
-      data?: { listIssues: { rows: { id: string; key: string | null }[] } };
-    };
+    const { body } = await postGraphql<{
+      listIssues: { rows: { id: string; key: string | null }[] };
+    }>(
+      `${stack.switchboardUrl}/graphql/issueyard`,
+      `query ($w: PHID!, $p: PHID) {
+        listIssues(query: { workspaceId: $w, projectId: $p, ordering: { field: MANUAL, direction: ASC }, today: "2026-12-02", timeZone: "UTC" }, first: 10) {
+          rows { id key }
+        }
+      }`,
+      { w: workspaceId, p: projectId },
+      { token: await people.owner().bearerToken() },
+    );
     return body.data?.listIssues.rows ?? [];
   }
 
@@ -250,16 +168,14 @@ export function seededDesktop(people: {
     const { comments, attachments } = document.document.state.global;
     expect(comments.map((c) => c.body)).toEqual([seeded.comment]);
     expect(attachments.map((a) => a.ref)).toEqual([`attachment://v1:${hash}`]);
-    const download = await fetch(
-      `${stack.switchboardUrl}/attachments/${hash}?documentId=${seeded.issueId}`,
-      {
-        headers: {
-          authorization: `Bearer ${await people.owner().bearerToken()}`,
-        },
-      },
+    const downloaded = await download(
+      stack.switchboardUrl,
+      people.owner(),
+      BYTES,
+      seeded.issueId,
     );
-    expect(download.status).toBe(200);
-    expect(new Uint8Array(await download.arrayBuffer())).toEqual(BYTES);
+    expect(downloaded.status).toBe(200);
+    expect(new Uint8Array(await downloaded.arrayBuffer())).toEqual(BYTES);
   }
 
   return { reactor, claimAndDelegate, seed, listIssues, expectDataIntact };

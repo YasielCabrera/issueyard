@@ -21,18 +21,21 @@ import {
   readFileSync,
   renameSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import {
   backupSources,
+  logFor,
   makeBackup,
   matchesDigests,
   runRequestedBackup,
+  writeJson,
 } from "./backup.js";
 import { runRequestedRestore } from "./restore.js";
+
+const log = logFor("bootstrap");
 
 /**
  * Where the plugin publishes the Switchboard's own Renown instance (the host
@@ -72,11 +75,7 @@ export const SECRETS = {
  * @property {{ from: string, to: string }} [pendingUpgrade] Set when the stores were copied, until the new release is ready.
  */
 
-/**
- * @typedef {object} BootstrapLogger
- * @property {(message: string) => void} info
- * @property {(message: string) => void} warn
- */
+/** @typedef {import("./backup.js").PluginLogger} PluginLogger */
 
 /** `${userData}/.ph/issueyard`, the folder of the install record and the fallback secrets file. */
 export function installDir(env = process.env) {
@@ -98,21 +97,6 @@ export function readInstallRecord(dir) {
 }
 
 /**
- * Writes `value` as JSON readable by its owner only, through a rename so a
- * crash never leaves half a file.
- * @param {string} file
- * @param {unknown} value
- */
-export function writePrivateJson(file, value) {
-  const temporary = `${file}.${process.pid}.tmp`;
-  writeFileSync(temporary, `${JSON.stringify(value, null, 2)}\n`, {
-    mode: 0o600,
-  });
-  chmodSync(temporary, 0o600);
-  renameSync(temporary, file);
-}
-
-/**
  * @typedef {SecretStore & { remove: (item: string) => void }} FileSecretStore
  */
 
@@ -130,12 +114,12 @@ export function fileSecretStore(dir) {
   return {
     kind: "file",
     get: (item) => read()[item] ?? null,
-    set: (item, value) => writePrivateJson(file, { ...read(), [item]: value }),
+    set: (item, value) => writeJson(file, { ...read(), [item]: value }),
     remove: (item) => {
       const rest = read();
       delete rest[item];
       if (Object.keys(rest).length === 0) rmSync(file, { force: true });
-      else writePrivateJson(file, rest);
+      else writeJson(file, rest);
     },
   };
 }
@@ -147,7 +131,7 @@ export function fileSecretStore(dir) {
  * store, and the next start, which finds the same value in both, finishes the
  * move. When both hold an item with different values, the keychain's wins
  * and the file is left as it is. Logs item names, never values.
- * @param {{ file: FileSecretStore, keychain: SecretStore, logger: BootstrapLogger }} input
+ * @param {{ file: FileSecretStore, keychain: SecretStore, logger: PluginLogger }} input
  * @returns {Set<string>} The items the move failed for, whose value stays in the file.
  */
 export function moveSecretsToKeychain({ file, keychain, logger }) {
@@ -189,7 +173,7 @@ export function moveSecretsToKeychain({ file, keychain, logger }) {
  * `secrets.json`. With one, an install that is not fresh first moves what the
  * file holds into the keychain; an item whose move failed is read from the
  * file until a later start moves it.
- * @param {{ dir: string, keychain: SecretStore | null, fresh: boolean, logger: BootstrapLogger }} input
+ * @param {{ dir: string, keychain: SecretStore | null, fresh: boolean, logger: PluginLogger }} input
  * @returns {SecretStore}
  */
 export function secretStore({ dir, keychain, fresh, logger }) {
@@ -405,7 +389,7 @@ function readCheckpoints(recovery) {
  * A full, verifiable restore point outside `.ph`, with the identity and the
  * attachments. It is an extra beside `previous/`: when it can't be made, as
  * on a full disk, the app still starts.
- * @param {{ phDir: string, recovery: string, from: string, running: string, logger: BootstrapLogger }} input
+ * @param {{ phDir: string, recovery: string, from: string, running: string, logger: PluginLogger }} input
  * @returns {string | null} The folder's name in `recovery`.
  */
 function makeCheckpoint({ phDir, recovery, from, running, logger }) {
@@ -424,7 +408,7 @@ function makeCheckpoint({ phDir, recovery, from, running, logger }) {
       storesVersion: version,
     });
     const name = path.basename(made);
-    writePrivateJson(path.join(recovery, CHECKPOINTS), [
+    writeJson(path.join(recovery, CHECKPOINTS), [
       ...readCheckpoints(recovery),
       name,
     ]);
@@ -453,7 +437,7 @@ function pruneCheckpoints(recovery) {
   if (made.length <= 2) return;
   for (const name of made.slice(0, -2))
     rmSync(path.join(recovery, name), { recursive: true, force: true });
-  writePrivateJson(path.join(recovery, CHECKPOINTS), made.slice(-2));
+  writeJson(path.join(recovery, CHECKPOINTS), made.slice(-2));
 }
 
 /**
@@ -465,7 +449,7 @@ function pruneCheckpoints(recovery) {
  * copy is built in a `.partial` folder and renamed, a finished copy is never
  * made again (the failed start may have changed the stores since), and
  * deleting is repeatable. A separate full recovery point survives cleanup.
- * @param {{ dir: string, running: string, logger: BootstrapLogger }} input
+ * @param {{ dir: string, running: string, logger: PluginLogger }} input
  */
 export function prepareUpgrade({ dir, running, logger }) {
   const previousDir = path.join(dir, "previous");
@@ -531,14 +515,14 @@ export function prepareUpgrade({ dir, running, logger }) {
   }
   // Before the recovery point, which can take minutes: a start that dies
   // during it must still count as a started upgrade.
-  writePrivateJson(path.join(dir, "version.json"), {
+  writeJson(path.join(dir, "version.json"), {
     ...record,
     pendingUpgrade: { from, to: running },
   });
   if (copied)
     log(logger, "info", "stores_copied", { from, to: running, stores });
   if (!recoveryReceipt(target, recovery)) {
-    writePrivateJson(path.join(target, RECEIPT), {
+    writeJson(path.join(target, RECEIPT), {
       backup: makeCheckpoint({ phDir, recovery, from, running, logger }),
       sameStores: copied,
     });
@@ -547,12 +531,12 @@ export function prepareUpgrade({ dir, running, logger }) {
 
 /**
  * At `onDrivesReady`: the stores opened and migrated on this release.
- * @param {{ dir: string, running: string, logger: BootstrapLogger }} input
+ * @param {{ dir: string, running: string, logger: PluginLogger }} input
  */
 export function recordReady({ dir, running, logger }) {
   const pending = readReleaseRecord(dir)?.pendingUpgrade;
   if (pending && pending.to !== running) return;
-  writePrivateJson(path.join(dir, "version.json"), {
+  writeJson(path.join(dir, "version.json"), {
     version: running,
     lastGoodVersion: running,
   });
@@ -618,7 +602,7 @@ export function requestedPort(env, record) {
  * @property {SecretStore | null} keychain
  * @property {BootstrapConfig} config
  * @property {{ attachmentServiceUrl?: string | undefined }} options
- * @property {BootstrapLogger} logger
+ * @property {PluginLogger} logger
  * @property {string | null} version The running release; null skips the stores' copy.
  * @property {Date} [now]
  */
@@ -690,27 +674,9 @@ export function bootstrap({
 }
 
 /**
- * @param {BootstrapLogger} logger
- * @param {"info" | "warn"} level
- * @param {string} event
- * @param {Record<string, unknown>} fields
- */
-function log(logger, level, event, fields) {
-  logger[level](
-    JSON.stringify({
-      ts: new Date().toISOString(),
-      level,
-      component: "bootstrap",
-      event,
-      ...fields,
-    }),
-  );
-}
-
-/**
  * The context fields this plugin reads.
  * @typedef {object} BootstrapContext
- * @property {BootstrapLogger} logger
+ * @property {PluginLogger} logger
  * @property {BootstrapConfig} config
  * @property {{ attachmentServiceUrl?: string | undefined }} options
  * @property {unknown} [renown] The Switchboard's Renown instance, null when its identity failed to load.
@@ -732,7 +698,7 @@ export const configSchema = z.strictObject({
  * here, so the Switchboard signs with the restored key (spec 15 "Desktop
  * backup").
  * @param {BootstrapPluginConfig} config
- * @returns {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown, ctx: BootstrapContext) => Promise<unknown>, onDrivesReady: (ctx: { logger: BootstrapLogger }) => Promise<void> }, BootstrapPluginConfig>}
+ * @returns {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown, ctx: BootstrapContext) => Promise<unknown>, onDrivesReady: (ctx: { logger: PluginLogger }) => Promise<void> }, BootstrapPluginConfig>}
  */
 export default (config) => {
   runRequestedRestore({
@@ -746,7 +712,7 @@ export default (config) => {
 
 /**
  * @param {BootstrapPluginConfig} config
- * @returns {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown, ctx: BootstrapContext) => Promise<unknown>, onDrivesReady: (ctx: { logger: BootstrapLogger }) => Promise<void> }, BootstrapPluginConfig>}
+ * @returns {import("@powerhousedao/host-core").HostPlugin<{ transformServerOptions: (options: unknown, ctx: BootstrapContext) => Promise<unknown>, onDrivesReady: (ctx: { logger: PluginLogger }) => Promise<void> }, BootstrapPluginConfig>}
  */
 const plugin = (config) => ({
   name: "issueyard-bootstrap",

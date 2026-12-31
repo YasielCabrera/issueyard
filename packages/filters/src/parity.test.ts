@@ -237,6 +237,11 @@ const CASES: Case[] = [
     expected: ["t1", "t2", "t3", "t5"],
   },
   {
+    name: "me or nobody",
+    set: all(c("assignee", "is", ["me", null])),
+    expected: ["t1", "t2", "t3", "t5"],
+  },
+  {
     name: "me matches the mapped GitHub login",
     set: all(c("assignee", "is", ["me"])),
     expected: ["t1", "t3"],
@@ -524,29 +529,15 @@ beforeAll(async () => {
 
   await db
     .insertInto("cycles")
-    .values([
-      {
-        project_id: "p1",
-        id: "c1",
-        start_date: "2026-12-01",
-        end_date: "2026-12-14",
-        completed_at: null,
-      },
-      {
-        project_id: "p1",
-        id: "c2",
-        start_date: "2026-12-15",
-        end_date: "2026-12-28",
-        completed_at: null,
-      },
-      {
-        project_id: "p2",
-        id: "c1",
-        start_date: "2026-12-01",
-        end_date: "2026-12-14",
-        completed_at: new Date("2026-12-01T12:00:00Z"),
-      },
-    ])
+    .values(
+      CYCLES.map((cycle) => ({
+        project_id: cycle.project,
+        id: cycle.id,
+        start_date: cycle.start,
+        end_date: cycle.end,
+        completed_at: cycle.done ? new Date("2026-12-01T12:00:00Z") : null,
+      })),
+    )
     .execute();
   await db
     .insertInto("initiatives")
@@ -637,6 +628,7 @@ afterAll(async () => {
 
 describe("filter parity", () => {
   // AC 06-8
+  // AC 06-9
   // AC 09-19
   it.each(CASES)(
     "$name: SQL and the client matcher select the same issues",
@@ -659,12 +651,12 @@ describe("filter parity", () => {
             initiativeKnown:
               row.initiativeId === null ||
               ["i1", "i2"].includes(row.initiativeId),
-            cycleKnown:
-              row.cycleId === null ||
-              CYCLES.some(
-                (entry) =>
-                  entry.project === row.projectId && entry.id === row.cycleId,
-              ),
+            cycleId: CYCLES.some(
+              (entry) =>
+                entry.project === row.projectId && entry.id === row.cycleId,
+            )
+              ? row.cycleId
+              : null,
           },
           entry.set,
           context,

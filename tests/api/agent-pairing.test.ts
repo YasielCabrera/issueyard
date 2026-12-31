@@ -15,7 +15,7 @@ import {
   CLIENT_VERSION,
   CLIENT_VERSION_HEADER,
   claimPairing,
-  fingerprint,
+  fingerprintOf,
   pollPairing,
   refreshWorkspaces,
   WORKSPACE_HEADER,
@@ -79,6 +79,53 @@ async function listAgents(caller: TestIdentity): Promise<AgentRow[]> {
   if (!result.data) throw new Error(JSON.stringify(result.errors));
   return result.data.agents;
 }
+
+type Mine = {
+  workspaces: { id: string; slug: string; role: string }[];
+  agents: {
+    id: string;
+    grants: {
+      workspaceId: string;
+      access: string;
+      revokedAt: string | null;
+      projectIds: string[] | null;
+    }[];
+  }[];
+};
+const mine = async () =>
+  (await (await memberFetch(tracker, alice, "agents/mine")).json()) as Mine;
+
+const grant = (
+  agentId: string,
+  target: TrackerWorkspace,
+  options: {
+    access?: "ISSUES" | "READ_ONLY";
+    projectIds?: string[] | null;
+  } = {},
+) =>
+  tracker.call(
+    GRANT,
+    {
+      agentId,
+      grant: {
+        workspaceId: target.workspaceId,
+        access: "ISSUES",
+        mayPostToGitHub: false,
+        ...options,
+      },
+    },
+    alice,
+  );
+
+const graphqlAs = async (agent: PairedAgent, path: string, query: string) =>
+  fetch(`${tracker.switchboard.url}${path}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${await agent.bearer()}`,
+    },
+    body: JSON.stringify({ query }),
+  });
 
 /** `POST …/agents/pair/start` without a token, as `issueyard-mcp pair` without a code does. */
 async function start(
@@ -168,7 +215,7 @@ describe("approval", () => {
   // AC 10-16
   it("fails with DELEGATION_MISSING and registers nothing when Renown holds no delegation, in a solo workspace", async () => {
     const { pairingId, did } = await claimed();
-    const result = await approve(pairingId, fingerprint(did));
+    const result = await approve(pairingId, fingerprintOf(did));
     expect(result.errors[0]?.extensions?.code).toBe("DELEGATION_MISSING");
     expect(await listAgents(alice)).toEqual([]);
     const state = (
@@ -190,7 +237,7 @@ describe("approval", () => {
         "FINGERPRINT_MISMATCH",
       );
     }
-    const locked = await approve(pairingId, fingerprint(did));
+    const locked = await approve(pairingId, fingerprintOf(did));
     expect(locked.errors[0]?.extensions?.code).toBe("FINGERPRINT_MISMATCH");
     expect((await pollPairing(serverUrl(tracker), pairingId)).status).toBe(
       "rejected",
@@ -287,7 +334,7 @@ describe("pairings the bridge starts", () => {
       ).json(),
     ).toEqual({
       status: "requested",
-      fingerprint: fingerprint(did),
+      fingerprint: fingerprintOf(did),
       did,
       client: "issueyard-mcp",
       clientVersion: "test",
@@ -296,9 +343,9 @@ describe("pairings the bridge starts", () => {
     expect((await claim(started.code)).status).toBe(404);
 
     await tracker.renown.issue(alice.wallet, did, "issueyard-mcp");
-    expect((await approve(started.pairingId, fingerprint(did))).errors).toEqual(
-      [],
-    );
+    expect(
+      (await approve(started.pairingId, fingerprintOf(did))).errors,
+    ).toEqual([]);
     expect(await pollPairing(url, started.pairingId)).toMatchObject({
       status: "approved",
       workspaces: [{ slug: "solo" }],
@@ -320,15 +367,8 @@ describe("revocation", () => {
         project: "IY",
       }),
     ).issue;
-    const graphql = async (path: string, query: string) =>
-      fetch(`${tracker.switchboard.url}${path}`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${await agent.bearer()}`,
-        },
-        body: JSON.stringify({ query }),
-      });
+    const graphql = (path: string, query: string) =>
+      graphqlAs(agent, path, query);
     expect((await graphql("/graphql/issueyard", "{ __typename }")).status).toBe(
       200,
     );
@@ -385,36 +425,6 @@ describe("revocation", () => {
 });
 
 describe("one agent in several workspaces", () => {
-  type Mine = {
-    workspaces: { id: string; slug: string; role: string }[];
-    agents: {
-      id: string;
-      grants: {
-        workspaceId: string;
-        access: string;
-        revokedAt: string | null;
-      }[];
-    }[];
-  };
-  const mine = async () =>
-    (await (await memberFetch(tracker, alice, "agents/mine")).json()) as Mine;
-  const grant = (
-    agentId: string,
-    target: TrackerWorkspace,
-    access: "ISSUES" | "READ_ONLY" = "ISSUES",
-  ) =>
-    tracker.call(
-      GRANT,
-      {
-        agentId,
-        grant: {
-          workspaceId: target.workspaceId,
-          access,
-          mayPostToGitHub: false,
-        },
-      },
-      alice,
-    );
   const revoke = (target: TrackerWorkspace, agentId: string) =>
     tracker.call(REVOKE, { workspaceId: target.workspaceId, agentId }, alice);
 
@@ -698,7 +708,7 @@ describe("one agent in several workspaces", () => {
 
   // AC 10-25
   it("keeps a different access level in each workspace", async () => {
-    const changed = await grant(agent.agentId, second, "READ_ONLY");
+    const changed = await grant(agent.agentId, second, { access: "READ_ONLY" });
     expect(changed.errors).toEqual([]);
     const secondClient = await clientIn(second);
     // A locked bridge lists only what the server lists for its workspace.
@@ -737,9 +747,9 @@ describe("one agent in several workspaces", () => {
 
   // AC 10-60
   it("lists the write tools from a read-only session when another workspace grants issues, and routes the write there", async () => {
-    expect((await grant(agent.agentId, second, "READ_ONLY")).errors).toEqual(
-      [],
-    );
+    expect(
+      (await grant(agent.agentId, second, { access: "READ_ONLY" })).errors,
+    ).toEqual([]);
     const reader = await clientIn(second);
     expect(reader.workspace.access).toBe("read-only");
     const tools = await reader.listTools();
@@ -813,15 +823,8 @@ describe("one agent in several workspaces", () => {
     expect(again.errors[0]?.extensions?.code).toBe("AGENT_REVOKED");
 
     // Still granted elsewhere, so the key's bearer passes outside MCP.
-    const graphql = async () =>
-      fetch(`${tracker.switchboard.url}/graphql/issueyard`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          authorization: `Bearer ${await agent.bearer()}`,
-        },
-        body: JSON.stringify({ query: "{ __typename }" }),
-      });
+    const graphql = () =>
+      graphqlAs(agent, "/graphql/issueyard", "{ __typename }");
     expect((await graphql()).status).toBe(200);
     expect((await revoke(workspace, agent.agentId)).errors).toEqual([]);
     expect((await revoke(third, agent.agentId)).errors).toEqual([]);
@@ -843,7 +846,7 @@ describe("one agent in several workspaces", () => {
       {
         input: {
           pairingId,
-          fingerprint: fingerprint(did),
+          fingerprint: fingerprintOf(did),
           grants: [...grantsOf(workspace), ...grantsOf(bobs)],
         },
       },
@@ -874,7 +877,7 @@ describe("one agent in several workspaces", () => {
       {
         input: {
           pairingId: await open(),
-          fingerprint: fingerprint(renewed.did),
+          fingerprint: fingerprintOf(renewed.did),
           grants: grantsOf(third),
         },
       },
@@ -886,7 +889,7 @@ describe("one agent in several workspaces", () => {
       {
         input: {
           pairingId: await open(),
-          fingerprint: fingerprint(renewed.did),
+          fingerprint: fingerprintOf(renewed.did),
         },
       },
       alice,
@@ -897,25 +900,6 @@ describe("one agent in several workspaces", () => {
 });
 
 describe("project scope", () => {
-  const scope = (
-    agentId: string,
-    target: TrackerWorkspace,
-    projectIds: string[] | null,
-  ) =>
-    tracker.call(
-      GRANT,
-      {
-        agentId,
-        grant: {
-          workspaceId: target.workspaceId,
-          access: "ISSUES",
-          mayPostToGitHub: false,
-          projectIds,
-        },
-      },
-      alice,
-    );
-
   let scoped: TrackerWorkspace;
   let alpha: string;
   let beta: string;
@@ -954,7 +938,9 @@ describe("project scope", () => {
 
   // AC 10-26
   it("widens to every project and narrows again with grantAgent", async () => {
-    expect((await scope(agent.agentId, scoped, null)).errors).toEqual([]);
+    expect(
+      (await grant(agent.agentId, scoped, { projectIds: null })).errors,
+    ).toEqual([]);
     const made = structured<{ issue: { id: string; ref: string } }>(
       await agent.client.callTool("iy_issue_create", {
         title: "In BB while allowed",
@@ -963,21 +949,18 @@ describe("project scope", () => {
     );
     expect(made.issue.ref).toMatch(/^BB-/);
 
-    expect((await scope(agent.agentId, scoped, [alpha])).errors).toEqual([]);
+    expect(
+      (await grant(agent.agentId, scoped, { projectIds: [alpha] })).errors,
+    ).toEqual([]);
     expect(
       errorOf(
         await agent.client.callTool("iy_issue_get", { issue: made.issue.ref }),
       ),
     ).toMatchObject({ code: "not_found", details: { kind: "issue" } });
 
-    const row = (
-      (await (await memberFetch(tracker, alice, "agents/mine")).json()) as {
-        agents: {
-          id: string;
-          grants: { workspaceId: string; projectIds: string[] | null }[];
-        }[];
-      }
-    ).agents.find((entry) => entry.id === agent.agentId);
+    const row = (await mine()).agents.find(
+      (entry) => entry.id === agent.agentId,
+    );
     expect(row?.grants).toEqual([
       expect.objectContaining({
         workspaceId: scoped.workspaceId,
@@ -988,10 +971,12 @@ describe("project scope", () => {
 
   // AC 10-26
   it("refuses an empty project list and a project of another workspace", async () => {
-    const empty = await scope(agent.agentId, scoped, []);
+    const empty = await grant(agent.agentId, scoped, { projectIds: [] });
     expect(empty.errors[0]?.extensions?.code).toBe("INVALID_INPUT");
     const foreign = await tracker.createProject(alice, workspace, "FX");
-    const elsewhere = await scope(agent.agentId, scoped, [beta, foreign]);
+    const elsewhere = await grant(agent.agentId, scoped, {
+      projectIds: [beta, foreign],
+    });
     expect(elsewhere.errors[0]?.extensions?.code).toBe("INVALID_INPUT");
   });
 });
@@ -1080,18 +1065,7 @@ describe("the workspaces an agent may use", () => {
       also: [away],
     });
     agents.push(agent);
-    const readOnly = await tracker.call(
-      GRANT,
-      {
-        agentId: agent.agentId,
-        grant: {
-          workspaceId: away.workspaceId,
-          access: "READ_ONLY",
-          mayPostToGitHub: false,
-        },
-      },
-      alice,
-    );
+    const readOnly = await grant(agent.agentId, away, { access: "READ_ONLY" });
     expect(readOnly.errors).toEqual([]);
   }, 60_000);
 
@@ -1210,36 +1184,18 @@ describe("pairing codes", () => {
     const { code } = await openPairing(tracker, alice);
     const did = (await agentCrypto()).crypto.did;
     const url = serverUrl(tracker);
-    const first = await claimPairing(url, {
-      code,
-      did,
-      client: "t",
-      clientVersion: "t",
-    });
+    const attempt = (code: string) =>
+      claimPairing(url, { code, did, client: "t", clientVersion: "t" });
+    const first = await attempt(code);
     expect("pairingId" in first).toBe(true);
     // The code is spent: claiming it again is a wrong code, the first of 20.
-    const again = await claimPairing(url, {
-      code,
-      did,
-      client: "t",
-      clientVersion: "t",
-    });
+    const again = await attempt(code);
     expect(again).toMatchObject({ status: 404 });
     for (let wrong = 2; wrong <= 20; wrong++) {
-      const answer = await claimPairing(url, {
-        code: "ABCDEFGHJK",
-        did,
-        client: "t",
-        clientVersion: "t",
-      });
+      const answer = await attempt("ABCDEFGHJK");
       expect(answer, `wrong code ${wrong}`).toMatchObject({ status: 404 });
     }
-    const blocked = await claimPairing(url, {
-      code: "ABCDEFGHJK",
-      did,
-      client: "t",
-      clientVersion: "t",
-    });
+    const blocked = await attempt("ABCDEFGHJK");
     expect(blocked).toMatchObject({ status: 429 });
   });
 });
@@ -1309,7 +1265,7 @@ describe("pairings from the owner's Tailscale devices", () => {
       pairingId: started.pairingId,
       code: started.code,
       label: "Claude Code on alice-win",
-      fingerprint: fingerprint(did),
+      fingerprint: fingerprintOf(did),
       client: "issueyard-mcp",
       device: {
         name: "alice-win",

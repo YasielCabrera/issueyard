@@ -1,4 +1,3 @@
-// Owner: lane L4. Registers this device with its client version on the home and every owner, and replays revocations that haven't reached an owner (04 "Devices").
 import { CLIENT_VERSION } from "../client-gate.js";
 import { thisDeviceId } from "../home-store.js";
 import { t } from "../../strings/index.js";

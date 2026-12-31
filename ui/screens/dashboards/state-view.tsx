@@ -6,8 +6,8 @@ import { Button } from "../../components/ui/button.js";
 import { Skeleton } from "../../components/ui/skeleton.js";
 import { errorSentence } from "../../lib/errors.js";
 import { Spot, spotForError, type SpotName } from "../../shell/art.js";
-import { formatDate, t } from "../../strings/index.js";
-import { useReportFreshness } from "./freshness.js";
+import { t } from "../../strings/index.js";
+import { freshnessText, useReportFreshness } from "./freshness.js";
 import type { WidgetData } from "./use-widget-data.js";
 
 /** The skeleton a widget shows while it loads, shaped like what it will draw. */
@@ -82,13 +82,7 @@ export function StateView<T>(props: {
     <div className="flex h-full min-h-0 flex-col gap-1">
       {state.offline && (
         <p className="text-xs text-muted-foreground">
-          {t("dashboards.offline", {
-            time: state.at.toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-            date: formatDate(state.at),
-          })}
+          {freshnessText(state, state.at)}
         </p>
       )}
       <div className="flex min-h-0 flex-1 flex-col">

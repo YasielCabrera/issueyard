@@ -8,19 +8,10 @@ import { Issue } from "document-models/issue";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { Role } from "../../lib/workspace.js";
 import { t } from "../../strings/index.js";
-import { apply, issue, project, workspace } from "../testing/documents.js";
+import { apply, issue, project, workspace, AT } from "../testing/documents.js";
 import { renderIssue } from "../testing/issue-harness.js";
 import { plan } from "../testing/plan-harness.js";
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
-afterEach(cleanup);
-
-const AT = "2026-12-01T10:00:00.000Z";
 const iy = project({ key: "IY" });
 const other = (number: number, title: string) =>
   issue({ projectId: iy.header.id, number, title });

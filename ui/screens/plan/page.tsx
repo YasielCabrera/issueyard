@@ -1,6 +1,6 @@
 import { useDriveSession, publicLink } from "../../lib/drive-context.js";
 import { Plan } from "document-models/plan";
-import { planThreads } from "@issueyard/plan-anchors";
+import { orderPlanCommentThreads } from "@issueyard/plan-anchors";
 import { Check, Circle, MoreHorizontal, TriangleAlert } from "lucide-react";
 import {
   useEffect,
@@ -14,6 +14,8 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/confirm-dialog.js";
+import { copyWithToast } from "../../components/copy-button.js";
 import { Badge } from "../../components/ui/badge.js";
 import { Button } from "../../components/ui/button.js";
 import { Checkbox } from "../../components/ui/checkbox.js";
@@ -21,7 +23,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "../../components/ui/dialog.js";
@@ -38,11 +39,11 @@ import {
   TabsList,
   TabsTrigger,
 } from "../../components/ui/tabs.js";
-import { systemClock, type Clock } from "../../lib/clock.js";
 import { grammarGeneration, onGrammarLoaded } from "../../lib/highlight.js";
 import { at, dispatchAsync, newId, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf } from "../../lib/errors.js";
 import { paths, useGo } from "../../lib/links.js";
+import { readStored, writeStored } from "../../lib/storage.js";
 import { atLeast, type PlanDocument } from "../../lib/workspace.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
 import { actorLabel, useFailureMatching } from "../issue/activity-view.js";
@@ -74,12 +75,8 @@ const PANEL_MIN = 260;
 const PANEL_DEFAULT = 360;
 
 function storedWidth() {
-  try {
-    const value = Number(localStorage.getItem(PANEL_KEY));
-    return value >= PANEL_MIN ? value : PANEL_DEFAULT;
-  } catch {
-    return PANEL_DEFAULT;
-  }
+  const value = Number(readStored(PANEL_KEY));
+  return value >= PANEL_MIN ? value : PANEL_DEFAULT;
 }
 
 /** The plan page (07 "Plan page"; 12 §5.4). */
@@ -95,11 +92,9 @@ export function PlanScreen(props: {
   /** Shown inside another page (the inbox): the URL stays the page's own. */
   embedded?: boolean;
   now?: Date;
-  clock?: Clock;
 }) {
   const journal = useJournal();
   const { scope, plan } = props;
-  const clock = props.clock ?? systemClock;
   const now = props.now ?? new Date();
   const state = plan.state.global;
   const planId = plan.header.id;
@@ -170,13 +165,8 @@ export function PlanScreen(props: {
   };
 
   const threads = useMemo(
-    () =>
-      planThreads({
-        body: state.body,
-        revision: state.revision,
-        comments: state.comments,
-      }).threads,
-    [state.body, state.revision, state.comments],
+    () => orderPlanCommentThreads(state.body, state.comments),
+    [state.body, state.comments],
   );
   const open = threads.filter((thread) => thread.comment.resolvedAt == null);
   const resolved = threads.filter(
@@ -207,7 +197,7 @@ export function PlanScreen(props: {
         expectedRevision: state.revision,
         expectedRevisionId: state.revisionId,
         ...input,
-        at: at(clock),
+        at: at(),
       }),
     );
   const quietly = (run: Promise<unknown>) => void run.catch(() => undefined);
@@ -242,7 +232,7 @@ export function PlanScreen(props: {
           ...(target
             ? { anchor: draftAnchor(state.body, state.revision, target) }
             : {}),
-          at: at(clock),
+          at: at(),
         }),
       ),
     );
@@ -358,10 +348,6 @@ export function PlanScreen(props: {
     target?.scrollIntoView?.({ block: "center", behavior: "smooth" });
   };
 
-  const copy = (text: string) =>
-    void navigator.clipboard
-      .writeText(text)
-      .then(() => toast(t("issue.copied")));
   const link = publicLink(paths.plan(scope.slug, issueKey, segment), drive);
 
   const deletePlan = async () => {
@@ -471,13 +457,13 @@ export function PlanScreen(props: {
             send(
               Plan.actions.reopenPlanComment({
                 id: thread.comment.id,
-                at: at(clock),
+                at: at(),
               }),
             ),
           )
         }
         onDelete={(id) =>
-          quietly(send(Plan.actions.deletePlanComment({ id, at: at(clock) })))
+          quietly(send(Plan.actions.deletePlanComment({ id, at: at() })))
         }
         onReply={(body) =>
           quietly(
@@ -486,7 +472,7 @@ export function PlanScreen(props: {
                 id: newId(),
                 parentId: thread.comment.id,
                 body,
-                at: at(clock),
+                at: at(),
               }),
             ),
           )
@@ -569,19 +555,21 @@ export function PlanScreen(props: {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => copy(ref)}>
+            <DropdownMenuItem onSelect={() => copyWithToast(ref)}>
               {t("plan.copyRef")}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => copy(link)}>
+            <DropdownMenuItem onSelect={() => copyWithToast(link)}>
               {t("plan.copyLink")}
             </DropdownMenuItem>
             <DropdownMenuItem
-              onSelect={() => copy(t("plan.prompt.implement", { ref }))}
+              onSelect={() =>
+                copyWithToast(t("plan.prompt.implement", { ref }))
+              }
             >
               {t("plan.copyPrompt.implement")}
             </DropdownMenuItem>
             <DropdownMenuItem
-              onSelect={() => copy(t("plan.prompt.revise", { ref }))}
+              onSelect={() => copyWithToast(t("plan.prompt.revise", { ref }))}
             >
               {t("plan.copyPrompt.revise")}
             </DropdownMenuItem>
@@ -667,7 +655,6 @@ export function PlanScreen(props: {
               plan={plan}
               dispatch={props.dispatch}
               context={context}
-              clock={clock}
               handle={editor}
               onDirty={setDirty}
               onFiles={onFiles}
@@ -712,24 +699,14 @@ export function PlanScreen(props: {
         <ResizablePanel>{panel}</ResizablePanel>
       </div>
 
-      <Dialog open={deleting} onOpenChange={setDeleting}>
-        <DialogContent className="sm:max-w-[440px]">
-          <DialogHeader>
-            <DialogTitle>{t("plan.delete.title", { ref })}</DialogTitle>
-            <DialogDescription>
-              {t("plan.delete.body", { ref })}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setDeleting(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button variant="destructive" onClick={() => void deletePlan()}>
-              {t("plan.delete.confirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmDialog
+        open={deleting}
+        title={t("plan.delete.title", { ref })}
+        body={t("plan.delete.body", { ref })}
+        confirm={t("plan.delete.confirm")}
+        onClose={() => setDeleting(false)}
+        onConfirm={() => void deletePlan()}
+      />
     </div>
   );
 }
@@ -789,11 +766,7 @@ function ResizablePanel(props: { children: ReactNode }) {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       setWidth((current) => {
-        try {
-          localStorage.setItem(PANEL_KEY, String(current));
-        } catch {
-          // Width is a per-device convenience.
-        }
+        writeStored(PANEL_KEY, String(current));
         return current;
       });
     };

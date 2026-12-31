@@ -9,7 +9,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { toast } from "sonner";
-import { at, dispatchAsync, type Dispatch } from "../../lib/dispatch.js";
+import { at, type Dispatch } from "../../lib/dispatch.js";
 import { errorCodeOf, errorSentence } from "../../lib/errors.js";
 import type { IndexApi } from "../../lib/index-api.js";
 import {
@@ -41,7 +41,6 @@ export type IssueScope = {
   /** The URL's workspace segment. */
   slug: string;
   driveId: string;
-  folders: Map<string, { root?: string; issues?: string }>;
   me: string | undefined;
   role: Role | null;
   roleFor: (address: string) => Role | null;
@@ -279,6 +278,5 @@ export function useIssueEdit(scope: IssueScope) {
     /** True when a gesture exists but someone changed the issue after it. */
     undoBlocked:
       top !== undefined && !canUndo(top, Math.max(revision, seenRevision)),
-    run: (action: IssueAction) => dispatchAsync(dispatch, action),
   };
 }

@@ -4,23 +4,19 @@
 // more than three projects, a project opened from the switcher is first under
 // Recently opened after a reload.
 import type { Page } from "@playwright/test";
-import path from "node:path";
 import { t } from "../../../ui/strings/index.js";
-import { projectRoot } from "../../desktop/stack.js";
+import { screen } from "../screens.js";
 import { expect, test } from "./fixture.js";
-import { anotherProject, firstProject, onboard } from "./product.js";
+import {
+  anotherProject,
+  firstProject,
+  onboard,
+  openSwitcher,
+} from "./product.js";
 
 test.use({ desktopOptions: { renownOnline: true, name: "switcher" } });
 
-const SCREENS = path.join(projectRoot, ".ph", "screens", "switcher");
-
 const switcher = (page: Page) => page.getByRole("dialog");
-
-async function openSwitcher(page: Page) {
-  await page.getByRole("button", { name: t("switcher.open") }).click();
-  await expect(switcher(page)).toBeVisible();
-  return switcher(page);
-}
 
 const recent = (page: Page) =>
   switcher(page)
@@ -49,7 +45,7 @@ test(
     await expect(row).toContainText(t("role.owner"));
     await expect(popover.locator("time")).toHaveCount(0);
     await expect(popover).not.toContainText(/ ago|yesterday|last active/i);
-    await page.screenshot({ path: path.join(SCREENS, "switcher-open.png") });
+    await screen(page, "switcher-open");
 
     await popover
       .getByRole("region", { name: t("switcher.group.all") })
@@ -74,8 +70,6 @@ test(
         { timeout: 5_000 },
       );
     }).toPass({ timeout: 60_000 });
-    await page.screenshot({
-      path: path.join(SCREENS, "switcher-after-reload.png"),
-    });
+    await screen(page, "switcher-after-reload");
   },
 );

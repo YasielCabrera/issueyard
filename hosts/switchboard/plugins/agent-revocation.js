@@ -9,6 +9,7 @@
 // route answers a revoked agent key itself, with `denied: revoked`. Like
 // origin-check, it wraps the HTTP server's `emit`, so it runs before every
 // listener.
+import { refuseRequests } from "./refuse-requests.js";
 
 const KEY = Symbol.for("issueyard.revoked-agent-keys");
 const DEVICE_KEY = Symbol.for("issueyard.refused-device-keys");
@@ -16,22 +17,30 @@ const DEVICE_KEY = Symbol.for("issueyard.refused-device-keys");
 /** The MCP route of any package scope, which refuses revoked keys itself. */
 const MCP = /^\/api\/[^?]+\/mcp(\?|$)/;
 
-/** @returns {Set<string>} */
-function revokedKeys() {
+/**
+ * @param {symbol} key
+ * @returns {Set<string>}
+ */
+function sharedSet(key) {
   const holder = /** @type {Record<symbol, Set<string> | undefined>} */ (
     /** @type {unknown} */ (globalThis)
   );
-  holder[KEY] ??= new Set();
-  return /** @type {Set<string>} */ (holder[KEY]);
+  return (holder[key] ??= new Set());
 }
 
-/** @returns {Set<string>} */
-function refusedDevices() {
-  const holder = /** @type {Record<symbol, Set<string> | undefined>} */ (
-    /** @type {unknown} */ (globalThis)
-  );
-  holder[DEVICE_KEY] ??= new Set();
-  return /** @type {Set<string>} */ (holder[DEVICE_KEY]);
+/**
+ * The claims of a bearer token, or undefined when it can't be read.
+ * @param {string | undefined} authorization
+ */
+function bearerClaims(authorization) {
+  const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
+  const payload = token?.split(".")[1];
+  if (!payload) return undefined;
+  try {
+    return JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -41,25 +50,16 @@ function refusedDevices() {
  * @param {string | undefined} authorization
  */
 export function bearerKey(authorization) {
-  const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
-  const payload = token?.split(".")[1];
-  if (!payload) return undefined;
-  try {
-    const claims = JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8"),
-    );
-    const key = claims.sub ?? claims.iss;
-    return typeof key === "string" ? key : undefined;
-  } catch {
-    return undefined;
-  }
+  const claims = bearerClaims(authorization);
+  const key = claims?.sub ?? claims?.iss;
+  return typeof key === "string" ? key : undefined;
 }
 
 /** @param {Pick<import("node:http").IncomingMessage, "url" | "headers">} req */
 export function revokedCaller(req) {
   if (MCP.test(req.url ?? "/")) return false;
   const key = bearerKey(req.headers.authorization);
-  return key !== undefined && revokedKeys().has(key);
+  return key !== undefined && sharedSet(KEY).has(key);
 }
 
 /**
@@ -69,18 +69,8 @@ export function revokedCaller(req) {
  * @param {string | undefined} authorization
  */
 export function bearerAddress(authorization) {
-  const token = /^Bearer\s+(\S+)$/i.exec(authorization ?? "")?.[1];
-  const payload = token?.split(".")[1];
-  if (!payload) return undefined;
-  try {
-    const claims = JSON.parse(
-      Buffer.from(payload, "base64url").toString("utf8"),
-    );
-    const address = claims.vc?.credentialSubject?.address;
-    return typeof address === "string" ? address.toLowerCase() : undefined;
-  } catch {
-    return undefined;
-  }
+  const address = bearerClaims(authorization)?.vc?.credentialSubject?.address;
+  return typeof address === "string" ? address.toLowerCase() : undefined;
 }
 
 /** @param {Pick<import("node:http").IncomingMessage, "headers">} req */
@@ -90,7 +80,7 @@ export function refusedDeviceCaller(req) {
   return (
     key !== undefined &&
     address !== undefined &&
-    refusedDevices().has(`${address}|${key}`)
+    sharedSet(DEVICE_KEY).has(`${address}|${key}`)
   );
 }
 
@@ -113,31 +103,7 @@ function refusal(req) {
 
 /** @param {import("node:http").Server} server */
 export function refuseRevokedAgents(server) {
-  const emit = server.emit.bind(server);
-  /** @type {(event: string, ...args: unknown[]) => boolean} */
-  const guarded = (event, ...args) => {
-    if (event === "request" || event === "upgrade") {
-      const req = /** @type {import("node:http").IncomingMessage} */ (args[0]);
-      const refused = refusal(req);
-      if (refused !== undefined) {
-        if (event === "request") {
-          const res = /** @type {import("node:http").ServerResponse} */ (
-            args[1]
-          );
-          res.writeHead(401, { "content-type": "application/json" });
-          res.end(refused);
-        } else {
-          const socket = /** @type {import("node:stream").Duplex} */ (args[1]);
-          socket.end(
-            "HTTP/1.1 401 Unauthorized\r\nconnection: close\r\ncontent-length: 0\r\n\r\n",
-          );
-        }
-        return true;
-      }
-    }
-    return emit(event, ...args);
-  };
-  server.emit = /** @type {typeof server.emit} */ (guarded);
+  refuseRequests(server, 401, refusal);
 }
 
 /**

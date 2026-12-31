@@ -8,7 +8,7 @@ import type { Locator, Page } from "@playwright/test";
 import { t } from "../../../ui/strings/index.js";
 import { screen } from "../screens.js";
 import { chooseTheme } from "../shell.js";
-import { expect, test } from "./fixture.js";
+import { expect, openDesktopPage, test } from "./fixture.js";
 import { expectBoard } from "./parity.js";
 import { seedWorld, type IssueSeed, type World } from "./world.js";
 
@@ -63,12 +63,7 @@ async function openBoard() {
 }
 
 test.beforeAll(async ({ browser, desktop }) => {
-  const context = await browser.newContext({
-    baseURL: desktop.stack.connectUrl,
-    viewport: { width: 1440, height: 900 },
-    serviceWorkers: "block",
-  });
-  page = await context.newPage();
+  page = await openDesktopPage(browser, desktop);
   world = await seedWorld(page, desktop, {
     name: "Acme",
     slug: "acme",

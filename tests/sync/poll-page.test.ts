@@ -66,9 +66,11 @@ function connect(items: Group[], letters: Group[] = []) {
     },
   };
   const hidden = new Set<string>();
-  const read = vi.fn((id: string) => Promise.resolve(() => !hidden.has(id)));
   const graph = new ReactorSubgraph({
-    syncServingGate: { scopePredicateById: read },
+    syncServingGate: {
+      scopePredicateById: (id: string) =>
+        Promise.resolve(() => !hidden.has(id)),
+    },
     syncManager: {
       getById: () => remote,
       localManifest: () => ({ revision: 1 }),
@@ -85,9 +87,7 @@ function connect(items: Group[], letters: Group[] = []) {
     ctx: { user: { address: string } },
   ) => Promise<Page>;
   return {
-    read,
     hidden,
-    outbox,
     request: (ack = 0, latest = ack) =>
       poll(
         null,

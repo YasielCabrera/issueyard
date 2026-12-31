@@ -1,2 +1,0 @@
-CREATE DATABASE reactor;
-CREATE DATABASE readmodel;

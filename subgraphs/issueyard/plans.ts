@@ -1,9 +1,16 @@
 /**
- * `issuePlans`, `planRevisions` and `planActivity` (18, M4).
+ * `planRevisions` and `planActivity` (18, M4).
  */
+import type { Selectable } from "kysely";
 import { familyOfType } from "../../packages/activity/src/index.js";
+import type { DB } from "../../processors/issue-index/index.js";
 import { invalid, limit, notFound } from "./errors.js";
-import { readable, type IndexReader, type Scope } from "./reads.js";
+import {
+  readable,
+  requireReadableIssue,
+  type IndexReader,
+  type Scope,
+} from "./reads.js";
 
 function charDelta(before: string, after: string) {
   let prefix = 0;
@@ -29,53 +36,6 @@ async function readablePlan(db: IndexReader, scope: Scope, planId: string) {
     .where("id", "=", planId)
     .where(readable(scope, "plans", "id"))
     .executeTakeFirst();
-}
-
-export async function issuePlans(
-  db: IndexReader,
-  scope: Scope,
-  args: { issueId: string; includeArchived: boolean },
-) {
-  const issue = await db
-    .selectFrom("issues")
-    .select("id")
-    .where("id", "=", args.issueId)
-    .where(readable(scope, "issues", "id"))
-    .executeTakeFirst();
-  if (!issue) return notFound("issue");
-  let query = db
-    .selectFrom("plans")
-    .selectAll()
-    .where("issue_id", "=", args.issueId)
-    .where(readable(scope, "plans", "id"))
-    .orderBy("number");
-  if (!args.includeArchived) query = query.where("status", "=", "ACTIVE");
-  const plans = await query.execute();
-  const attachments = plans.length
-    ? await db
-        .selectFrom("plan_attachments")
-        .select(["plan_id", "attachment_id"])
-        .where(
-          "plan_id",
-          "in",
-          plans.map((plan) => plan.id),
-        )
-        .execute()
-    : [];
-  return plans.map((plan) => ({
-    id: plan.id,
-    issueId: plan.issue_id,
-    number: plan.number,
-    title: plan.title,
-    reviewStatus: plan.review_status,
-    status: plan.status,
-    revision: plan.revision,
-    openCommentCount: plan.open_comment_count,
-    updatedAt: plan.updated_at,
-    attachmentIds: attachments
-      .filter((row) => row.plan_id === plan.id)
-      .map((row) => row.attachment_id),
-  }));
 }
 
 export async function planRevisions(
@@ -142,6 +102,54 @@ export async function planRevisions(
   };
 }
 
+/** The columns `activityRow` maps to a row of `ActivityPage`. */
+export const ACTIVITY_COLUMNS = [
+  "activity.id",
+  "activity.issue_id",
+  "activity.plan_id",
+  "activity.operation_id",
+  "activity.type",
+  "activity.actor_kind",
+  "activity.actor_address",
+  "activity.agent_id",
+  "activity.actor_label",
+  "activity.agent_call_id",
+  "activity.at",
+  "activity.summary",
+  "issues.key as issue_key",
+  "issues.title as issue_title",
+  "plans.number as plan_number",
+] as const;
+
+export const activityRow = (
+  row: Omit<Selectable<DB["activity"]>, "drive_id"> & {
+    issue_key: string | null;
+    issue_title: string;
+    plan_number: number | null;
+  },
+) => ({
+  id: row.id,
+  issueId: row.issue_id,
+  issueKey: row.issue_key,
+  issueTitle: row.issue_title,
+  planId: row.plan_id,
+  planNumber: row.plan_number,
+  operationId: row.operation_id,
+  type: row.type,
+  family: familyOfType(row.type),
+  actor: {
+    kind: row.actor_kind,
+    address: row.actor_address,
+    agentId: row.agent_id,
+    label: row.actor_label,
+  },
+  agentCallId: row.agent_call_id,
+  at: row.at,
+  summary: (typeof row.summary === "string"
+    ? JSON.parse(row.summary)
+    : row.summary) as Record<string, unknown>,
+});
+
 export async function planActivity(
   db: IndexReader,
   scope: Scope,
@@ -157,35 +165,12 @@ export async function planActivity(
     return invalid("issueId", "Name an issue or a plan.");
   if (args.planId && !(await readablePlan(db, scope, args.planId)))
     return notFound("plan");
-  if (args.issueId) {
-    const issue = await db
-      .selectFrom("issues")
-      .select("id")
-      .where("id", "=", args.issueId)
-      .where(readable(scope, "issues", "id"))
-      .executeTakeFirst();
-    if (!issue) return notFound("issue");
-  }
+  if (args.issueId) await requireReadableIssue(db, scope, args.issueId);
   let query = db
     .selectFrom("activity")
     .innerJoin("issues", "issues.id", "activity.issue_id")
     .leftJoin("plans", "plans.id", "activity.plan_id")
-    .select([
-      "activity.id",
-      "activity.issue_id",
-      "activity.plan_id",
-      "activity.operation_id",
-      "activity.type",
-      "activity.actor_kind",
-      "activity.actor_address",
-      "activity.agent_id",
-      "activity.actor_label",
-      "activity.at",
-      "activity.summary",
-      "issues.key as issue_key",
-      "issues.title as issue_title",
-      "plans.number as plan_number",
-    ])
+    .select(ACTIVITY_COLUMNS)
     .where(readable(scope, "issues", "id"))
     .orderBy("activity.at", "desc")
     .orderBy("activity.id", "desc");
@@ -207,28 +192,7 @@ export async function planActivity(
   const page = rows.slice(0, args.first);
   const last = page.at(-1);
   return {
-    rows: page.map((row) => ({
-      id: row.id,
-      issueId: row.issue_id,
-      issueKey: row.issue_key,
-      issueTitle: row.issue_title,
-      planId: row.plan_id,
-      planNumber: row.plan_number,
-      operationId: row.operation_id,
-      type: row.type,
-      family: familyOfType(row.type),
-      actor: {
-        kind: row.actor_kind,
-        address: row.actor_address,
-        agentId: row.agent_id,
-        label: row.actor_label,
-      },
-      agentCallId: null,
-      at: row.at,
-      summary: (typeof row.summary === "string"
-        ? JSON.parse(row.summary)
-        : row.summary) as Record<string, unknown>,
-    })),
+    rows: page.map(activityRow),
     endCursor: last ? `${new Date(last.at).toISOString()}|${last.id}` : null,
     hasMore: rows.length > args.first,
   };

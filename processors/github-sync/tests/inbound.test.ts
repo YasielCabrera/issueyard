@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { activityFor } from "../../../packages/activity/src/index.js";
 import { Project } from "../../../document-models/project/index.js";
 import { Issue } from "../../../document-models/issue/index.js";
-import type { RepoState } from "../../../tests/harness/github/index.js";
 import { merge } from "../merge.js";
 import { mergeIssueOf, remoteOf, type GitHubIssueJson } from "../engine.js";
 import {
@@ -19,32 +18,14 @@ afterEach(async () => {
 });
 
 /** A bound repository with `count` open GitHub issues, imported. */
-async function imported(
-  count = 3,
-): Promise<{ repo: RepoState; repositoryId: string }> {
+async function imported(count = 3) {
   world = await World.start();
-  await world.workspace();
-  await world.project();
-  await world.connectGhCli();
-  const repo = world.github.addRepo({ owner: "acme", name: "api" });
-  for (let i = 0; i < count; i++)
-    world.github.addGitHubIssue(repo, {
-      title: `Issue ${i + 1}`,
-      body: `Body ${i + 1}`,
-    });
-  const repositoryId = await world.bind(repo);
-  await world.settle();
-  return { repo, repositoryId };
+  return world.imported({ count });
 }
 
-/** One minute of an app in use: the next run is due. */
-async function poll(): Promise<void> {
-  world.service.scheduler.noteActivity(WORKSPACE_ID);
-  await world.advance(60_000);
-}
+const poll = () => world.poll();
 
-const writes = () =>
-  world.github.requests().filter((request) => request.method !== "GET");
+const writes = () => world.writes();
 
 describe("polling", () => {
   // AC 08-7
@@ -69,14 +50,7 @@ describe("polling", () => {
     await poll();
     expect(world.issue(issue.id).title).toBe("Renamed on GitHub");
 
-    const operations = (
-      world.docs.get(issue.id)!.operations as Record<string, never[]>
-    ).global as {
-      action: { type: string; input: unknown };
-      index: number;
-      timestampUtcMs: string;
-    }[];
-    const apply = operations.at(-1)!;
+    const apply = world.docs.get(issue.id)!.operations.global.at(-1)!;
     expect(apply.action.type).toBe("APPLY_REMOTE");
     const before = { ...fieldsOf(issue), title: "Issue 2" };
     const entry = activityFor(
@@ -174,12 +148,7 @@ describe("polling", () => {
     expect(after.assignees.map((a) => a.address)).toEqual(
       expect.arrayContaining([ALICE, BOB]),
     );
-    const last = (
-      world.docs.get(issue.id)!.operations as Record<
-        string,
-        { action: { type: string }; error?: string }[]
-      >
-    ).global.at(-1)!;
+    const last = world.docs.get(issue.id)!.operations.global.at(-1)!;
     expect(last.action.type).toBe("APPLY_REMOTE");
     expect(last.error).toBeFalsy();
     expect(after.github!.base.assignees).toHaveLength(10);
@@ -274,12 +243,7 @@ describe("missing, deleted and transferred GitHub issues", () => {
     await world.settle();
     const issue = world.issueOfGitHubIssue(1, repo.id)!;
     expect(issue.github!.stoppedReason).toBe("TRANSFERRED");
-    const links = (
-      world.docs.get(issue.id)!.state.global as {
-        links: { kind: string; url: string }[];
-      }
-    ).links;
-    expect(links).toEqual([
+    expect(issue.links).toEqual([
       expect.objectContaining({
         kind: "GITHUB_ISSUE",
         url: `https://github.com/acme/elsewhere/issues/${moved.number}`,

@@ -1,6 +1,6 @@
 /**
- * A stand-in for the issue and project documents in allocator tests, until
- * the Models lane's reducers join.
+ * A stand-in for the issue and project documents, whose states allocator
+ * tests set directly.
  */
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
 import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
@@ -24,7 +24,7 @@ export const PROJECT = "issueyard/project";
 // second of CPU, and inside a test's timeout it is time the allocator under
 // test never gets. Each test opens its own namespace, which is its own
 // Postgres schema, so no test sees another's rows.
-let db: IRelationalDb | undefined;
+let db: IRelationalDb;
 let opened = 0;
 
 beforeAll(async () => {
@@ -34,11 +34,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db?.destroy();
-  db = undefined;
 });
 
 export async function openDb() {
-  db ??= createTestRelationalDb();
   opened += 1;
   const namespace = `${Allocator.getNamespace("drive")}-${opened}`;
   const handle = await db.createNamespace<AllocatorDB>(namespace);

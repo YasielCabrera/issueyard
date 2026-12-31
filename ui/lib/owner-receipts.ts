@@ -25,11 +25,7 @@ type Page = {
 class UnansweredError extends Error {}
 
 /** One entry per local action. A successful local dispatch is not an owner acknowledgement. */
-export function pendingStore(
-  address: string,
-  owner: Organization,
-  storage: Storage = localStorage,
-) {
+export function pendingStore(address: string, owner: Organization) {
   const prefix =
     "issueyard:pending:v1:" +
     JSON.stringify([
@@ -42,10 +38,10 @@ export function pendingStore(
     ":";
   const entries = () => {
     const list: Pending[] = [];
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i);
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
       if (!key?.startsWith(prefix)) continue;
-      const value = storage.getItem(key);
+      const value = localStorage.getItem(key);
       if (value) list.push(JSON.parse(value) as Pending);
     }
     return list;
@@ -58,7 +54,7 @@ export function pendingStore(
       label: string,
       input?: unknown,
     ) {
-      storage.setItem(
+      localStorage.setItem(
         prefix + actionId,
         JSON.stringify({
           documentId,
@@ -70,7 +66,7 @@ export function pendingStore(
       );
     },
     remove(actionId: string) {
-      storage.removeItem(prefix + actionId);
+      localStorage.removeItem(prefix + actionId);
     },
     async refresh(token: string, signal: AbortSignal, fetchFn = fetch) {
       const pending = entries();
@@ -127,13 +123,16 @@ export function pendingStore(
         for (const [actionId, op] of outcomes) {
           const row = wanted.get(actionId)!;
           const key = prefix + actionId;
-          const saved = storage.getItem(key);
+          const saved = localStorage.getItem(key);
           if (!saved || (JSON.parse(saved) as Pending).at !== row.at) continue;
           if (op.error || op.deniedReason) {
             rejected.push(row);
             if (!row.refused)
-              storage.setItem(key, JSON.stringify({ ...row, refused: true }));
-          } else storage.removeItem(key);
+              localStorage.setItem(
+                key,
+                JSON.stringify({ ...row, refused: true }),
+              );
+          } else localStorage.removeItem(key);
         }
       };
       for (const id of new Set(pending.map((row) => row.documentId)))

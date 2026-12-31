@@ -300,16 +300,9 @@ export function FilterPills(
   );
 }
 
-function PillPart(props: {
-  children: ReactNode;
-  className?: string;
-  label?: string;
-}) {
+function PillPart(props: { children: ReactNode; className?: string }) {
   return (
-    <span
-      className={cn("flex h-6 items-center px-1.5", props.className)}
-      aria-label={props.label}
-    >
+    <span className={cn("flex h-6 items-center px-1.5", props.className)}>
       {props.children}
     </span>
   );

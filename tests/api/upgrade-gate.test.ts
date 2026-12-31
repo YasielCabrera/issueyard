@@ -3,9 +3,14 @@
 // that isn't signed out reports a client that reads the new version.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addV1Account, versionOf } from "../harness/device/accounts.js";
-import { post, startOwner } from "../harness/device/index.js";
+import {
+  registerDevice,
+  REVOKE_DEVICE,
+  startOwner,
+} from "../harness/device/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
+  expectOk,
   until,
   type Tracker,
   type TrackerWorkspace,
@@ -19,29 +24,42 @@ let phone: TestIdentity;
 let workspace: TrackerWorkspace;
 let documentId: string;
 
-const REGISTER = `mutation ($input: DeviceInput!) { registerDevice(input: $input) }`;
-const REVOKE = `mutation ($key: String!) { revokeDevice(switchboardKey: $key) }`;
-const UPGRADE = `mutation ($id: PHID!) { harnessUpgradeWorkspaceDocuments(workspaceId: $id, documentType: "issueyard/account", toVersion: 2) }`;
+const PENDING = `query ($id: PHID!) { pendingUpgrades(workspaceId: $id) {
+  documentType toVersion blockingDevices { label clientVersion }
+} }`;
 
 const register = (who: TestIdentity, device: TestIdentity, version: string) =>
-  owner.call(
-    REGISTER,
-    {
-      input: {
-        id: `id-${device.appKey.slice(-6)}`,
-        label: `${device.name}'s ${device === laptop ? "laptop" : "phone"}`,
-        switchboardKey: device.appKey,
-        clientVersion: version,
-      },
-    },
-    who,
-  );
-
-/** The gate through the harness mutation; the admin is Alice. */
-const upgrade = () =>
-  post(owner.switchboard.graphqlUrl, alice, UPGRADE, {
-    id: workspace.workspaceId,
+  registerDevice(owner, who, {
+    id: `id-${device.appKey.slice(-6)}`,
+    label: `${device.name}'s ${device === laptop ? "laptop" : "phone"}`,
+    key: device.appKey,
+    version,
   });
+
+const pending = async () =>
+  expectOk(
+    await owner.call<{ pendingUpgrades: unknown[] }>(
+      PENDING,
+      { id: workspace.workspaceId },
+      alice,
+    ),
+  ).pendingUpgrades;
+
+/** The account document's upgrade, waiting for Bob's phone at `clientVersion`. */
+const waitingFor = (clientVersion: string) => [
+  {
+    documentType: "issueyard/account",
+    toVersion: 2,
+    blockingDevices: [{ label: "bob's phone", clientVersion }],
+  },
+];
+
+const upgraded = (id: string) =>
+  until(
+    () => versionOf(owner.switchboard.client, id),
+    (version) => version === 2,
+    15_000,
+  );
 
 beforeAll(async () => {
   owner = await startOwner();
@@ -69,25 +87,13 @@ describe("upgrading a workspace's documents", () => {
     expect((await register(alice, laptop, "1.0.0")).errors).toEqual([]);
     expect(await versionOf(owner.switchboard.client, documentId)).toBe(1);
 
-    const refused = await upgrade();
-    const error = refused.body.errors?.[0];
-    expect(error?.extensions?.code).toBe("UPGRADE_BLOCKED");
-    expect(error?.extensions?.devices).toEqual(["bob's phone"]);
-    expect(error?.message).toContain("0.9.0");
+    expect(await pending()).toEqual(waitingFor("0.9.0"));
     expect(await versionOf(owner.switchboard.client, documentId)).toBe(1);
 
     // registerDevice runs the owner's pass: no restart, no other call.
     expect((await register(bob, phone, "1.0.0")).errors).toEqual([]);
-    expect(
-      await until(
-        () => versionOf(owner.switchboard.client, documentId),
-        (version) => version === 2,
-        15_000,
-      ),
-    ).toBe(2);
-    const again = await upgrade();
-    expect(again.body.errors).toBeUndefined();
-    expect(again.body.data?.harnessUpgradeWorkspaceDocuments).toEqual([]);
+    expect(await upgraded(documentId)).toBe(2);
+    expect(await pending()).toEqual([]);
   }, 30_000);
 
   // AC 15-10
@@ -98,14 +104,11 @@ describe("upgrading a workspace's documents", () => {
       bob.address.toLowerCase(),
     );
     expect((await register(bob, phone, "0.8.0")).errors).toEqual([]);
-    expect((await upgrade()).body.errors?.[0]?.extensions?.code).toBe(
-      "UPGRADE_BLOCKED",
-    );
+    expect(await pending()).toEqual(waitingFor("0.8.0"));
+    expect(await versionOf(owner.switchboard.client, other)).toBe(1);
     expect(
-      (await owner.call(REVOKE, { key: phone.appKey }, bob)).errors,
+      (await owner.call(REVOKE_DEVICE, { key: phone.appKey }, bob)).errors,
     ).toEqual([]);
-    const applied = await upgrade();
-    expect(applied.body.errors).toBeUndefined();
-    expect(await versionOf(owner.switchboard.client, other)).toBe(2);
+    expect(await upgraded(other)).toBe(2);
   }, 30_000);
 });

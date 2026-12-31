@@ -14,15 +14,7 @@ import { userEvent } from "@testing-library/user-event";
 import { Issue } from "document-models/issue";
 import { Workspace } from "document-models/workspace";
 import { toast } from "sonner";
-import {
-  afterEach,
-  beforeAll,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionsMark } from "../../components/agent-mark.js";
 import type { AgentSessionRow, RowSession } from "../../lib/agent-sessions.js";
 import { formatRelative, t } from "../../strings/index.js";
@@ -43,20 +35,9 @@ vi.mock("sonner", async (original) => ({
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
 }));
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
-
-const writeText = vi.fn((_text: string) => Promise.resolve());
-beforeEach(() => {
-  Object.defineProperty(navigator, "clipboard", {
-    value: { writeText },
-    configurable: true,
-  });
-});
+const writeText = vi
+  .spyOn(navigator.clipboard, "writeText")
+  .mockResolvedValue(undefined);
 
 afterEach(() => {
   cleanup();

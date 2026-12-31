@@ -1,10 +1,8 @@
 import type { IRelationalDb } from "@powerhousedao/shared/processors";
-import { createTestRelationalDb } from "@powerhousedao/shared/processors/testing";
 import { afterEach, describe, expect, it } from "vitest";
-import { IssueIndex, type DB } from "../../processors/issue-index/index.js";
 import { serverToday } from "../../processors/shared/index.js";
-import { documents } from "../../tests/harness/operations/documents.js";
 import { ALICE } from "../../tests/harness/operations/fixtures.js";
+import { openIndex } from "../../tests/harness/operations/open-index.js";
 import { addDays } from "../../packages/planning/src/index.js";
 import * as cycles from "./cycles.js";
 import * as reads from "./reads.js";
@@ -28,17 +26,8 @@ type Draft = {
 };
 
 async function seeded() {
-  db = createTestRelationalDb();
-  const store = await db.createNamespace<DB>(IssueIndex.getNamespace("d"));
-  const docs = documents();
-  const index = new IssueIndex(
-    IssueIndex.getNamespace("d"),
-    {},
-    store,
-    "d",
-    docs.resolver,
-  );
-  await index.initAndUpgrade();
+  const { db: opened, store, docs, index } = await openIndex();
+  db = opened;
   await index.onOperations([
     docs.initWorkspace(),
     docs.initProject("p1", "IY"),

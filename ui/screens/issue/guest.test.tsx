@@ -25,12 +25,6 @@ vi.mock("sonner", async (original) => ({
   toast: Object.assign(vi.fn(), toasts),
 }));
 
-beforeAll(() => {
-  Object.defineProperty(Element.prototype, "scrollIntoView", {
-    value: () => undefined,
-    configurable: true,
-  });
-});
 afterEach(() => {
   cleanup();
   toasts.error.mockClear();

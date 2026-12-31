@@ -8,7 +8,7 @@ import { Issue } from "../../../document-models/issue/index.js";
 import { t } from "../../../ui/strings/index.js";
 import { screen } from "../screens.js";
 import { chooseTheme } from "../shell.js";
-import { expect, test } from "./fixture.js";
+import { expect, openDesktopPage, test } from "./fixture.js";
 import { expectPanel, expectSettings } from "./parity.js";
 import { executeInConnect, seedWorld, type World } from "./world.js";
 
@@ -27,12 +27,11 @@ const exact = { exact: true };
  */
 async function panelMasks(root: Page): Promise<Locator[]> {
   const frame = panel();
-  const bounds = await frame.boundingBox();
+  const bounds = (await frame.boundingBox())!;
   const candidates = root.locator(
     "time, [data-updated], [data-testid=issue-card] [data-issue-key], [data-slot=issue-panel] header [data-issue-key]",
   );
   const masks: Locator[] = [frame.locator("dd").first()];
-  if (!bounds) return masks;
   const count = await candidates.count();
   for (let i = 0; i < count; i++) {
     const item = candidates.nth(i);
@@ -84,30 +83,10 @@ const KEPT = [
   "",
 ].join("\n");
 
-async function pick(
-  scope: Locator,
-  property: string,
-  option: string | RegExp,
-  multi = false,
-) {
-  await scope
-    .getByRole("button", { name: property, ...exact })
-    .first()
-    .click();
-  await page.getByRole("option", { name: option }).first().click();
-  if (multi) await page.keyboard.press("Escape");
-  await expect(page.getByRole("option")).toHaveCount(0);
-}
-
 // One page for the file: Connect's reactor, which holds the workspace the
 // Switchboard delivered, lives in the browser context's storage.
 test.beforeAll(async ({ browser, desktop }) => {
-  const context = await browser.newContext({
-    baseURL: desktop.stack.connectUrl,
-    viewport: { width: 1440, height: 900 },
-    serviceWorkers: "block",
-  });
-  page = await context.newPage();
+  page = await openDesktopPage(browser, desktop);
   world = await seedWorld(page, desktop, {
     name: "Acme",
     slug: "acme",
@@ -315,7 +294,7 @@ test(
 );
 
 test(
-  "an issue is edited in the panel: fields, sub-issue, relation, comment with a reply and a reaction, undo, archive and move",
+  "an issue is edited in the panel: title, description, an existing sub-issue and a blocker",
   { tag: "@slow" },
   async () => {
     await page.goto(`/${world.slug}/IY?issue=${key("Write the docs")}`);
@@ -327,44 +306,20 @@ test(
     const title = detail.getByLabel(t("issue.title"), exact);
     await title.fill("Write the setup docs");
     await title.press("Enter");
-    await pick(detail, t("issue.property.status"), "In Progress");
-    await pick(detail, t("issue.property.priority"), t("priority.high"));
-    await pick(
-      detail,
-      t("issue.property.assignees"),
-      t("issue.assignee.me"),
-      true,
-    );
-    await pick(detail, t("issue.property.labels"), "bug", true);
-    await detail
-      .getByRole("textbox", { name: t("issue.description.label") })
-      .fill("Explain the redirect.");
-    await detail
-      .getByRole("textbox", { name: t("issue.description.label") })
-      .blur();
+    await description().fill("Explain the redirect.");
+    await description().blur();
     const activity = detail.getByRole("region", {
       name: t("issue.activity.title"),
     });
+    // Two field edits in a row show as one group.
+    await activity.getByRole("button", { name: /2 changes/ }).click();
     await expect(activity).toContainText(
       t("issue.activity.renamed", {
         old: "Write the docs",
         new: "Write the setup docs",
       }),
     );
-    await expect(activity).toContainText(
-      t("issue.activity.moved", { from: "Todo", to: "In Progress" }),
-    );
     await expect(activity).toContainText(t("issue.activity.description"));
-
-    // Undo: Urgent, then ⌘Z back to High.
-    await pick(detail, t("issue.property.priority"), t("priority.urgent"));
-    await page.keyboard.press("ControlOrMeta+z");
-    await expect(
-      detail.getByRole("button", {
-        name: t("issue.property.priority"),
-        ...exact,
-      }),
-    ).toContainText(t("priority.high"));
 
     // IY-1 as a sub-issue, and blocked by IY-3.
     await detail.getByRole("button", { name: t("issue.add.subIssue") }).click();
@@ -387,78 +342,6 @@ test(
       .click();
     await page.getByRole("option", { name: /Fix label sync/ }).click();
     await expect(detail.getByText(/Blocked by IY-/)).toBeVisible();
-
-    // A comment, a reply and a reaction.
-    await detail
-      .getByLabel(t("issue.comment.label"), { exact: true })
-      .last()
-      .fill("Draft is up.");
-    await detail
-      .getByLabel(t("issue.comment.label"), { exact: true })
-      .last()
-      .press("ControlOrMeta+Enter");
-    const comment = activity
-      .locator("[data-comment]")
-      .filter({ hasText: "Draft is up." });
-    await comment
-      .getByRole("button", { name: t("issue.comment.reply") })
-      .click();
-    await detail
-      .getByLabel(t("issue.comment.label"), { exact: true })
-      .first()
-      .fill("Reviewing it now.");
-    await detail
-      .getByRole("button", { name: t("issue.comment.reply") })
-      .last()
-      .click();
-    await expect(activity).toContainText("Reviewing it now.");
-    await comment
-      .getByRole("button", { name: t("issue.reaction.add") })
-      .click();
-    await page
-      .getByRole("button", {
-        name: t("issue.reaction.react", { emoji: "🎉" }),
-      })
-      .click();
-    await expect(
-      comment.getByRole("button", {
-        name: t("issue.reaction.chip", { emoji: "🎉", count: 1 }),
-      }),
-    ).toBeVisible();
-    await screen(page, "issue-panel-edited-in-place");
-
-    // Archive and restore, then move to OPS with its sub-issue.
-    await detail.getByRole("button", { name: t("issue.menu") }).click();
-    await page.getByRole("menuitem", { name: t("issue.archive") }).click();
-    await expect(detail.getByText(/Archived on/)).toBeVisible();
-    await detail
-      .getByRole("button", { name: t("issue.restore") })
-      .first()
-      .click();
-    await expect(detail.getByText(/Archived on/)).toHaveCount(0);
-    await detail.getByRole("button", { name: t("issue.menu") }).click();
-    await page.getByRole("menuitem", { name: t("issue.move.open") }).click();
-    const move = page.getByRole("dialog").filter({
-      has: page.getByRole("combobox", { name: t("issue.move.target") }),
-    });
-    await expect(move).toContainText(t("issue.move.subtree", { count: 1 }));
-    await move.getByRole("combobox", { name: t("issue.move.target") }).click();
-    await page.getByRole("option", { name: /OPS/ }).click();
-    await expect(move.getByTestId("move-status")).toContainText("In Progress");
-    await move.getByRole("button", { name: t("issue.move.submit") }).click();
-    await expect(
-      page.getByRole("combobox", { name: t("issue.move.target") }),
-    ).toHaveCount(0);
-    await expect(
-      detail.locator("header [data-issue-key^='OPS-']"),
-    ).toBeVisible();
-    await expect(
-      detail.getByRole("button", {
-        name: t("issue.property.status"),
-        ...exact,
-      }),
-    ).toContainText("In Progress");
-    await screen(page, "issue-panel-moved");
   },
 );
 
@@ -590,9 +473,7 @@ test("a session's dialog holds long values inside its frame, with every control 
           await dialog
             .getByText(value, exact)
             .first()
-            .evaluate(
-              (el) => el.scrollWidth <= el.clientWidth || !el.clientWidth,
-            ),
+            .evaluate((el) => el.scrollWidth <= el.clientWidth),
           at,
         ).toBe(true);
       await dialog

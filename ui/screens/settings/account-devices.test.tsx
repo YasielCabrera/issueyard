@@ -8,13 +8,12 @@ import {
 } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import type { AccountDevice, AccountMembership } from "../../lib/account.js";
+import type { AccountDevice } from "../../lib/account.js";
 import { t } from "../../strings/index.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
+import { accountMembership } from "../testing/fake-home.js";
 import { loadInbox, saveInbox } from "../inbox/offline-cache.js";
 import { AccountDevices } from "./account-devices.js";
-
-afterEach(cleanup);
 
 const HOME = "http://127.0.0.1:7879";
 const OWNER = "https://team.example.com";
@@ -27,15 +26,6 @@ const device = (
   switchboardKey: `did:key:${id}`,
   registeredAt: "2026-12-01T10:00:00.000Z",
   ...change,
-});
-const membership = (n: number, ownerUrl: string): AccountMembership => ({
-  id: `m${n}`,
-  workspaceId: `ws-${n}`,
-  driveId: `drive-${n}`,
-  ownerUrl,
-  slug: `team-${n}`,
-  name: `Team ${n}`,
-  joinedAt: "2026-12-01T10:00:00.000Z",
 });
 
 function world() {
@@ -107,7 +97,7 @@ describe("Settings → Devices", () => {
       <AccountDevices
         devices={[device("a")]}
         homeUrl={HOME}
-        memberships={[membership(1, OWNER)]}
+        memberships={[accountMembership(1, OWNER)]}
         apiFor={apiFor}
       />,
     );
@@ -144,7 +134,7 @@ describe("Settings → Devices", () => {
       <AccountDevices
         devices={[device("a")]}
         homeUrl={HOME}
-        memberships={[membership(1, OWNER)]}
+        memberships={[accountMembership(1, OWNER)]}
         apiFor={apiFor}
       />,
     );
@@ -163,7 +153,7 @@ describe("Settings → Devices", () => {
   it("deletes the cached inbox of the signed-in address when it signs this device out, and keeps it for another device", async () => {
     const { apiFor } = world();
     const page = { rows: [], hasMore: false, endCursor: null };
-    await saveInbox("0xme", "ws-1", page, new Date());
+    await saveInbox("0xme", "ws-1", page);
     for (const [thisKey, kept] of [
       ["did:key:b", true],
       ["did:key:a", false],
@@ -172,7 +162,7 @@ describe("Settings → Devices", () => {
         <AccountDevices
           devices={[device("a")]}
           homeUrl={HOME}
-          memberships={[membership(1, HOME)]}
+          memberships={[accountMembership(1, HOME)]}
           thisKey={thisKey}
           address="0xme"
           apiFor={apiFor}

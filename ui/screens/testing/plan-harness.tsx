@@ -95,7 +95,6 @@ export function renderPlan(options: {
       workspace: options.workspace,
       slug: "acme",
       driveId: "drive",
-      folders: new Map(),
       me,
       role: options.role === undefined ? "owner" : options.role,
       roleFor: () => "member",

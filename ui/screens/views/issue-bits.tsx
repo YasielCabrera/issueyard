@@ -10,11 +10,13 @@ import { SessionsMark } from "../../components/agent-mark.js";
 import { GitHubMark } from "../../components/github-mark.js";
 import { Identicon } from "../../components/identicon.js";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { PriorityIcon, StatusIcon } from "./marks.js";
+import { PriorityIcon } from "../../components/priority-icon.js";
+import { StatusIcon } from "../../components/status-icon.js";
 import type { IssueRow } from "../../lib/index-api.js";
 import { cn } from "../../lib/utils.js";
 import { formatDate, formatRelative, t } from "../../strings/index.js";
 import {
+  assigneeKey,
   memberName,
   projectById,
   issueKey,
@@ -261,9 +263,7 @@ export function MemberAvatar(props: {
 }
 
 export function Avatars(props: { row: IssueRow; data: ViewsWorkspace }) {
-  const people = props.row.assignees.map(
-    (a) => a.address ?? `gh:${a.githubLogin}`,
-  );
+  const people = props.row.assignees.map(assigneeKey);
   if (people.length === 0) return null;
   return (
     <span className="flex -space-x-1.5">

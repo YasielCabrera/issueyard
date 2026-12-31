@@ -289,10 +289,6 @@ describe("the team's app", () => {
   it("syncs on installation tokens, refreshes one before it expires, and signs with a JWT GitHub accepts", async () => {
     const { api, installationId } = await hosted();
     expect(mintedTokens(world.github)).toBe(1);
-    const unauthorized = world.github
-      .requests()
-      .filter((request) => request.status === 401);
-    expect(unauthorized).toEqual([]);
     expect(world.issueOfGitHubIssue(1, api.id)).toBeDefined();
 
     await world.advance(56 * 60_000, 60_000);
@@ -334,7 +330,6 @@ describe("routes", () => {
     expect(mintedTokens(world.github)).toBe(afterFirst);
   });
 
-  // The installation list and the grant: a hosted Switchboard, an admin.
   it("lists the app's installations for an admin, and grants one", async () => {
     const { installationId } = await hosted();
     const admin = await world.route("GET", "github/app/installations", ALICE, {

@@ -2,14 +2,6 @@
 // merged. The later ADD_CYCLE fails with CycleOverlap, is listed as an
 // operation that didn't apply, and every device ends with the one cycle.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  AccountV1,
-  ProjectV1,
-  IssueV1,
-  IssueV2,
-  ViewV1,
-  WorkspaceV1,
-} from "../../document-models/index.js";
 import { Project } from "../../document-models/project/index.js";
 import type { TestIdentity } from "../harness/renown/index.js";
 import {
@@ -18,9 +10,9 @@ import {
   type Tracker,
   type TrackerWorkspace,
 } from "../harness/tracker/index.js";
+import { trackerDevice } from "../harness/tracker/peer.js";
 import {
   readOperations,
-  startClientPeer,
   type ClientPeer,
 } from "../harness/two-reactors/index.js";
 
@@ -41,30 +33,13 @@ async function cyclesOn(client: ClientPeer["client"]) {
 }
 
 async function device(name: string) {
-  const [group, drive] = await Promise.all(
-    ["powerhouse/reactor-group", "powerhouse/reactor-drive"].map((type) =>
-      tracker.switchboard.client.read.getDocumentModelModule(type),
-    ),
-  );
-  const peer = await startClientPeer({
+  const { peer, pull } = await trackerDevice(
+    tracker,
+    peers,
+    workspace.driveId,
     name,
-    identity: alice,
-    renown: tracker.renown,
-    switchboard: tracker.switchboard,
-    documentModels: [
-      group,
-      drive,
-      AccountV1,
-      ProjectV1,
-      IssueV1,
-      IssueV2,
-      ViewV1,
-      WorkspaceV1,
-    ],
-  });
-  peers.push(peer);
-  const remote = await peer.attachDrive(workspace.driveId);
-  const pull = () => peer.syncManager.triggerPull(remote);
+    alice,
+  );
   await until(
     async () => (pull(), peer.client.read.get(projectId).catch(() => null)),
     (document) => document !== null,

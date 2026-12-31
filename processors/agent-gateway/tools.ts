@@ -28,7 +28,6 @@ import { labelTool, labelResult } from "./label-tools.js";
 import {
   appliedAndFailed,
   prepareBatch,
-  prepareClaimed,
   type BatchBody,
   type Outcome,
   type PreparedDocument,
@@ -90,13 +89,15 @@ export type Perform =
   | { kind: "sign"; prepareId: string; expiresAt: string; items: SignItem[] }
   | { kind: "many"; results: ManyEntry<SignItem>[] };
 
+type Answer = Extract<Perform, { kind: "ok" | "error" }>;
+
 export type Ctx = { deps: GatewayDeps; session: Session };
 
-export const ok = (value: Record<string, unknown>): Perform => ({
+export const ok = (value: Record<string, unknown>): Answer => ({
   kind: "ok",
   value,
 });
-export const fail = (error: ToolError): Perform => ({ kind: "error", error });
+export const fail = (error: ToolError): Answer => ({ kind: "error", error });
 
 export const str = (value: unknown) =>
   typeof value === "string" ? value : undefined;
@@ -106,9 +107,6 @@ export const strings = (value: unknown) =>
     : [];
 
 export const now = () => new Date().toISOString();
-
-/** The label the session's comments, plans and plan comments carry. */
-export const labelOf = (ctx: Ctx) => ctx.session.label;
 
 /** The `revisionId` of a content change: the bridge's, or one of ours for a raw client. */
 export function revisionIdOf(ctx: Ctx, fresh: () => string): string {
@@ -398,18 +396,16 @@ export async function prepare(
     extra: options.extra,
     ...(options.many ? { many: options.many } : {}),
   };
-  const input = {
+  const prepared = await prepareBatch(ctx.deps.db, ctx.deps.read, {
     workspaceId: ctx.session.workspace.id,
     appKey: ctx.session.agent.appKey,
     body,
     now: new Date(),
-  };
-  const prepared = options.claim
-    ? await prepareClaimed(ctx.deps.db, ctx.deps.read, {
-        ...input,
-        claim: { ...options.claim, agentId: ctx.session.agent.id },
-      })
-    : await prepareBatch(ctx.deps.db, ctx.deps.read, input);
+    claim: options.claim && {
+      ...options.claim,
+      agentId: ctx.session.agent.id,
+    },
+  });
   // Another create claimed the ref since the lookup.
   if ("refTaken" in prepared) return fail(refPending());
   return { kind: "sign", ...prepared };
@@ -501,32 +497,23 @@ export async function finish(
   session: Session,
   body: BatchBody,
   outcomes: Outcome[],
-): Promise<
-  | { kind: "ok"; value: Record<string, unknown> }
-  | { kind: "error"; error: ToolError }
-> {
+): Promise<Answer> {
   const ctx: Ctx = { deps, session };
   const lists = appliedAndFailed(outcomes);
   if (lists.applied.length === 0 && lists.failed.length > 0) {
     const first = lists.failed[0];
-    return {
-      kind: "error",
-      error: {
-        code: first.code,
-        message: first.message,
-        details: { failed: lists.failed },
-      },
-    };
+    return fail({
+      code: first.code,
+      message: first.message,
+      details: { failed: lists.failed },
+    });
   }
   const value =
     (await issueResult(ctx, body)) ??
     (await labelResult(ctx, body)) ??
     (await planResult(ctx, body));
   if (!value)
-    return {
-      kind: "error",
-      error: toolError("NOT_FOUND", { kind: "tool", ref: body.tool }),
-    };
-  if (isToolError(value)) return { kind: "error", error: value };
-  return { kind: "ok", value: { ...value, ...lists } };
+    return fail(toolError("NOT_FOUND", { kind: "tool", ref: body.tool }));
+  if (isToolError(value)) return fail(value);
+  return ok({ ...value, ...lists });
 }

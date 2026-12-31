@@ -10,24 +10,23 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   buildDesktopStack,
+  connectPort,
   type DesktopStack,
   freshDataDir,
   projectRoot,
   StackStartError,
   startDesktopStack,
   startPhRun,
+  switchboardPort,
 } from "./stack.ts";
 import { RenownDouble, type TestIdentity } from "../harness/renown/index.ts";
 import {
   type HostKeyBody,
   hostKeyRoute,
+  reachable,
   switchboardGraphql,
 } from "./switchboard-client.ts";
 
-const switchboardPort = Number(
-  process.env.ISSUEYARD_TEST_SWITCHBOARD_PORT ?? 17879,
-);
-const connectPort = Number(process.env.ISSUEYARD_TEST_CONNECT_PORT ?? 16879);
 const ports = { switchboardPort, connectPort };
 const START = 180_000;
 
@@ -53,22 +52,6 @@ function listeners(port: number): string[] {
     }
   }
   return found;
-}
-
-/** Whether a TCP connection to `host:port` succeeds. */
-function reachable(host: string, port: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    const socket = connect({ host, port, timeout: 2000 });
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve(true);
-    });
-    socket.once("error", () => resolve(false));
-    socket.once("timeout", () => {
-      socket.destroy();
-      resolve(false);
-    });
-  });
 }
 
 function lanAddresses(): string[] {

@@ -5,18 +5,18 @@
  * the reactor holds workspace documents, every workspace, project, issue and
  * initiative is fed to the projection once, as a delivery of its last global
  * operation with its current state. The rows that follow from state come
- * back: issues, keys, assignees, labels, relations, links, watchers, search
+ * back: issues, keys, assignees, labels, relations, links, search
  * text, cycles, initiatives and the quarantine. Activity, status history and
  * cycle stretches need every operation's own state, which a document doesn't
  * keep; they restart from the rebuild.
  */
 import type { OperationWithContext } from "document-model";
 import {
+  DOCUMENT_TYPES,
   documentsOfType,
   globalOperations,
   type DocumentSource,
 } from "../shared/index.js";
-import { DOCUMENT_TYPES } from "../shared/index.js";
 import type { IndexDb } from "./projection.js";
 
 export type RebuildTarget = {

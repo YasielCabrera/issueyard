@@ -91,6 +91,16 @@ export function useSelection(order: readonly IssueRow[]): Selection {
     orderRef.current = order;
   });
 
+  const toggle = useCallback((id: string) => {
+    anchor.current = id;
+    setIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
   const click = useCallback(
     (
       row: IssueRow,
@@ -107,18 +117,12 @@ export function useSelection(order: readonly IssueRow[]): Selection {
         }
       }
       if (event.metaKey || event.ctrlKey) {
-        anchor.current = row.id;
-        setIds((current) => {
-          const next = new Set(current);
-          if (next.has(row.id)) next.delete(row.id);
-          else next.add(row.id);
-          return next;
-        });
+        toggle(row.id);
         return true;
       }
       return false;
     },
-    [],
+    [toggle],
   );
 
   return useMemo(
@@ -128,17 +132,9 @@ export function useSelection(order: readonly IssueRow[]): Selection {
       setFocused,
       click,
       set: (next: Iterable<string>) => setIds(new Set(next)),
-      toggle: (id: string) => {
-        anchor.current = id;
-        setIds((current) => {
-          const next = new Set(current);
-          if (next.has(id)) next.delete(id);
-          else next.add(id);
-          return next;
-        });
-      },
+      toggle,
       clear: () => setIds(new Set()),
     }),
-    [ids, focused, click],
+    [ids, focused, click, toggle],
   );
 }

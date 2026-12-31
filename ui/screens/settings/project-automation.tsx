@@ -78,20 +78,7 @@ export function ProjectAutomation(props: {
       dispatchAsync(
         props.dispatch,
         Project.actions.setAutomation({
-          automation: {
-            agentStartedStatusId: automation.agentStartedStatusId,
-            prOpenedStatusId: automation.prOpenedStatusId,
-            prMergedStatusId: automation.prMergedStatusId,
-            autoArchive: {
-              completedDays: automation.autoArchive.completedDays,
-              canceledDays: automation.autoArchive.canceledDays,
-            },
-            completeParentWhenChildrenDone:
-              automation.completeParentWhenChildrenDone,
-            closeChildrenWhenParentCloses:
-              automation.closeChildrenWhenParentCloses,
-            ...patch,
-          },
+          automation: { ...automation, ...patch },
           at: at(),
         }),
       ),

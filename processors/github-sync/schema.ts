@@ -39,7 +39,6 @@ export interface RepositoryCursorsTable {
   pr_watermark: Date | null;
   pr_pass_start: Date | null;
   pr_pass_page: number | null;
-  pr_page1_etag: string | null;
   next_run_at: Date | null;
 }
 
@@ -120,8 +119,6 @@ export interface GithubSecretsTable {
   access_token_expires_at: Date | null;
   refresh_token: string | null;
   refresh_token_expires_at: Date | null;
-  /** Set while a refresh is in flight, so a second request waits. */
-  refreshing_at: Date | null;
 }
 
 export interface GithubGrantsTable {
@@ -162,7 +159,7 @@ export interface RepositoryRunsTable {
   last_error: string | null;
   error_count: number;
   reported_error: string | null;
-  /** JSON: `{phase, page, imported, total}` while the import runs; null once done. */
+  /** JSON: `{page, imported, total}` while the import runs; null once done. */
   import_state: string | null;
   vanished_at: Date | null;
   open_issue_count: number | null;

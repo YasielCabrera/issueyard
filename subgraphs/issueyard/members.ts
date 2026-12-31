@@ -1,15 +1,14 @@
 import { waitForIndex } from "../../processors/issue-index/index.js";
 /**
- * Owner: lane L1a. Roles and the membership lifecycle (04 "Role rules",
- * "Leaving", "Removing a member", "Deleting a workspace"; 18 "Members
- * (owner)"). `myMemberships` and `setWorkspaceSlug` have no lane in the
- * plan; they sit here with the rosters they read and write.
+ * Roles and the membership lifecycle (04 "Role rules", "Leaving", "Removing a
+ * member", "Deleting a workspace"; 18 "Members (owner)"), with
+ * `myMemberships` and `setWorkspaceSlug`.
  *
  * Every write is the bot's: a roster `ADD_MEMBER` or `REMOVE_MEMBER`, then a
  * roster sync of the workspace before the mutation returns, so the permission
  * tables already match when the caller reads them.
  */
-import { registeredProjectDrive } from "./drive-graph.js";
+import { primaryDrive, registeredProjectDrive } from "./drive-graph.js";
 import { Account } from "../../document-models/account/index.js";
 import { Workspace } from "../../document-models/workspace/index.js";
 import type { RosterIds } from "../../document-models/shared/policy.js";
@@ -17,7 +16,6 @@ import { agentRevokedIn } from "../../processors/agent-gateway/index.js";
 import {
   releaseKey,
   releaseSlug,
-  reserveSlug,
   slugHeld,
 } from "../../processors/allocator/index.js";
 import { deleteNotificationsOf } from "../../processors/notifier/index.js";
@@ -29,9 +27,7 @@ import {
 } from "../../processors/sharing/index.js";
 import {
   accountInfo,
-  driveOf,
   newMemberProfile,
-  RESERVED_SLUGS,
   rosterActions,
   rosterAddresses,
   removeDocument,
@@ -39,23 +35,23 @@ import {
   requireBot,
   RANK,
   requireRole,
+  requireSlug,
   run,
+  takeSlug,
   type AdminContext,
   type Role,
   type WorkspaceState,
 } from "./admin.js";
 import { fail, forbidden, notFound } from "./errors.js";
 import { syncOwnedNow } from "./roster-sync.js";
-import { serialized } from "./serialized.js";
+import { serialized } from "../../processors/shared/index.js";
 import type {
   MembershipStatusRow,
   OwnerMembershipRow,
   SetRoleArgs,
 } from "./sharing-types.js";
 
-const SLUG = /^[a-z][a-z0-9-]{1,39}$/;
-
-const ROLE_ROSTER = {
+export const ROLE_ROSTER = {
   OWNER: "owners",
   ADMIN: "admins",
   MEMBER: "members",
@@ -175,7 +171,8 @@ export async function myMemberships(
       const state = (document.state as unknown as { global: WorkspaceState })
         .global;
       if (state.switchboard.appKey !== context.host.key) continue;
-      if ((await driveOf(context, row.workspace_id)) !== row.drive_id) continue;
+      if ((await primaryDrive(context, row.workspace_id)) !== row.drive_id)
+        continue;
       const role = (await rolesOf(context, state)).of(context.caller);
       if (!role) continue;
       memberships.push(
@@ -213,7 +210,7 @@ export async function membershipStatus(
     if (await indexed(context, args.workspaceId)) {
       if (
         args.driveId &&
-        (await driveOf(context, args.workspaceId)) !== args.driveId
+        (await primaryDrive(context, args.workspaceId)) !== args.driveId
       )
         return { state: "UNKNOWN" };
       const role = (await rolesOf(context, state)).of(context.caller);
@@ -259,12 +256,8 @@ async function changeRole(
   const current = roles.of(address);
   if ((input.role === "OWNER" || current === "OWNER") && caller !== "OWNER")
     forbidden("OWNER");
-  if (
-    current === "OWNER" &&
-    input.role !== "OWNER" &&
-    roles.held.get("OWNER")!.size <= 1
-  )
-    fail("LAST_OWNER", "Make someone else an owner first.");
+  if (input.role !== "OWNER")
+    requireAnotherOwner(roles.held.get("OWNER")!, address);
   const restricted = restrictedProjects(state);
   for (const projectId of input.projectIds ?? [])
     if (!restricted.some((entry) => entry.projectId === projectId))
@@ -321,7 +314,7 @@ async function changeRole(
   await syncOwnedNow(
     context,
     input.workspaceId,
-    await driveOf(context, input.workspaceId),
+    await primaryDrive(context, input.workspaceId),
   );
   return input.role;
 }
@@ -353,7 +346,7 @@ async function removeAccess(
     if ((await rosterAddresses(context, rosterId, state)).includes(address))
       await run(context, rosterId, [roster.remove(address)]);
 
-  const drive = await driveOf(context, workspaceId);
+  const drive = await primaryDrive(context, workspaceId);
   await revokeAgents(
     context,
     workspaceId,
@@ -384,7 +377,6 @@ async function revokeAgents(
   workspaceId: string,
   agents: WorkspaceState["agents"],
 ) {
-  if (agents.length === 0) return;
   const live = agents.filter((agent) => !agent.revokedAt);
   if (live.length)
     await run(
@@ -462,12 +454,9 @@ async function deleteDrive(context: AdminContext, driveId: string) {
 }
 
 /** Refuses a change that would leave the workspace without an owner. */
-function requireAnotherOwner(
-  owners: ReadonlySet<string>,
-  address: string,
-  message: string,
-) {
-  if (owners.has(address) && owners.size <= 1) fail("LAST_OWNER", message);
+function requireAnotherOwner(owners: ReadonlySet<string>, address: string) {
+  if (owners.has(address) && owners.size <= 1)
+    fail("LAST_OWNER", "Make someone else an owner first.");
 }
 
 /** An admin removes a member; only an owner removes an owner (04 "Removing a member"). */
@@ -497,11 +486,7 @@ async function removeOne(
   if (!target && !unfinished)
     fail("MEMBER_NOT_FOUND", "This address isn't a member of the workspace.");
   if (target === "OWNER" && caller !== "OWNER") forbidden("OWNER");
-  requireAnotherOwner(
-    roles.held.get("OWNER")!,
-    address,
-    "Make someone else an owner first.",
-  );
+  requireAnotherOwner(roles.held.get("OWNER")!, address);
   await removeAccess(context, args.workspaceId, state, address);
   return true;
 }
@@ -525,11 +510,7 @@ async function leave(
   const { state } = await requireLive(context, args.workspaceId, "GUEST");
   requireBot(context);
   const roles = await rolesOf(context, state);
-  requireAnotherOwner(
-    roles.held.get("OWNER")!,
-    context.caller,
-    "Make someone else an owner first.",
-  );
+  requireAnotherOwner(roles.held.get("OWNER")!, context.caller);
   await removeAccess(context, args.workspaceId, state, context.caller);
   await leaveHome(context, args.workspaceId);
   return true;
@@ -538,13 +519,10 @@ async function leave(
 /** Sets `leftAt` on the caller's membership when this Switchboard holds their account. */
 async function leaveHome(context: AdminContext, workspaceId: string) {
   const home = await accountInfo(context);
-  const registry = (home?.memberships ?? []) as {
-    workspaceId: string;
-    leftAt?: string | null;
-  }[];
   if (
-    home &&
-    registry.some((entry) => entry.workspaceId === workspaceId && !entry.leftAt)
+    home?.memberships.some(
+      (entry) => entry.workspaceId === workspaceId && !entry.leftAt,
+    )
   )
     await run(context, home.documentId, [
       Account.actions.removeMembership({ workspaceId, at: at(context) }),
@@ -565,7 +543,7 @@ export async function deleteWorkspace(
   requireBot(context);
   if (args.confirmSlug !== state.slug)
     fail("CONFIRMATION_MISMATCH", "Type the workspace's slug to delete it.");
-  const drive = await driveOf(context, args.workspaceId);
+  const drive = await primaryDrive(context, args.workspaceId);
   await revokeAgents(context, args.workspaceId, state.agents);
   await revokeInvitesOf(await sharing(), args.workspaceId, context.now());
   for (const connection of state.githubConnections)
@@ -606,19 +584,9 @@ export async function setWorkspaceSlug(
 ): Promise<string> {
   const { state } = await requireLive(context, args.workspaceId, "ADMIN");
   requireBot(context);
-  if (!SLUG.test(args.slug) || RESERVED_SLUGS.has(args.slug))
-    fail(
-      "SLUG_INVALID",
-      "A slug starts with a letter and has 2 to 40 lowercase letters, digits and dashes.",
-    );
+  requireSlug(args.slug);
   if (args.slug === state.slug) return state.slug;
-  try {
-    await reserveSlug(args.slug, args.workspaceId);
-  } catch (error) {
-    if ((error as { code?: string }).code === "SLUG_TAKEN")
-      fail("SLUG_TAKEN", "Another workspace has this slug.");
-    throw error;
-  }
+  await takeSlug(args.slug, args.workspaceId);
   await run(context, args.workspaceId, [
     Workspace.actions.setWorkspaceSlug({ slug: args.slug, at: at(context) }),
   ]);

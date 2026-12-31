@@ -14,7 +14,7 @@ This spike's scripts were removed from the repository on 2026-12-09. The command
 pnpm spike:q27
 ```
 
-It takes about a minute and a half, runs two configurations in turn, prints the report and writes it to [`last-run.json`](last-run.json). Every Switchboard, peer and data directory it starts is stopped and removed before it exits.
+It takes about a minute and a half, runs two configurations in turn, prints the report and writes it to [`last-run.json`](https://github.com/YasielCabrera/issueyard/blob/04c0048abd8906052b6ec9b35e6ab8ec34d498f6/spikes/q27/last-run.json). Every Switchboard, peer and data directory it starts is stopped and removed before it exits.
 
 ## Setup
 

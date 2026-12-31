@@ -9,7 +9,7 @@ import {
 import { t } from "../../strings/index.js";
 import { FakeIndexApi } from "../testing/fake-index-api.js";
 import { InvitePage, type InvitePageProps } from "./invite-page.js";
-import { desktopLink, ownerOrigin } from "./owner-url.js";
+import { ownerOrigin } from "./owner-url.js";
 
 afterEach(async () => {
   cleanup();
@@ -36,23 +36,19 @@ function setup(overrides: Partial<InvitePageProps> = {}) {
     role: "ADMIN",
     preview: { inviterName: "alice" },
   });
-  const origins: string[] = [];
   const attach = vi.fn(() => Promise.resolve());
   const go = vi.fn();
   const props: InvitePageProps = {
     token,
     auth: { state: "authenticated", login: vi.fn() },
     switchboard: OWNER,
-    apiFor: (origin) => {
-      origins.push(origin);
-      return owner;
-    },
+    apiFor: () => owner,
     home,
     attach,
     go,
     ...overrides,
   };
-  return { owner, home, token, origins, attach, go, props };
+  return { owner, home, token, attach, go, props };
 }
 
 const methods = (api: FakeIndexApi) => api.calls.map((call) => call.method);
@@ -172,7 +168,6 @@ describe("the invite page", () => {
     const link = await screen.findByRole("link", {
       name: t("invites.page.desktop"),
     });
-    expect(link.getAttribute("href")).toBe(desktopLink(token, OWNER));
     expect(link.getAttribute("href")).toBe(
       `issueyard://invite/${token}?owner=${encodeURIComponent(OWNER)}`,
     );
@@ -180,7 +175,7 @@ describe("the invite page", () => {
 
   // AC 12-13
   it("in the desktop form names the owner and contacts it only after the user confirms", async () => {
-    const { owner, origins, token } = setup();
+    const { owner, token } = setup();
     const { props } = setup({
       token,
       ownerParam: OWNER,
@@ -201,7 +196,6 @@ describe("the invite page", () => {
     ).toBeTruthy();
     expect(calls).toEqual([]);
     expect(methods(owner)).toEqual([]);
-    expect(origins).toEqual([]);
     expect(
       screen.queryByRole("link", { name: t("invites.page.desktop") }),
     ).toBeNull();
